@@ -4,905 +4,813 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Detail Review {{ $activity->feeding_record_ref }} — Meowtopia Admin</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    @include('admin.partials.theme')
     <style>
-        :root {
-            --bg-page: #F4F6F9;
-            --surface: #FFFFFF;
-            --surface-subtle: #F8FAFC;
-            --border: #E2E8F0;
-            --border-strong: #CBD5E1;
-
-            --text-primary: #0F172A;
-            --text-secondary: #475569;
-            --text-muted: #64748B;
-
-            --sidebar-navy: #0B192C;
-            --sidebar-navy-hover: #152B4A;
-            --sidebar-navy-border: #1C3559;
-            --sidebar-text: #D5E2F2;
-            --sidebar-text-muted: #8AA4C8;
-            --sidebar-w: 248px;
-            --sidebar-collapsed-w: 76px;
-
-            --primary: #EA580C;
-            --primary-hover: #C2410C;
-            --success: #15803D;
-            --success-hover: #166534;
-            --success-bg: #F0FDF4;
-            --success-border: #BBF7D0;
-            --warning: #B45309;
-            --warning-bg: #FFFBEB;
-            --warning-border: #FDE68A;
-            --danger: #DC2626;
-            --danger-hover: #B91C1C;
-            --danger-bg: #FEF2F2;
-            --danger-border: #FECACA;
-        }
-
-        * {
-            box-sizing: border-box;
-            margin: 0;
-            padding: 0;
-        }
-
-        body {
-            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-            background: var(--bg-page);
-            color: var(--text-primary);
-            font-size: 14px;
-            line-height: 1.5;
-            min-height: 100vh;
-            display: flex;
-            -webkit-font-smoothing: antialiased;
-        }
-
-        /* ================= NAVY COLLAPSIBLE SIDEBAR & EDGE TOGGLE ================= */
-        .sidebar {
-            width: var(--sidebar-w);
-            background: var(--sidebar-navy);
-            color: #FFFFFF;
-            display: flex;
-            flex-direction: column;
-            position: fixed;
-            top: 0;
-            left: 0;
-            bottom: 0;
-            z-index: 60;
-            border-right: 1px solid var(--sidebar-navy-border);
-            overflow: visible;
-            transition: width 0.26s cubic-bezier(0.4, 0, 0.2, 1), transform 0.26s cubic-bezier(0.4, 0, 0.2, 1);
-        }
-
-        .sidebar-edge-toggle {
-            position: fixed;
-            top: 21px;
-            left: var(--sidebar-w);
-            z-index: 65;
-            width: 22px;
-            height: 34px;
-            background: var(--sidebar-navy);
-            color: #FFFFFF;
-            border: 1px solid var(--sidebar-navy-border);
-            border-left: none;
-            border-radius: 0 6px 6px 0;
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            cursor: pointer;
-            font-size: 13px;
-            font-weight: 700;
-            line-height: 1;
-            transition: left 0.26s cubic-bezier(0.4, 0, 0.2, 1), background 0.15s ease;
-            user-select: none;
-        }
-
-        .sidebar-edge-toggle:hover {
-            background: var(--sidebar-navy-hover);
-        }
-
-        .sidebar-brand {
-            position: relative;
-            padding: 18px 19px;
-            border-bottom: 1px solid var(--sidebar-navy-border);
-            display: flex;
-            align-items: center;
-            gap: 12px;
-            min-height: 75px;
-            transition: gap 0.26s cubic-bezier(0.4, 0, 0.2, 1);
-        }
-
-        .sidebar-logo {
-            width: 38px;
-            height: 38px;
-            border-radius: 8px;
-            object-fit: cover;
-            flex-shrink: 0;
-            background: #FFFFFF;
-            border: 1.5px solid rgba(255, 255, 255, 0.22);
-            transition: border-radius 0.26s cubic-bezier(0.4, 0, 0.2, 1), border-color 0.26s ease, box-shadow 0.26s ease;
-        }
-
-        .sidebar-brand-text {
-            overflow: hidden;
-            white-space: nowrap;
-            max-width: 170px;
-            opacity: 1;
-            transition: max-width 0.26s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.18s ease;
-        }
-
-        .sidebar-brand-title {
-            font-size: 15px;
-            font-weight: 800;
-            letter-spacing: 0.04em;
-            color: #FFFFFF;
-            line-height: 1.2;
-        }
-
-        .sidebar-brand-sub {
-            font-size: 12px;
-            color: var(--sidebar-text-muted);
-            margin-top: 2px;
-        }
-
-        .sidebar-nav {
-            padding: 14px 12px;
-            flex: 1;
-            display: flex;
-            flex-direction: column;
-            gap: 6px;
-        }
-
-        .nav-item {
-            position: relative;
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            padding: 10px 14px;
-            border-radius: 8px;
-            color: var(--sidebar-text);
-            text-decoration: none;
-            font-size: 13.5px;
-            font-weight: 500;
-            transition: background 0.18s ease, color 0.18s ease, padding 0.26s cubic-bezier(0.4, 0, 0.2, 1), box-shadow 0.18s ease;
-        }
-
-        .nav-item-label {
-            display: inline-flex;
-            align-items: center;
-            gap: 11px;
-            min-width: 0;
-            transition: gap 0.26s cubic-bezier(0.4, 0, 0.2, 1);
-        }
-
-        .nav-item-text {
-            white-space: nowrap;
-            overflow: hidden;
-            max-width: 150px;
-            opacity: 1;
-            transition: max-width 0.26s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.18s ease;
-        }
-
-        .nav-icon {
-            width: 18px;
-            height: 18px;
-            flex-shrink: 0;
-            stroke: currentColor;
-            opacity: 0.92;
-        }
-
-        .nav-item:hover {
-            background: var(--sidebar-navy-hover);
-            color: #FFFFFF;
-        }
-
-        .nav-item.active {
-            background: var(--primary);
-            color: #FFFFFF;
-            font-weight: 600;
-            box-shadow: 0 4px 12px rgba(234, 88, 12, 0.28);
-        }
-
-        /* ================= MAIN WRAPPER & TOPBAR ================= */
-        .main-wrapper {
-            flex: 1;
-            margin-left: var(--sidebar-w);
-            min-width: 0;
-            display: flex;
-            flex-direction: column;
-            transition: margin-left 0.26s cubic-bezier(0.4, 0, 0.2, 1);
-        }
-
-        @media (min-width: 1025px) {
-            body.sidebar-collapsed .sidebar {
-                width: var(--sidebar-collapsed-w);
-            }
-
-            body.sidebar-collapsed .sidebar-edge-toggle {
-                left: var(--sidebar-collapsed-w);
-            }
-
-            body.sidebar-collapsed .main-wrapper {
-                margin-left: var(--sidebar-collapsed-w);
-            }
-
-            body.sidebar-collapsed .sidebar-brand {
-                gap: 0;
-            }
-
-            body.sidebar-collapsed .sidebar-logo {
-                border-radius: 50%;
-                border-color: rgba(255, 255, 255, 0.35);
-                box-shadow: 0 4px 12px rgba(0, 0, 0, 0.28);
-            }
-
-            body.sidebar-collapsed .sidebar-brand-text {
-                max-width: 0;
-                opacity: 0;
-                pointer-events: none;
-            }
-
-            body.sidebar-collapsed .nav-item {
-                padding: 10px 17px;
-            }
-
-            body.sidebar-collapsed .nav-item-label {
-                gap: 0;
-            }
-
-            body.sidebar-collapsed .nav-item-text {
-                max-width: 0;
-                opacity: 0;
-                pointer-events: none;
-            }
-
-            body.sidebar-collapsed .sidebar .nav-item[data-tooltip]::after,
-            body.sidebar-collapsed .sidebar .sidebar-brand[data-tooltip]::after {
-                content: attr(data-tooltip);
-                position: absolute;
-                left: calc(100% + 12px);
-                top: 50%;
-                transform: translateY(-50%) translateX(-4px);
-                background: #0F172A;
-                color: #F8FAFC;
-                border: 1px solid #334155;
-                padding: 6px 11px;
-                border-radius: 6px;
-                font-size: 12.5px;
-                font-weight: 600;
-                white-space: nowrap;
-                box-shadow: 0 10px 25px -5px rgba(2, 6, 23, 0.45);
-                opacity: 0;
-                visibility: hidden;
-                pointer-events: none;
-                z-index: 120;
-                transition: opacity 0.16s ease, transform 0.16s ease, visibility 0.16s ease;
-            }
-
-            body.sidebar-collapsed .sidebar .sidebar-brand[data-tooltip]::after {
-                left: calc(100% + 30px);
-            }
-
-            body.sidebar-collapsed .sidebar .nav-item[data-tooltip]:hover::after,
-            body.sidebar-collapsed .sidebar .nav-item[data-tooltip]:focus-visible::after,
-            body.sidebar-collapsed .sidebar .sidebar-brand[data-tooltip]:hover::after {
-                opacity: 1;
-                visibility: visible;
-                transform: translateY(-50%) translateX(0);
-            }
-        }
-
-        .topbar {
-            height: 58px;
+        .review-topbar {
             background: var(--surface);
-            border-bottom: 1px solid var(--border);
-            padding: 0 28px 0 36px;
+            border: 1px solid var(--border);
+            border-radius: 18px;
+            padding: 16px 22px;
+            margin-bottom: 16px;
             display: flex;
             align-items: center;
             justify-content: space-between;
-            position: sticky;
-            top: 0;
-            z-index: 40;
+            gap: 14px;
+            flex-wrap: wrap;
+            box-shadow: var(--shadow-bento);
         }
-
-        .topbar-left {
+        .review-topbar-left {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            min-width: 0;
+        }
+        .review-breadcrumb {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 12px;
+            font-weight: 600;
+            color: var(--text-muted);
+        }
+        .review-breadcrumb a {
+            color: var(--primary);
+            text-decoration: none;
+        }
+        .review-breadcrumb a:hover { text-decoration: underline; }
+        .review-title-row {
             display: flex;
             align-items: center;
             gap: 10px;
+            flex-wrap: wrap;
         }
-
-        .topbar-title {
-            font-size: 15.5px;
-            font-weight: 700;
+        .review-page-title {
+            font-size: 20px;
+            font-weight: 800;
+            letter-spacing: -0.02em;
             color: var(--text-primary);
+            line-height: 1.2;
         }
 
-        .page-content {
-            padding: 24px 28px 48px 36px;
-            max-width: 1280px;
-            width: 100%;
-            margin: 0 auto;
+        /* RISK & APPEAL BANNERS */
+        .risk-alert-card {
+            background: linear-gradient(135deg, #FEF2F2 0%, #FFF5F5 100%);
+            border: 1px solid #FCA5A5;
+            border-left: 5px solid #DC2626;
+            border-radius: 16px;
+            padding: 16px 20px;
+            margin-bottom: 16px;
+            box-shadow: 0 4px 16px rgba(220, 38, 38, 0.08);
         }
-
-        /* ================= BUTTONS & LABELS ================= */
-        .btn {
+        .risk-alert-head {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            color: #991B1B;
+            font-weight: 800;
+            font-size: 14px;
+            margin-bottom: 10px;
+        }
+        .risk-alert-icon {
+            width: 30px;
+            height: 30px;
+            border-radius: 9px;
+            background: #FEE2E2;
+            color: #DC2626;
             display: inline-flex;
             align-items: center;
             justify-content: center;
-            gap: 6px;
-            padding: 8px 14px;
-            font-size: 13px;
-            font-weight: 600;
-            border-radius: 6px;
-            border: 1px solid transparent;
-            cursor: pointer;
-            text-decoration: none;
-            transition: background 0.15s ease;
-            font-family: inherit;
+            flex-shrink: 0;
         }
-
-        .btn:disabled {
-            opacity: 0.55;
-            cursor: not-allowed;
-        }
-
-        .btn-sm {
-            padding: 6px 11px;
-            font-size: 12.5px;
-        }
-
-        .btn-neutral {
-            background: var(--surface);
-            color: var(--text-secondary);
-            border-color: var(--border-strong);
-        }
-        .btn-neutral:hover:not(:disabled) {
-            background: var(--surface-subtle);
-            color: var(--text-primary);
-        }
-
-        .btn-success {
-            background: var(--success);
-            color: #FFFFFF;
-            border-color: var(--success);
-        }
-        .btn-success:hover:not(:disabled) {
-            background: var(--success-hover);
-        }
-
-        .btn-danger {
-            background: var(--danger);
-            color: #FFFFFF;
-            border-color: var(--danger);
-        }
-        .btn-danger:hover:not(:disabled) {
-            background: var(--danger-hover);
-        }
-
-        .status-label {
-            display: inline-block;
-            padding: 2px 8px;
-            border-radius: 4px;
-            font-size: 12px;
-            font-weight: 600;
-        }
-
-        .status-temp {
-            background: var(--warning-bg);
-            color: var(--warning);
-        }
-
-        .status-active {
-            background: var(--success-bg);
-            color: var(--success);
-        }
-
-        .status-rejected {
-            background: var(--danger-bg);
-            color: var(--danger);
-        }
-
-        /* ================= CLEAN 2-COLUMN LAYOUT ================= */
-        .detail-layout {
-            display: grid;
-            grid-template-columns: 1.45fr 1fr;
-            gap: 20px;
-            align-items: start;
-        }
-
-        .detail-main {
+        .risk-alert-items {
             display: flex;
             flex-direction: column;
-            gap: 18px;
+            gap: 8px;
         }
-
-        .detail-side {
-            position: sticky;
-            top: 78px;
-        }
-
-        .section-box {
-            background: var(--surface);
-            border: 1px solid var(--border);
-            border-radius: 8px;
-            overflow: hidden;
-        }
-
-        .section-header {
-            padding: 14px 20px;
-            border-bottom: 1px solid var(--border);
+        .risk-alert-item {
             display: flex;
-            align-items: center;
-            justify-content: space-between;
+            align-items: flex-start;
+            gap: 10px;
+            background: rgba(255, 255, 255, 0.78);
+            border: 1px solid #FECACA;
+            border-radius: 11px;
+            padding: 10px 13px;
+            font-size: 13px;
+            color: #7F1D1D;
+            line-height: 1.5;
         }
-
-        .section-title {
-            font-size: 14.5px;
+        .risk-code-pill {
+            font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+            font-size: 11px;
             font-weight: 700;
-            color: var(--text-primary);
+            padding: 2px 8px;
+            border-radius: 6px;
+            background: #DC2626;
+            color: #FFFFFF;
+            flex-shrink: 0;
+            margin-top: 1px;
         }
 
-        .section-body {
-            padding: 18px 20px;
+        .appeal-callout-card {
+            background: #FFFBEB;
+            border: 1px solid #FDE68A;
+            border-left: 5px solid #D97706;
+            border-radius: 16px;
+            padding: 14px 18px;
+            margin-bottom: 16px;
+            font-size: 13px;
+            color: #92400E;
+            line-height: 1.55;
         }
 
-        /* Clean Definition Grid */
-        .info-grid {
+        /* 2-COLUMN WORKSPACE */
+        .review-workspace {
             display: grid;
-            grid-template-columns: 165px 1fr;
-            row-gap: 10px;
-            column-gap: 16px;
-            font-size: 13.5px;
+            grid-template-columns: 1.52fr 1fr;
+            gap: 18px;
+            align-items: start;
+        }
+        .review-main {
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+            min-width: 0;
+        }
+        .review-side {
+            position: sticky;
+            top: 20px;
+            min-width: 0;
         }
 
-        .info-grid dt {
-            color: var(--text-muted);
-        }
-
-        .info-grid dd {
-            color: var(--text-primary);
-            font-weight: 500;
-        }
-
-        .divider {
-            height: 1px;
-            background: var(--border);
-            margin: 16px 0;
-        }
-
-        /* Photo Evidence */
-        .evidence-grid {
+        /* EVIDENCE GALLERY (PRIORITY #1) */
+        .evidence-gallery {
             display: grid;
             grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
             gap: 14px;
         }
-
-        .evidence-card {
-            border: 1px solid var(--border);
-            border-radius: 6px;
-            overflow: hidden;
-            background: var(--surface-subtle);
+        .evidence-gallery--single {
+            grid-template-columns: 1fr;
         }
-
-        .evidence-card img {
-            width: 100%;
-            height: 260px;
-            object-fit: cover;
-            display: block;
+        .evidence-stage {
+            position: relative;
+            border-radius: 14px;
+            overflow: hidden;
+            border: 1px solid var(--border);
+            background: #181615;
             cursor: pointer;
         }
-
-        .evidence-caption {
-            padding: 10px 12px;
-            font-size: 12.5px;
-            color: var(--text-secondary);
+        .evidence-stage img {
+            width: 100%;
+            height: 280px;
+            object-fit: contain;
+            display: block;
+            transition: transform 0.22s ease;
+        }
+        .evidence-gallery--single .evidence-stage img {
+            height: 360px;
+        }
+        .evidence-stage:hover img {
+            transform: scale(1.015);
+        }
+        .evidence-overlay {
+            position: absolute;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            padding: 26px 14px 12px;
+            background: linear-gradient(180deg, transparent 0%, rgba(28, 25, 23, 0.82) 100%);
             display: flex;
             align-items: center;
             justify-content: space-between;
-            border-top: 1px solid var(--border);
-            background: var(--surface);
+            gap: 10px;
+            color: #FFFFFF;
+            font-size: 12px;
         }
+        .evidence-zoom-btn {
+            padding: 5px 11px;
+            border-radius: 8px;
+            border: 1px solid rgba(255, 255, 255, 0.35);
+            background: rgba(255, 255, 255, 0.16);
+            backdrop-filter: blur(4px);
+            color: #FFFFFF;
+            font-family: inherit;
+            font-size: 11.5px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+        .evidence-zoom-btn:hover { background: rgba(255, 255, 255, 0.28); }
 
-        /* Inspection Indicators */
-        .flag-list {
+        /* CLEAN SUMMARY CARD (FLAT, NO NESTED BOXES) */
+        .volunteer-strip {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            flex-wrap: wrap;
+            padding-bottom: 16px;
+            margin-bottom: 16px;
+            border-bottom: 1px solid var(--border);
+        }
+        .volunteer-ident {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+        .volunteer-avatar {
+            width: 42px;
+            height: 42px;
+            border-radius: 12px;
+            background: var(--primary-soft);
+            border: 1px solid var(--primary-border);
+            color: var(--primary-hover);
+            font-weight: 800;
+            font-size: 16px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+        .meta-clean-grid {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 14px 18px;
+        }
+        .meta-clean-item {
             display: flex;
             flex-direction: column;
-            gap: 8px;
-            margin-bottom: 16px;
+            gap: 3px;
+            min-width: 0;
+        }
+        .meta-clean-label {
+            font-size: 11.5px;
+            font-weight: 500;
+            color: var(--text-muted);
+        }
+        .meta-clean-val {
+            font-size: 13.5px;
+            font-weight: 600;
+            color: var(--text-primary);
+            word-break: break-word;
         }
 
-        .flag-row {
-            padding: 10px 12px;
-            border-radius: 6px;
+        /* UNIFIED FORENSICS CHECKLIST */
+        .flag-chips-bar {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            margin-bottom: 14px;
+        }
+        .flag-tag {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            padding: 4px 10px;
+            border-radius: 999px;
+            font-size: 11.5px;
+            font-weight: 700;
+            font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+            background: var(--warning-bg);
+            color: var(--warning);
+            border: 1px solid var(--warning-border);
+        }
+        .flag-tag--danger {
+            background: #FEE2E2;
+            color: #B91C1C;
+            border-color: #FECACA;
+        }
+        .check-list {
+            display: flex;
+            flex-direction: column;
+            border: 1px solid var(--border);
+            border-radius: 14px;
+            overflow: hidden;
+        }
+        .check-row {
+            display: flex;
+            align-items: flex-start;
+            gap: 12px;
+            padding: 12px 15px;
+            background: var(--surface);
+            border-bottom: 1px solid var(--border);
+        }
+        .check-row:last-child { border-bottom: none; }
+        .check-row--warn { background: #FFFBF5; }
+        .check-row--danger { background: #FEF2F2; }
+        .check-icon {
+            width: 24px;
+            height: 24px;
+            border-radius: 8px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 12px;
+            font-weight: 800;
+            flex-shrink: 0;
+            margin-top: 1px;
+        }
+        .check-icon--pass { background: var(--success-bg); color: var(--success); border: 1px solid var(--success-border); }
+        .check-icon--review { background: #FEE2E2; color: #DC2626; border: 1px solid #FECACA; }
+        .check-icon--fail { background: #DC2626; color: #FFFFFF; }
+        .check-content {
+            flex: 1;
+            min-width: 0;
+        }
+        .check-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+        .check-rule-name {
+            font-size: 13px;
+            font-weight: 700;
+            color: var(--text-primary);
+        }
+        .check-rule-code {
+            font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+            font-size: 11px;
+            color: var(--text-muted);
+        }
+        .check-detail {
+            font-size: 12.5px;
+            color: var(--text-secondary);
+            margin-top: 3px;
+            line-height: 1.5;
+        }
+
+        /* DECISION PANEL */
+        .reward-preview-box {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            padding: 12px 14px;
+            border-radius: 12px;
             background: var(--surface-subtle);
             border: 1px solid var(--border);
-            font-size: 13px;
+            margin-bottom: 14px;
         }
-
-        .flag-row strong {
-            color: var(--text-primary);
-            display: block;
-            margin-bottom: 2px;
+        .reward-pts-badge {
+            font-size: 16px;
+            font-weight: 800;
+            color: var(--primary-hover);
+            background: var(--primary-soft);
+            border: 1px solid var(--primary-border);
+            padding: 4px 12px;
+            border-radius: 10px;
+            white-space: nowrap;
         }
-
-        .flag-row span {
-            color: var(--text-secondary);
+        .quick-reasons {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            margin-bottom: 10px;
         }
-
-        table.simple-table {
-            width: 100%;
-            border-collapse: collapse;
-            text-align: left;
-        }
-
-        table.simple-table th {
-            padding: 9px 12px;
-            font-size: 12px;
-            font-weight: 600;
-            color: var(--text-secondary);
+        .quick-chip {
+            border: 1px solid var(--border);
             background: var(--surface-subtle);
-            border-bottom: 1px solid var(--border);
-        }
-
-        table.simple-table td {
-            padding: 10px 12px;
-            border-bottom: 1px solid var(--border);
-            font-size: 13px;
-        }
-
-        table.simple-table tr:last-child td {
-            border-bottom: none;
-        }
-
-        /* Decision Form */
-        .textarea-control {
-            width: 100%;
-            padding: 10px 12px;
-            border: 1px solid var(--border-strong);
-            border-radius: 6px;
+            color: var(--text-secondary);
             font-family: inherit;
-            font-size: 13.5px;
-            color: var(--text-primary);
-            resize: vertical;
-            min-height: 100px;
-            outline: none;
+            font-size: 11.5px;
+            font-weight: 500;
+            padding: 5px 10px;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.14s ease;
         }
-
-        .textarea-control:focus {
-            border-color: var(--primary);
+        .quick-chip:hover {
+            border-color: var(--primary-border);
+            background: var(--primary-soft);
+            color: var(--primary-hover);
         }
-
+        .quick-chip--reject:hover {
+            border-color: var(--danger-border);
+            background: var(--danger-bg);
+            color: var(--danger);
+        }
         .decision-actions {
             display: grid;
             grid-template-columns: 1fr 1fr;
             gap: 10px;
             margin-top: 14px;
         }
+        .decision-actions .btn { height: 42px; font-size: 13.5px; }
 
-        .alert {
-            padding: 12px 16px;
-            border-radius: 8px;
-            margin-bottom: 18px;
-            background: var(--danger-bg);
-            border: 1px solid var(--danger-border);
-            color: var(--danger);
-            font-size: 13.5px;
+        .divider {
+            height: 1px;
+            background: var(--border);
+            margin: 18px 0;
         }
+        .history-entry {
+            font-size: 13px;
+            padding: 10px 12px;
+            border-radius: 11px;
+            background: var(--surface-subtle);
+            border: 1px solid var(--border);
+            margin-bottom: 8px;
+        }
+        .history-entry:last-child { margin-bottom: 0; }
 
+        /* LIGHTBOX */
         .lightbox-backdrop {
             display: none;
             position: fixed;
             inset: 0;
-            background: rgba(15, 23, 42, 0.8);
-            z-index: 120;
+            background: rgba(28, 25, 23, 0.86);
+            backdrop-filter: blur(4px);
+            z-index: 140;
             align-items: center;
             justify-content: center;
             padding: 24px;
         }
-
-        .lightbox-backdrop.open {
-            display: flex;
-        }
-
+        .lightbox-backdrop.open { display: flex; }
         .lightbox-box {
-            max-width: 900px;
+            position: relative;
+            max-width: 920px;
             width: 100%;
-            background: #0F172A;
-            border-radius: 8px;
+            background: #1C1917;
+            border-radius: 16px;
             overflow: hidden;
+            box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
         }
-
         .lightbox-box img {
             width: 100%;
-            max-height: 80vh;
+            max-height: 84vh;
             object-fit: contain;
             display: block;
         }
 
         @media (max-width: 1024px) {
-            .sidebar {
-                transform: translateX(-100%);
-            }
-            .sidebar.mobile-open {
-                transform: translateX(0);
-            }
-            .sidebar-edge-toggle {
-                left: 0;
-            }
-            .sidebar.mobile-open + .sidebar-edge-toggle {
-                left: var(--sidebar-w);
-            }
-            .main-wrapper {
-                margin-left: 0 !important;
-            }
-            .detail-layout {
-                grid-template-columns: 1fr;
-            }
-            .detail-side {
-                position: static;
-            }
+            .review-workspace { grid-template-columns: 1fr; }
+            .review-side { position: static; }
+            .meta-clean-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        }
+        @media (max-width: 640px) {
+            .meta-clean-grid { grid-template-columns: 1fr; }
         }
     </style>
 </head>
 <body>
 @php
     $flagLabels = [
-        'FIRST_TWO_SUBMISSIONS' => 'Dua pengajuan pertama dari relawan ini perlu pemeriksaan manual.',
-        'NEW_USER_SAMPLE' => 'Sampel evaluasi akun relawan baru.',
-        'PHOTO_REUSED' => 'Hash berkas foto terdeteksi sama dengan sesi sebelumnya.',
-        'RANDOM_SAMPLE' => 'Terpilih sebagai sampel pemeriksaan berkala.',
+        'PHOTO_REUSED' => 'Berkas foto persis sama (SHA-256) dengan pengajuan sebelumnya.',
+        'PHOTO_SIMILAR' => 'Foto terdeteksi mirip secara visual (pHash) dengan pengajuan lain dalam 90 hari terakhir.',
+        'TIME_MISMATCH' => 'Jam pengambilan foto EXIF berselisih lebih dari 15 menit dari waktu scan/intent.',
+        'HIGH_DAILY_FREQUENCY' => 'Frekuensi pengajuan relawan hari ini melebihi ambang wajar.',
+        'USER_APPEAL' => 'Relawan mengajukan banding atas penolakan sebelumnya.',
+        'FIRST_TWO_SUBMISSIONS' => 'Dua pengajuan pertama dari relawan ini.',
+        'NEW_USER_SAMPLE' => 'Akun relawan baru.',
+        'RANDOM_SAMPLE' => 'Sampel pemeriksaan berkala.',
         'NIGHT_FEEDING' => 'Sesi pemberian pakan dilakukan pada malam hari.',
         'RAPID_RESUBMISSION' => 'Jeda waktu sangat dekat dengan pengajuan sebelumnya.',
     ];
+    $ruleHumanNames = [
+        'R1_QR_VALID' => 'Validitas QR Spot Resmi',
+        'R2_SESSION_TIMELY' => 'Ketepatan Waktu Sesi',
+        'R2_NEW_USER' => 'Pemeriksaan Relawan Baru',
+        'R4_PHOTO_UNIQUE' => 'Keunikan Berkas Foto (SHA-256)',
+        'R7_PHOTO_SIMILAR' => 'Kemiripan Visual Foto (pHash 64-bit)',
+        'R8_EXIF_TIME_MATCH' => 'Kesesuaian Jam EXIF Foto',
+        'R8_RATE_LIMIT_OK' => 'Frekuensi Pengajuan Harian',
+    ];
+    $foodLabelMap = [
+        'dry_food' => 'Dry Food (Pakan Kering)',
+        'wet_food' => 'Wet Food (Pakan Basah)',
+        'water' => 'Air Minum Bersih',
+    ];
+    $suspiciousKeys = ['PHOTO_REUSED', 'PHOTO_SIMILAR', 'TIME_MISMATCH', 'HIGH_DAILY_FREQUENCY'];
+    $ruleByFlag = [
+        'PHOTO_REUSED' => 'R4_PHOTO_UNIQUE',
+        'PHOTO_SIMILAR' => 'R7_PHOTO_SIMILAR',
+        'TIME_MISMATCH' => 'R8_EXIF_TIME_MATCH',
+        'HIGH_DAILY_FREQUENCY' => 'R8_RATE_LIMIT_OK',
+    ];
+    $ruleDetailMap = collect($activity->ruleResults ?? [])->pluck('detail', 'rule')->all();
+    $activityFlags = is_array($activity->flags) ? $activity->flags : [];
+    $suspiciousFlags = array_values(array_intersect($activityFlags, $suspiciousKeys));
+    $isAuditSource = str_contains(($backUrl ?? ''), 'tab=audit');
+    $readOnlyMode = ($isReadOnly ?? false) || $activity->status !== 'UNDER_REVIEW';
+    $volunteerName = $activity->user?->name ?? 'Relawan Kampus';
+    $volunteerInitial = strtoupper(substr($volunteerName, 0, 1));
+    $foodNice = $foodLabelMap[strtolower((string) $activity->food_type)] ?? strtoupper((string) ($activity->food_type ?: '-'));
+    $estPoints = (int) ($activity->potential_points ?: 10);
 @endphp
 
-    <!-- DARK NAVY COLLAPSIBLE SIDEBAR -->
-    <aside class="sidebar" id="appSidebar">
-        <div class="sidebar-brand" data-tooltip="MEOWTOPIA — Feeding Spot">
-            <img src="/api/v1/feeding/assets/logo.jpg" alt="Meowtopia" class="sidebar-logo">
-            <div class="sidebar-brand-text">
-                <div class="sidebar-brand-title">MEOWTOPIA</div>
-                <div class="sidebar-brand-sub">Feeding Spot</div>
-            </div>
-        </div>
-
-        <nav class="sidebar-nav">
-            <a href="/admin/feeding?tab=spots" class="nav-item" data-tooltip="Lokasi Feeding Spot" aria-label="Lokasi Feeding Spot">
-                <span class="nav-item-label">
-                    <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                        <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/>
-                        <circle cx="12" cy="10" r="3"/>
-                    </svg>
-                    <span class="nav-item-text">Lokasi Feeding Spot</span>
-                </span>
-            </a>
-            <a href="/admin/feeding?tab=reviews" class="nav-item active" data-tooltip="Antrean Review" aria-label="Antrean Review">
-                <span class="nav-item-label">
-                    <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                        <rect width="8" height="4" x="8" y="2" rx="1" ry="1"/>
-                        <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/>
-                        <path d="m9 14 2 2 4-4"/>
-                    </svg>
-                    <span class="nav-item-text">Antrean Review</span>
-                </span>
-            </a>
-            <a href="/admin/feeding?tab=audit" class="nav-item" data-tooltip="Riwayat Audit" aria-label="Riwayat Audit">
-                <span class="nav-item-label">
-                    <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                        <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/>
-                        <path d="M3 3v5h5"/>
-                        <path d="M12 7v5l4 2"/>
-                    </svg>
-                    <span class="nav-item-text">Riwayat Audit</span>
-                </span>
-            </a>
-        </nav>
-    </aside>
-
-    <!-- SIDEBAR EDGE TOGGLE -->
-    <button type="button" class="sidebar-edge-toggle" id="sidebarToggleBtn" onclick="toggleSidebar()" title="Toggle Sidebar" aria-label="Toggle Sidebar">&lt;</button>
+    @include('admin.partials.sidebar', [
+        'activeNav' => $isAuditSource ? 'audit' : 'reviews',
+    ])
 
     <div class="main-wrapper">
-        <header class="topbar">
-            <div class="topbar-left">
-                <span class="topbar-title">Detail Antrean — {{ $activity->feeding_record_ref }}</span>
-                @if($activity->status === 'UNDER_REVIEW')
-                    <span class="status-label status-temp">Menunggu Review</span>
-                @elseif($activity->status === 'VERIFIED')
-                    <span class="status-label status-active">Disetujui</span>
-                @elseif($activity->status === 'REJECTED')
-                    <span class="status-label status-rejected">Ditolak</span>
-                @endif
-            </div>
-            <div style="display: flex; gap: 10px; align-items: center;">
-                <a href="{{ $backUrl ?? '/admin/feeding?tab=reviews' }}" class="btn btn-neutral btn-sm">
-                    {{ str_contains(($backUrl ?? ''), 'tab=audit') ? 'Kembali ke Riwayat' : 'Kembali ke Antrean' }}
-                </a>
-                <form method="POST" action="/admin/feeding/logout">
-                    @csrf
-                    <button type="submit" class="btn btn-neutral btn-sm">Keluar</button>
-                </form>
-            </div>
-        </header>
-
         <main class="page-content">
+            <!-- COMPACT EDITORIAL TOP BAR -->
+            <div class="review-topbar">
+                <div class="review-topbar-left">
+                    <div class="review-breadcrumb">
+                        <a href="{{ $backUrl ?? '/admin/feeding?tab=reviews' }}">
+                            {{ $isAuditSource ? 'Riwayat Spot & Review' : 'Antrean Review' }}
+                        </a>
+                        <span>/</span>
+                        <span class="mono-code">{{ $activity->feeding_record_ref }}</span>
+                    </div>
+                    <div class="review-title-row">
+                        <h1 class="review-page-title">Pemeriksaan Bukti &mdash; {{ $activity->spot?->name ?? $activity->feeding_record_ref }}</h1>
+                        @if($activity->status === 'UNDER_REVIEW')
+                            <span class="status-label status-temp">Menunggu Review</span>
+                        @elseif($activity->status === 'VERIFIED')
+                            <span class="status-label status-active">Disetujui</span>
+                        @elseif($activity->status === 'REJECTED')
+                            <span class="status-label status-rejected">Ditolak</span>
+                        @endif
+                    </div>
+                </div>
+                <div>
+                    <a href="{{ $backUrl ?? '/admin/feeding?tab=reviews' }}" class="btn btn-neutral btn-sm">
+                        &larr; {{ $isAuditSource ? 'Kembali ke Riwayat' : 'Kembali ke Antrean' }}
+                    </a>
+                </div>
+            </div>
+
             @if(request()->filled('error'))
-                <div class="alert">{{ request()->query('error') }}</div>
+                <div class="alert alert-danger">
+                    <span>{{ request()->query('error') }}</span>
+                    <button type="button" class="alert-close" onclick="this.closest('.alert').remove()" aria-label="Tutup">&times;</button>
+                </div>
             @endif
 
-            <div class="detail-layout">
-                <!-- LEFT COLUMN -->
-                <div class="detail-main">
-                    <!-- INFORMASI UTAMA & FEEDING -->
-                    <div class="section-box">
-                        <div class="section-header">
-                            <h2 class="section-title">Informasi Pengajuan &amp; Pemberian Pakan</h2>
-                        </div>
-                        <div class="section-body">
-                            <dl class="info-grid">
-                                <dt>Kode Referensi</dt>
-                                <dd>{{ $activity->feeding_record_ref }}</dd>
-                                <dt>Nama Relawan</dt>
-                                <dd>{{ $activity->user?->name ?? 'Relawan Kampus' }} ({{ $activity->user?->user_type ?? 'MAHASISWA' }})</dd>
-                                <dt>Lokasi Spot</dt>
-                                <dd>{{ $activity->spot?->name ?? '-' }} ({{ $activity->spot?->code ?? '-' }})</dd>
-                                @if($activity->cat)
-                                    <dt>Kucing</dt>
-                                    <dd>{{ $activity->cat->name }} ({{ $activity->cat->unique_code }})</dd>
-                                @endif
-                            </dl>
-
-                            <div class="divider"></div>
-
-                            <dl class="info-grid">
-                                <dt>Jenis &amp; Takaran Pakan</dt>
-                                <dd>{{ strtoupper((string) $activity->food_type) }} — {{ $activity->food_amount ?: '-' }}</dd>
-                                <dt>Waktu Scan QR</dt>
-                                <dd>{{ $activity->scanned_at?->format('d M Y, H:i:s') ?? '-' }}</dd>
-                                <dt>Waktu Unggah Bukti</dt>
-                                <dd>{{ $activity->finalized_at?->format('d M Y, H:i:s') ?? '-' }}</dd>
-                                <dt>Catatan Relawan</dt>
-                                <dd>{{ $activity->notes ?: '-' }}</dd>
-                            </dl>
-                        </div>
+            @if(!empty($suspiciousFlags))
+                <div class="risk-alert-card" id="suspiciousReasonBanner">
+                    <div class="risk-alert-head">
+                        <span class="risk-alert-icon" aria-hidden="true">
+                            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/>
+                                <path d="M12 9v4"/>
+                                <path d="M12 17h.01"/>
+                            </svg>
+                        </span>
+                        <span>Alasan Pengajuan Ditandai Merah (Indikasi Mencurigakan)</span>
                     </div>
+                    <div class="risk-alert-items">
+                        @foreach($suspiciousFlags as $sf)
+                            @php
+                                $mappedRule = $ruleByFlag[$sf] ?? null;
+                                $specificReason = ($mappedRule && !empty($ruleDetailMap[$mappedRule]))
+                                    ? $ruleDetailMap[$mappedRule]
+                                    : ($flagLabels[$sf] ?? 'Terdeteksi indikasi anomali pada pengajuan ini.');
+                            @endphp
+                            <div class="risk-alert-item">
+                                <span class="risk-code-pill">{{ $sf }}</span>
+                                <span>{{ $specificReason }}</span>
+                            </div>
+                        @endforeach
+                    </div>
+                </div>
+            @endif
 
-                    <!-- BUKTI FOTO -->
-                    <div class="section-box">
-                        <div class="section-header">
-                            <h2 class="section-title">Foto Bukti Pemberian Makan</h2>
+            @if(!empty($activity->appeal_reason))
+                <div class="appeal-callout-card">
+                    <div style="font-weight: 700; margin-bottom: 4px;">
+                        Pengajuan Banding Relawan ({{ $activity->appeal_status ?? 'PENDING' }})
+                        @if($activity->appealed_at)
+                            &middot; {{ $activity->appealed_at->format('d M Y, H:i') }}
+                        @endif
+                    </div>
+                    <div>{{ $activity->appeal_reason }}</div>
+                </div>
+            @endif
+
+            <div class="review-workspace">
+                <!-- LEFT COLUMN: VISUAL PROOF FIRST, THEN CLEAN SUMMARY & UNIFIED FORENSICS -->
+                <div class="review-main">
+                    <!-- 1. FOTO BUKTI PEMBERIAN MAKAN (PRIORITAS VISUAL UTAMA) -->
+                    <div class="panel">
+                        <div class="panel-header">
+                            <h2 class="panel-title">Foto Bukti Pemberian Makan</h2>
+                            <span class="badge badge-neutral">{{ $activity->evidence?->count() ?? 0 }} foto &middot; Klik untuk perbesar</span>
                         </div>
-                        <div class="section-body">
-                            <div class="evidence-grid">
+                        <div class="panel-body">
+                            @php $evCount = $activity->evidence?->count() ?? 0; @endphp
+                            <div class="evidence-gallery {{ $evCount === 1 ? 'evidence-gallery--single' : '' }}">
                                 @forelse($activity->evidence as $ev)
-                                    <div class="evidence-card">
-                                        <img src="{{ $ev->signed_url }}" alt="Foto Bukti {{ $activity->feeding_record_ref }}" onclick="openLightbox('{{ $ev->signed_url }}')">
-                                        <div class="evidence-caption">
+                                    <div class="evidence-stage" onclick="openLightbox('{{ $ev->signed_url }}')">
+                                        <img src="{{ $ev->signed_url }}" alt="Foto Bukti {{ $activity->feeding_record_ref }}">
+                                        <div class="evidence-overlay">
                                             <span>Diambil: {{ $ev->captured_at?->format('d M Y, H:i:s') ?? '-' }}</span>
-                                            <button type="button" class="btn btn-neutral btn-sm" onclick="openLightbox('{{ $ev->signed_url }}')">Perbesar</button>
+                                            <button type="button" class="evidence-zoom-btn" onclick="event.stopPropagation(); openLightbox('{{ $ev->signed_url }}');">Perbesar</button>
                                         </div>
                                     </div>
                                 @empty
-                                    <div style="color: var(--text-muted);">Tidak ada foto bukti terlampir.</div>
+                                    <div class="empty-state" style="padding: 32px 16px;">
+                                        <div class="empty-state-title">Tidak ada foto bukti terlampir</div>
+                                        <p class="empty-state-desc">Pengajuan ini tidak memiliki lampiran foto yang tersimpan.</p>
+                                    </div>
                                 @endforelse
                             </div>
                         </div>
                     </div>
 
-                    <!-- INDIKATOR PEMERIKSAAN -->
-                    <div class="section-box">
-                        <div class="section-header">
-                            <h2 class="section-title">Indikator Pemeriksaan</h2>
+                    <!-- 2. RINGKASAN PENGAJUAN (BERSIH, TANPA KOTAK-DALAM-KOTAK) -->
+                    <div class="panel">
+                        <div class="panel-header">
+                            <h2 class="panel-title">Rincian Pengajuan</h2>
+                            <span class="mono-code" style="color: var(--text-muted);">{{ $activity->feeding_record_ref }}</span>
                         </div>
-                        <div class="section-body">
-                            <div class="flag-list">
-                                @forelse($activity->flags ?? [] as $flag)
-                                    <div class="flag-row">
-                                        <strong>{{ $flag }}</strong>
-                                        <span>{{ $flagLabels[$flag] ?? 'Perlu pemeriksaan manual oleh reviewer.' }}</span>
+                        <div class="panel-body">
+                            <div class="volunteer-strip">
+                                <div class="volunteer-ident">
+                                    <span class="volunteer-avatar">{{ $volunteerInitial }}</span>
+                                    <div>
+                                        <div style="font-weight: 700; font-size: 14.5px; color: var(--text-primary);">{{ $volunteerName }}</div>
+                                        <div style="font-size: 12px; color: var(--text-muted);">{{ $activity->user?->user_type ?? 'MAHASISWA' }} &middot; Relawan Kampus</div>
                                     </div>
-                                @empty
-                                    <div style="color: var(--text-muted); font-size: 13px;">Tidak ada catatan indikator khusus.</div>
-                                @endforelse
+                                </div>
+                                <span class="badge badge-neutral">{{ $activity->spot?->code ?? '-' }}</span>
                             </div>
 
+                            <div class="meta-clean-grid">
+                                <div class="meta-clean-item">
+                                    <span class="meta-clean-label">Lokasi Spot</span>
+                                    <span class="meta-clean-val">{{ $activity->spot?->name ?? '-' }}</span>
+                                </div>
+                                <div class="meta-clean-item">
+                                    <span class="meta-clean-label">Jenis &amp; Takaran Pakan</span>
+                                    <span class="meta-clean-val">{{ $foodNice }}@if($activity->food_amount) &mdash; {{ $activity->food_amount }}@endif</span>
+                                </div>
+                                <div class="meta-clean-item">
+                                    <span class="meta-clean-label">Kucing Dilaporkan</span>
+                                    <span class="meta-clean-val">
+                                        @if($activity->cat)
+                                            {{ $activity->cat->name }} ({{ $activity->cat->unique_code }})
+                                        @else
+                                            <span style="color: var(--text-muted); font-weight: 500;">Tidak spesifik</span>
+                                        @endif
+                                    </span>
+                                </div>
+                                <div class="meta-clean-item">
+                                    <span class="meta-clean-label">Waktu Scan QR</span>
+                                    <span class="meta-clean-val">{{ $activity->scanned_at?->format('d M Y, H:i:s') ?? '-' }}</span>
+                                </div>
+                                <div class="meta-clean-item">
+                                    <span class="meta-clean-label">Waktu Unggah Bukti</span>
+                                    <span class="meta-clean-val">{{ $activity->finalized_at?->format('d M Y, H:i:s') ?? '-' }}</span>
+                                </div>
+                                <div class="meta-clean-item">
+                                    <span class="meta-clean-label">Status Reward</span>
+                                    <span class="meta-clean-val">{{ $activity->reward_status ?? 'PENDING' }}</span>
+                                </div>
+                            </div>
+
+                            @if(!empty($activity->notes))
+                                <div style="margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--border);">
+                                    <div class="meta-clean-label" style="margin-bottom: 6px;">Catatan Lapangan Relawan</div>
+                                    <div class="note-callout">{{ $activity->notes }}</div>
+                                </div>
+                            @endif
+                        </div>
+                    </div>
+
+                    <!-- 3. HASIL PEMERIKSAAN OTOMATIS (UNIFIED CHECKLIST, TANPA DUPLIKASI BERLEBIH) -->
+                    <div class="panel">
+                        <div class="panel-header">
+                            <h2 class="panel-title">Hasil Pemeriksaan Otomatis</h2>
+                            @if(!empty($suspiciousFlags))
+                                <span class="badge badge-danger">{{ count($suspiciousFlags) }} peringatan dini</span>
+                            @else
+                                <span class="badge badge-success">Tidak ada anomali otomatis</span>
+                            @endif
+                        </div>
+                        <div class="panel-body">
+                            @if(!empty($activityFlags))
+                                <div class="flag-chips-bar">
+                                    @foreach($activityFlags as $flag)
+                                        @php $isDangerFlag = in_array($flag, $suspiciousKeys, true); @endphp
+                                        <span class="flag-tag {{ $isDangerFlag ? 'flag-tag--danger' : '' }}">{{ $flag }}</span>
+                                    @endforeach
+                                </div>
+                            @endif
+
                             @if($activity->ruleResults && $activity->ruleResults->count() > 0)
-                                <table class="simple-table">
-                                    <thead>
-                                        <tr>
-                                            <th>Aturan</th>
-                                            <th>Hasil</th>
-                                            <th>Keterangan</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        @foreach($activity->ruleResults as $r)
-                                            <tr>
-                                                <td style="font-weight: 600;">{{ $r->rule }}</td>
-                                                <td>{{ $r->result }}</td>
-                                                <td style="color: var(--text-secondary);">{{ $r->detail }}</td>
-                                            </tr>
-                                        @endforeach
-                                    </tbody>
-                                </table>
+                                <div class="check-list">
+                                    @foreach($activity->ruleResults as $r)
+                                        @php
+                                            $resUpper = strtoupper((string) $r->result);
+                                            $rowClass = $resUpper === 'PASS' ? '' : ($resUpper === 'FAIL' ? 'check-row--danger' : 'check-row--warn');
+                                            $iconClass = $resUpper === 'PASS' ? 'check-icon--pass' : ($resUpper === 'FAIL' ? 'check-icon--fail' : 'check-icon--review');
+                                            $iconChar = $resUpper === 'PASS' ? '✓' : ($resUpper === 'FAIL' ? '✕' : '!');
+                                            $badgeClass = $resUpper === 'PASS' ? 'badge-success' : ($resUpper === 'FAIL' ? 'badge-danger' : 'badge-warning');
+                                            $humanRule = $ruleHumanNames[$r->rule] ?? $r->rule;
+                                        @endphp
+                                        <div class="check-row {{ $rowClass }}">
+                                            <span class="check-icon {{ $iconClass }}">{{ $iconChar }}</span>
+                                            <div class="check-content">
+                                                <div class="check-head">
+                                                    <div>
+                                                        <span class="check-rule-name">{{ $humanRule }}</span>
+                                                        <span class="check-rule-code">&middot; {{ $r->rule }}</span>
+                                                    </div>
+                                                    <span class="badge {{ $badgeClass }}">{{ $r->result }}</span>
+                                                </div>
+                                                <div class="check-detail">{{ $r->detail }}</div>
+                                            </div>
+                                        </div>
+                                    @endforeach
+                                </div>
+                            @else
+                                <div style="color: var(--text-muted); font-size: 13px;">Tidak ada tanda bahaya otomatis; tetap menunggu validasi visual reviewer.</div>
                             @endif
                         </div>
                     </div>
                 </div>
 
-                <!-- RIGHT COLUMN: KEPUTUSAN REVIEWER -->
-                @php
-                    $readOnlyMode = ($isReadOnly ?? false) || $activity->status !== 'UNDER_REVIEW';
-                @endphp
-                <div class="detail-side">
-                    <div class="section-box">
-                        <div class="section-header">
-                            <h2 class="section-title">{{ $readOnlyMode ? 'Ringkasan Keputusan (Read-only)' : 'Panel Keputusan Reviewer' }}</h2>
+                <!-- RIGHT COLUMN (STICKY): PANEL KEPUTUSAN REVIEWER -->
+                <div class="review-side">
+                    <div class="panel">
+                        <div class="panel-header">
+                            <h2 class="panel-title">{{ $readOnlyMode ? 'Ringkasan Keputusan (Read-only)' : 'Panel Keputusan Reviewer' }}</h2>
                         </div>
-                        <div class="section-body">
+                        <div class="panel-body">
                             @if($readOnlyMode)
-                                <div style="padding: 12px; border-radius: 8px; background: var(--surface-subtle); border: 1px solid var(--border); font-size: 13px;">
-                                    <div><strong>Status Akhir:</strong> {{ $activity->status }}</div>
-                                    <div style="margin-top: 4px;"><strong>Reward Status:</strong> {{ $activity->reward_status ?? '-' }}</div>
-                                    <div style="margin-top: 6px; color: var(--text-secondary);">
-                                        Pengajuan ini sudah diputuskan dan bersifat read-only. Tidak ada tombol ubah atau hapus riwayat.
+                                <div class="reward-preview-box">
+                                    <div>
+                                        <div class="meta-clean-label">Status Akhir</div>
+                                        <div style="font-weight: 700; font-size: 15px; margin-top: 2px;">{{ $activity->status }}</div>
+                                        <div style="font-size: 12px; color: var(--text-muted); margin-top: 2px;">Reward: {{ $activity->reward_status ?? '-' }}</div>
                                     </div>
+                                    <span class="badge {{ $activity->status === 'VERIFIED' ? 'badge-success' : 'badge-danger' }}">
+                                        {{ $activity->status === 'VERIFIED' ? 'Terverifikasi' : 'Ditolak' }}
+                                    </span>
                                 </div>
+                                <p style="font-size: 12.5px; color: var(--text-secondary); line-height: 1.55;">
+                                    Pengajuan ini sudah diputuskan dan bersifat read-only.
+                                </p>
                             @else
-                            <form method="POST" action="{{ $reviewActionUrl ?? '/api/v1/admin/feeding/activities/' . $activity->id . '/review' }}" id="reviewDecisionForm" onsubmit="return handleDecisionSubmit(event);">
-                                @csrf
-                                <input type="hidden" name="decision" id="selectedDecisionInput" value="VERIFIED">
-
-                                <div style="margin-bottom: 6px;">
-                                    <label for="reasonInput" style="font-size: 13px; font-weight: 600; color: var(--text-secondary);">
-                                        Alasan Keputusan *
-                                    </label>
-                                </div>
-                                <textarea
-                                    id="reasonInput"
-                                    name="reason"
-                                    class="textarea-control"
-                                    required
-                                    placeholder="Tuliskan alasan persetujuan atau penolakan..."
-                                >{{ $activity->latestReview?->reason ?? '' }}</textarea>
-
-                                <div id="decisionErrorText" style="display: none; color: var(--danger); font-size: 12.5px; margin-top: 6px;">
-                                    Alasan keputusan wajib diisi.
+                                <div class="reward-preview-box">
+                                    <div>
+                                        <div class="meta-clean-label">Estimasi Poin Dinamis</div>
+                                        <div style="font-size: 12px; color: var(--text-secondary); margin-top: 2px;">Cair ke saldo relawan saat disetujui</div>
+                                    </div>
+                                    <span class="reward-pts-badge">+{{ $estPoints }} poin</span>
                                 </div>
 
-                                <div class="decision-actions">
-                                    <button
-                                        type="submit"
-                                        class="btn btn-success"
-                                        id="btnApproveDecision"
-                                        onclick="document.getElementById('selectedDecisionInput').value = 'VERIFIED';"
-                                    >
-                                        <span id="btnApproveText">Setujui</span>
-                                    </button>
-                                    <button
-                                        type="submit"
-                                        class="btn btn-danger"
-                                        id="btnRejectDecision"
-                                        onclick="document.getElementById('selectedDecisionInput').value = 'REJECTED';"
-                                    >
-                                        <span id="btnRejectText">Tolak</span>
-                                    </button>
-                                </div>
-                            </form>
+                                <form method="POST" action="{{ $reviewActionUrl ?? '/api/v1/admin/feeding/activities/' . $activity->id . '/review' }}" id="reviewDecisionForm" onsubmit="return handleDecisionSubmit(event);">
+                                    @csrf
+                                    <input type="hidden" name="decision" id="selectedDecisionInput" value="VERIFIED">
+
+                                    <div class="field">
+                                        <label for="reasonInput">Alasan Keputusan *</label>
+                                        <div class="quick-reasons" aria-label="Template alasan cepat">
+                                            <button type="button" class="quick-chip" onclick="fillQuickReason('Foto mangkuk dan pakan terlihat jelas sesuai lokasi spot.')">✓ Foto valid &amp; jelas</button>
+                                            <button type="button" class="quick-chip" onclick="fillQuickReason('Bukti pemberian pakan sesuai dan wadah bersih.')">✓ Wadah bersih</button>
+                                            <button type="button" class="quick-chip quick-chip--reject" onclick="fillQuickReason('Foto buram atau mangkuk pakan tidak terlihat jelas.')">✕ Foto tidak jelas</button>
+                                            <button type="button" class="quick-chip quick-chip--reject" onclick="fillQuickReason('Foto terindikasi duplikat atau tidak sesuai waktu sesi.')">✕ Indikasi duplikat</button>
+                                        </div>
+                                        <textarea
+                                            id="reasonInput"
+                                            name="reason"
+                                            class="textarea-control"
+                                            rows="4"
+                                            required
+                                            placeholder="Tuliskan alasan persetujuan atau penolakan..."
+                                        >{{ $activity->latestReview?->reason ?? '' }}</textarea>
+                                    </div>
+
+                                    <div id="decisionErrorText" style="display: none; color: var(--danger); font-size: 12.5px; margin-top: 6px; font-weight: 500;">
+                                        Alasan keputusan wajib diisi.
+                                    </div>
+
+                                    <div class="decision-actions">
+                                        <button
+                                            type="submit"
+                                            class="btn btn-success"
+                                            id="btnApproveDecision"
+                                            onclick="document.getElementById('selectedDecisionInput').value = 'VERIFIED';"
+                                        >
+                                            <span id="btnApproveText">Setujui</span>
+                                        </button>
+                                        <button
+                                            type="submit"
+                                            class="btn btn-danger-solid"
+                                            id="btnRejectDecision"
+                                            onclick="document.getElementById('selectedDecisionInput').value = 'REJECTED';"
+                                        >
+                                            <span id="btnRejectText">Tolak</span>
+                                        </button>
+                                    </div>
+                                </form>
                             @endif
 
                             @if($activity->reviews && $activity->reviews->count() > 0)
                                 <div class="divider"></div>
-                                <div style="font-size: 12.5px; font-weight: 600; color: var(--text-secondary); margin-bottom: 8px;">
-                                    Riwayat Keputusan Sebelumnya
-                                </div>
+                                <div class="detail-section-title" style="border-bottom: none; padding-bottom: 0; margin-bottom: 10px;">Riwayat Keputusan Sebelumnya</div>
                                 @foreach($activity->reviews->sortByDesc('created_at') as $rev)
-                                    <div style="font-size: 13px; padding: 8px 0; border-bottom: 1px solid var(--border);">
-                                        <strong>{{ $rev->decision === 'REJECTED' ? 'Ditolak' : 'Disetujui' }}</strong>
-                                        oleh {{ $rev->reviewer?->name ?? 'Admin' }}
-                                        <div style="color: var(--text-secondary); margin-top: 2px;">{{ $rev->reason }}</div>
+                                    <div class="history-entry">
+                                        <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px;">
+                                            <strong>{{ $rev->reviewer?->name ?? 'Admin' }}</strong>
+                                            <span class="badge {{ $rev->decision === 'REJECTED' ? 'badge-danger' : 'badge-success' }}">
+                                                {{ $rev->decision === 'REJECTED' ? 'Ditolak' : 'Disetujui' }}
+                                            </span>
+                                        </div>
+                                        <div style="color: var(--text-secondary); margin-top: 5px; line-height: 1.5;">{{ $rev->reason }}</div>
                                     </div>
                                 @endforeach
                             @endif
@@ -915,8 +823,8 @@
 
     <!-- LIGHTBOX -->
     <div class="lightbox-backdrop" id="photoLightbox" onclick="closeLightbox()">
-        <div class="lightbox-box" style="position: relative;" onclick="event.stopPropagation()">
-            <button type="button" onclick="closeLightbox()" title="Tutup" aria-label="Tutup" style="position: absolute; top: 10px; right: 10px; width: 34px; height: 34px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.25); background: rgba(15,23,42,0.75); color: #FFFFFF; display: inline-flex; align-items: center; justify-content: center; cursor: pointer;">
+        <div class="lightbox-box" onclick="event.stopPropagation()">
+            <button type="button" class="btn-icon-close" onclick="closeLightbox()" title="Tutup" aria-label="Tutup" style="position: absolute; top: 12px; right: 12px; background: rgba(28, 25, 23, 0.78); border-color: rgba(255, 255, 255, 0.22); color: #FFFFFF;">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                     <path d="M18 6 6 18"/>
                     <path d="m6 6 12 12"/>
@@ -927,40 +835,12 @@
     </div>
 
     <script>
-        function syncSidebarToggleSymbol() {
-            const btn = document.getElementById('sidebarToggleBtn');
-            const sidebar = document.getElementById('appSidebar');
-            if (!btn || !sidebar) return;
-
-            if (window.innerWidth <= 1024) {
-                const isOpen = sidebar.classList.contains('mobile-open');
-                btn.innerHTML = isOpen ? '&lt;' : '&gt;';
-                btn.title = isOpen ? 'Tutup Sidebar' : 'Buka Sidebar';
-            } else {
-                const isCollapsed = document.body.classList.contains('sidebar-collapsed');
-                btn.innerHTML = isCollapsed ? '&gt;' : '&lt;';
-                btn.title = isCollapsed ? 'Perluas Sidebar' : 'Kecilkan Sidebar';
-            }
+        function fillQuickReason(text) {
+            const el = document.getElementById('reasonInput');
+            if (!el) return;
+            el.value = text;
+            el.focus();
         }
-
-        function toggleSidebar() {
-            const sidebar = document.getElementById('appSidebar');
-            if (window.innerWidth <= 1024) {
-                sidebar.classList.toggle('mobile-open');
-            } else {
-                document.body.classList.toggle('sidebar-collapsed');
-                localStorage.setItem('meowtopia_sidebar_collapsed', document.body.classList.contains('sidebar-collapsed') ? '1' : '0');
-            }
-            syncSidebarToggleSymbol();
-        }
-
-        (function restoreSidebarState() {
-            if (window.innerWidth > 1024 && localStorage.getItem('meowtopia_sidebar_collapsed') === '1') {
-                document.body.classList.add('sidebar-collapsed');
-            }
-            syncSidebarToggleSymbol();
-            window.addEventListener('resize', syncSidebarToggleSymbol);
-        })();
 
         function handleDecisionSubmit(e) {
             const reason = document.getElementById('reasonInput').value.trim();
@@ -972,8 +852,16 @@
                 return false;
             }
             errEl.style.display = 'none';
-            document.getElementById('btnApproveDecision').disabled = true;
-            document.getElementById('btnRejectDecision').disabled = true;
+            const approveBtn = document.getElementById('btnApproveDecision');
+            const rejectBtn = document.getElementById('btnRejectDecision');
+            const decision = document.getElementById('selectedDecisionInput').value;
+            approveBtn.disabled = true;
+            rejectBtn.disabled = true;
+            if (decision === 'REJECTED') {
+                document.getElementById('btnRejectText').innerHTML = '<span class="btn-spinner"></span> Memproses...';
+            } else {
+                document.getElementById('btnApproveText').innerHTML = '<span class="btn-spinner"></span> Memproses...';
+            }
             return true;
         }
 
@@ -985,6 +873,12 @@
         function closeLightbox() {
             document.getElementById('photoLightbox').classList.remove('open');
         }
+
+        document.addEventListener('keydown', function (e) {
+            if (e.key === 'Escape') {
+                closeLightbox();
+            }
+        });
     </script>
 </body>
 </html>

@@ -30,11 +30,13 @@ class FeedingReviewQueueResource extends BaseFeedingReviewQueueResource
 
     public const SUPPORTED_FLAGS = [
         'PHOTO_REUSED' => 'Foto Bukti Pernah Dipakai (SHA-256)',
-        'TIME_MISMATCH' => 'Ketidaksesuaian Waktu Sesi',
+        'PHOTO_SIMILAR' => 'Foto Bukti Mirip Secara Visual (pHash)',
+        'TIME_MISMATCH' => 'Selisih Waktu EXIF Foto (> 15 Menit)',
+        'HIGH_DAILY_FREQUENCY' => 'Frekuensi Pengajuan Harian Tinggi',
+        'USER_APPEAL' => 'Pengajuan Banding Relawan',
         'FIRST_TWO_SUBMISSIONS' => '2 Pengajuan Pertama Pengguna Baru',
         'NEW_USER_SAMPLE' => 'Sampel Pengguna Baru (2 Pengajuan Pertama)',
         'RANDOM_SAMPLE' => 'Sampel Acak 10%',
-        'HIGH_DAILY_FREQUENCY' => 'Frekuensi Pengajuan Harian Tinggi',
     ];
 
     /**

@@ -150,6 +150,8 @@ class AdminFeedingSpotController extends Controller
             ],
             'photo' => ['nullable', 'file', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
             'photo_media_id' => ['nullable', 'string', 'size:26', 'exists:media_files,id'],
+            'cat_ids' => ['nullable', 'array'],
+            'cat_ids.*' => ['required', 'string', 'size:26', 'exists:cats,id'],
         ]);
 
         if ($request->hasFile('photo')) {
@@ -157,6 +159,11 @@ class AdminFeedingSpotController extends Controller
         }
 
         $spot = $this->spotService->createSpot($validated, $request->user());
+
+        if ($request->has('cat_ids')) {
+            $spot->cats()->sync(array_values(array_unique($validated['cat_ids'] ?? [])));
+        }
+        $spot->load('cats:id,unique_code,name,presence_status,health_status');
 
         return ApiResponse::created(
             $this->spotService->formatAdminSpot($spot),
@@ -201,6 +208,8 @@ class AdminFeedingSpotController extends Controller
             'photo' => ['nullable', 'file', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
             'photo_media_id' => ['nullable', 'string', 'size:26', 'exists:media_files,id'],
             'remove_photo' => ['nullable', 'boolean'],
+            'cat_ids' => ['nullable', 'array'],
+            'cat_ids.*' => ['required', 'string', 'size:26', 'exists:cats,id'],
         ]);
 
         if ($request->hasFile('photo')) {
@@ -211,6 +220,11 @@ class AdminFeedingSpotController extends Controller
         }
 
         $updated = $this->spotService->updateSpot($spot, $validated, $request->user());
+
+        if ($request->has('cat_ids')) {
+            $updated->cats()->sync(array_values(array_unique($validated['cat_ids'] ?? [])));
+        }
+        $updated->load('cats:id,unique_code,name,presence_status,health_status');
 
         return ApiResponse::success(
             $this->spotService->formatAdminSpot($updated),
@@ -625,6 +639,28 @@ class AdminFeedingSpotController extends Controller
         $format = strtolower((string) $request->query('format', 'png'));
         $safeCode = preg_replace('/[^A-Za-z0-9\-_]/', '_', $spot->code);
 
+        if ($format === 'pdf') {
+            $campusLoc = FeedingSpotManagementService::resolveCampusLocation(
+                (float) $spot->latitude,
+                (float) $spot->longitude,
+                $spot->code,
+                $spot->name
+            );
+            $logoPath = app_path('Modules/FeedingSpot/resources/assets/meowtopia-logo.jpg');
+            $pdf = $this->qrService->renderSpotPdf(
+                $payload,
+                $spot->name,
+                $spot->code,
+                $campusLoc['name'] ?? 'Area Kampus Telkom University',
+                $logoPath
+            );
+
+            return response($pdf, 200, [
+                'Content-Type' => 'application/pdf',
+                'Content-Disposition' => "attachment; filename=\"QR-{$safeCode}.pdf\"",
+            ]);
+        }
+
         if ($format === 'svg') {
             $svg = $this->qrService->renderSvg($payload, 512, 4);
             return response($svg, 200, [
@@ -740,6 +776,7 @@ class AdminFeedingSpotController extends Controller
 
         // MEOW-22: Antrean review diurutkan dari pengajuan terlama lebih dulu (oldest first)
         $pendingActivities = $canReview ? FeedingReviewQueueResource::getEloquentQuery($actor)
+            ->with(['evidence', 'cat:id,unique_code,name', 'ruleResults'])
             ->orderBy('finalized_at')
             ->get() : collect();
 
@@ -806,9 +843,15 @@ class AdminFeedingSpotController extends Controller
         $allSpotsCount = array_sum($statusCounts);
         $existingSpotCodes = $canManageSpots ? FeedingSpot::query()->pluck('code')->all() : [];
         $availableCats = $canManageSpots ? DB::table('cats')
-            ->select(['id', 'unique_code', 'name', 'presence_status', 'health_status'])
+            ->select(['id', 'unique_code', 'name', 'color_pattern', 'primary_photo_media_id', 'presence_status', 'health_status'])
             ->orderBy('name')
-            ->get() : collect();
+            ->get()
+            ->map(function ($cat) {
+                $cat->photo_url = !empty($cat->primary_photo_media_id)
+                    ? url("/api/v1/cats/{$cat->id}/photos/{$cat->primary_photo_media_id}")
+                    : null;
+                return $cat;
+            }) : collect();
 
         return view('feeding-spot::filament.admin-panel', [
             'pendingActivities' => $pendingActivities,
@@ -911,8 +954,15 @@ class AdminFeedingSpotController extends Controller
 
         $spot = FeedingSpotResource::createRecord($validated, $actor);
 
-        if ($request->filled('cat_id')) {
-            $catId = (string) $request->input('cat_id');
+        $rawCatIds = $request->input('cat_ids');
+        if (is_array($rawCatIds)) {
+            $cleanIds = array_values(array_unique(array_filter(array_map('trim', $rawCatIds))));
+            if (!empty($cleanIds)) {
+                $validIds = DB::table('cats')->whereIn('id', $cleanIds)->pluck('id')->all();
+                $spot->cats()->sync($validIds);
+            }
+        } elseif ($request->filled('cat_id')) {
+            $catId = trim((string) $request->input('cat_id'));
             if (DB::table('cats')->where('id', $catId)->exists()) {
                 $spot->cats()->sync([$catId]);
             }
@@ -979,7 +1029,16 @@ class AdminFeedingSpotController extends Controller
 
         $updated = FeedingSpotResource::updateRecord($spot, $validated, $actor);
 
-        if ($request->has('cat_id')) {
+        if ($request->has('cat_ids') || $request->boolean('cats_submitted')) {
+            $rawCatIds = $request->input('cat_ids', []);
+            $cleanIds = is_array($rawCatIds)
+                ? array_values(array_unique(array_filter(array_map('trim', $rawCatIds))))
+                : [];
+            $validIds = !empty($cleanIds)
+                ? DB::table('cats')->whereIn('id', $cleanIds)->pluck('id')->all()
+                : [];
+            $updated->cats()->sync($validIds);
+        } elseif ($request->has('cat_id')) {
             $catId = trim((string) $request->input('cat_id', ''));
             if ($catId === '') {
                 $updated->cats()->detach();
@@ -993,45 +1052,83 @@ class AdminFeedingSpotController extends Controller
 
     /**
      * POST /admin/feeding/spots/{id}/cats
-     * Simpan pilihan dropdown informasi kucing pada spot pakan (MEOW-23).
+     * Kelola asosiasi multi-kucing pada spot pakan (tambah 1 kucing atau sinkronisasi daftar cat_ids[]) (MEOW-23).
      */
     public function adminPreviewAttachCat(Request $request, string $id)
     {
         $spot = FeedingSpot::where('id', $id)->orWhere('code', $id)->firstOrFail();
 
-        $catId = trim((string) $request->input('cat_id', ''));
-        if ($catId === '') {
-            $spot->cats()->detach();
-            if ($request->expectsJson()) {
-                return ApiResponse::success(['spot_id' => $spot->id, 'cat_id' => null], 'Pilihan kucing pada spot dikosongkan.');
+        if ($request->filled('add_cat_id')) {
+            $addCatId = trim((string) $request->input('add_cat_id'));
+            if (!DB::table('cats')->where('id', $addCatId)->exists()) {
+                if ($request->expectsJson()) {
+                    return ApiResponse::error('Pilih data kucing kampus yang valid.', 422, 'INVALID_CAT');
+                }
+                return redirect('/admin/feeding?tab=spots&error=' . urlencode('Pilih data kucing kampus yang valid.'));
             }
-            return redirect('/admin/feeding?tab=spots&notice=' . urlencode("Informasi kucing pada spot {$spot->code} diperbarui."));
+            $spot->cats()->syncWithoutDetaching([$addCatId]);
+        } elseif ($request->has('cat_ids') || $request->boolean('cats_submitted')) {
+            $rawCatIds = $request->input('cat_ids', []);
+            $cleanIds = is_array($rawCatIds)
+                ? array_values(array_unique(array_filter(array_map('trim', $rawCatIds))))
+                : [];
+            $validIds = !empty($cleanIds)
+                ? DB::table('cats')->whereIn('id', $cleanIds)->pluck('id')->all()
+                : [];
+            $spot->cats()->sync($validIds);
+        } else {
+            $catId = trim((string) $request->input('cat_id', ''));
+            if ($catId === '') {
+                $spot->cats()->detach();
+            } elseif (!DB::table('cats')->where('id', $catId)->exists()) {
+                if ($request->expectsJson()) {
+                    return ApiResponse::error('Pilih data kucing kampus yang valid.', 422, 'INVALID_CAT');
+                }
+                return redirect('/admin/feeding?tab=spots&error=' . urlencode('Pilih data kucing kampus yang valid.'));
+            } else {
+                $spot->cats()->syncWithoutDetaching([$catId]);
+            }
         }
 
-        if (!DB::table('cats')->where('id', $catId)->exists()) {
-            if ($request->expectsJson()) {
-                return ApiResponse::error('Pilih data kucing kampus yang valid.', 422, 'INVALID_CAT');
-            }
-            return redirect('/admin/feeding?tab=spots&error=' . urlencode('Pilih data kucing kampus yang valid.'));
-        }
-
-        $spot->cats()->sync([$catId]);
+        $cats = $spot->cats()->select(['cats.id', 'cats.unique_code', 'cats.name'])->orderBy('cats.name')->get()->map(fn ($c) => [
+            'id' => $c->id,
+            'unique_code' => $c->unique_code,
+            'name' => $c->name,
+        ])->values()->all();
 
         if ($request->expectsJson()) {
-            return ApiResponse::success(['spot_id' => $spot->id, 'cat_id' => $catId], 'Informasi kucing pada spot berhasil diperbarui.');
+            return ApiResponse::success([
+                'spot_id' => $spot->id,
+                'cats' => $cats,
+                'cats_count' => count($cats),
+            ], 'Daftar kucing pada spot berhasil diperbarui.');
         }
 
-        return redirect('/admin/feeding?tab=spots&notice=' . urlencode("Informasi kucing pada spot {$spot->code} berhasil diperbarui."));
+        return redirect('/admin/feeding?tab=spots&notice=' . urlencode("Daftar kucing pada spot {$spot->code} berhasil diperbarui."));
     }
 
     /**
      * POST /admin/feeding/spots/{id}/cats/{catId}/detach
-     * Lepas asosiasi kucing dari spot pakan melalui Dashboard Admin Web (MEOW-23).
+     * Lepas asosiasi satu kucing dari spot pakan melalui Dashboard Admin Web (MEOW-23).
      */
-    public function adminPreviewDetachCat(string $id, string $catId)
+    public function adminPreviewDetachCat(Request $request, string $id, string $catId)
     {
         $spot = FeedingSpot::where('id', $id)->orWhere('code', $id)->firstOrFail();
         $spot->cats()->detach($catId);
+
+        if ($request->expectsJson()) {
+            $cats = $spot->cats()->select(['cats.id', 'cats.unique_code', 'cats.name'])->orderBy('cats.name')->get()->map(fn ($c) => [
+                'id' => $c->id,
+                'unique_code' => $c->unique_code,
+                'name' => $c->name,
+            ])->values()->all();
+
+            return ApiResponse::success([
+                'spot_id' => $spot->id,
+                'cats' => $cats,
+                'cats_count' => count($cats),
+            ], 'Kucing berhasil dilepas dari spot.');
+        }
 
         return redirect('/admin/feeding?tab=spots&notice=' . urlencode("Asosiasi kucing pada spot {$spot->code} berhasil dilepas."));
     }

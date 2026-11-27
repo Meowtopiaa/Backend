@@ -250,6 +250,17 @@ class AdminCatController extends Controller
             ]);
         }
 
+        if ($format === 'acrylic_pdf' || $format === 'pdf') {
+            $logoPath = app_path('Modules/FeedingSpot/resources/assets/meowtopia-logo.jpg');
+            $safeName = preg_replace('/[^A-Za-z0-9\-_]/', '-', strtolower($cat->name)) ?: $safeCode;
+            $pdf = $this->qrCodeService->renderAcrylicPdf($cat, $activeToken->token, $logoPath);
+
+            return response($pdf, 200, [
+                'Content-Type' => 'application/pdf',
+                'Content-Disposition' => 'attachment; filename="tag-akrilik-' . $safeName . '-' . $safeCode . '.pdf"',
+            ]);
+        }
+
         if ($format === 'acrylic_back') {
             $svg = $this->qrCodeService->renderAcrylicBackSvg($this->resolveLogoDataUri());
 

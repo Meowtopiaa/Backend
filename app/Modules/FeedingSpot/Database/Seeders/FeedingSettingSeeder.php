@@ -26,6 +26,25 @@ class FeedingSettingSeeder extends Seeder
         $spotTult = FeedingSpot::where('code', 'SPOT-TULT-01')->first();
         $spotGku = FeedingSpot::where('code', 'SPOT-GKU-01')->first();
 
+        if ($spotTult && DB::table('feeding_spot_cats')->count() === 0) {
+            $tultCatIds = DB::table('cats')
+                ->whereIn('unique_code', ['CAT001', 'CAT002', 'CAT003'])
+                ->pluck('id')
+                ->all();
+            if (!empty($tultCatIds)) {
+                $spotTult->cats()->sync($tultCatIds);
+            }
+            if ($spotGku) {
+                $gkuCatIds = DB::table('cats')
+                    ->whereIn('unique_code', ['CAT004', 'CAT005'])
+                    ->pluck('id')
+                    ->all();
+                if (!empty($gkuCatIds)) {
+                    $spotGku->cats()->sync($gkuCatIds);
+                }
+            }
+        }
+
         if ($student && $spotTult && FeedingActivity::count() === 0) {
             $m1 = (string) Str::ulid();
             DB::table('media_files')->insert([
@@ -53,7 +72,7 @@ class FeedingSettingSeeder extends Seeder
                 'potential_points' => 15,
                 'food_type' => 'wet_food',
                 'food_amount' => '1 sachet penuh',
-                'flags' => ['FIRST_TWO_SUBMISSIONS', 'NEW_USER_SAMPLE'],
+                'flags' => [],
                 'scanned_at' => now()->subMinutes(18),
                 'intent_at' => now()->subMinutes(15),
                 'finalized_at' => now()->subMinutes(10),
@@ -68,19 +87,19 @@ class FeedingSettingSeeder extends Seeder
                 'activity_id' => $act1->id,
                 'rule' => 'R1_QR_VALID',
                 'result' => 'PASS',
-                'detail' => 'Spot aktif dan token QR valid.',
+                'detail' => 'Spot aktif dan token QR resmi valid.',
             ]);
             FeedingRuleResult::create([
                 'activity_id' => $act1->id,
                 'rule' => 'R4_PHOTO_UNIQUE',
                 'result' => 'PASS',
-                'detail' => 'Foto bukti unik tervalidasi SHA-256.',
+                'detail' => 'Bukti 1 foto unik tervalidasi melalui SHA-256.',
             ]);
             FeedingRuleResult::create([
                 'activity_id' => $act1->id,
-                'rule' => 'R6_NEW_USER_SAMPLE',
-                'result' => 'REVIEW',
-                'detail' => 'Dua pengajuan pertama pengguna baru wajib direview admin.',
+                'rule' => 'R8_EXIF_TIME_MATCH',
+                'result' => 'PASS',
+                'detail' => 'Metadata jam EXIF sesuai dengan waktu sesi (selisih 1 menit).',
             ]);
 
             if ($spotGku) {
@@ -110,7 +129,7 @@ class FeedingSettingSeeder extends Seeder
                     'potential_points' => 14,
                     'food_type' => 'dry_food',
                     'food_amount' => '2 mangkuk',
-                    'flags' => ['PHOTO_REUSED', 'RANDOM_SAMPLE'],
+                    'flags' => ['PHOTO_REUSED', 'TIME_MISMATCH'],
                     'scanned_at' => now()->subMinutes(35),
                     'intent_at' => now()->subMinutes(30),
                     'finalized_at' => now()->subMinutes(25),
@@ -125,7 +144,13 @@ class FeedingSettingSeeder extends Seeder
                     'activity_id' => $act2->id,
                     'rule' => 'R4_PHOTO_UNIQUE',
                     'result' => 'REVIEW',
-                    'detail' => 'Terdeteksi hash SHA-256 foto pernah dipakai pada sesi sebelumnya.',
+                    'detail' => 'Berkas foto identik (SHA-256 sama persis) dengan pengajuan sebelumnya (REF-DEMO-TULT-001).',
+                ]);
+                FeedingRuleResult::create([
+                    'activity_id' => $act2->id,
+                    'rule' => 'R8_EXIF_TIME_MATCH',
+                    'result' => 'REVIEW',
+                    'detail' => 'Jam pengambilan foto EXIF berselisih 48 menit dari waktu sesi (batas toleransi 15 menit).',
                 ]);
             }
         }

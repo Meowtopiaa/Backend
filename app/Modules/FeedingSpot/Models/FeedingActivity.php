@@ -38,6 +38,9 @@ class FeedingActivity extends Model
         'potential_points',
         'reward_snapshot',
         'flags',
+        'appeal_status',
+        'appeal_reason',
+        'appealed_at',
     ];
 
     protected $casts = [
@@ -51,6 +54,7 @@ class FeedingActivity extends Model
         'intent_deadline_at' => 'datetime',
         'finalize_deadline_at' => 'datetime',
         'finalized_at' => 'datetime',
+        'appealed_at' => 'datetime',
     ];
 
     protected static function booted(): void

@@ -72,6 +72,10 @@ class FeedingReviewService
             'food_amount' => $a->food_amount,
             'notes' => $a->notes,
             'flags' => $a->flags ?? [],
+            'is_flagged' => FeedingRuleEngine::hasSuspiciousFlags($a->flags ?? []),
+            'appeal_status' => $a->appeal_status ?? 'NONE',
+            'appeal_reason' => $a->appeal_reason,
+            'appealed_at' => $a->appealed_at?->toIso8601String(),
             'scanned_at' => $a->scanned_at?->toIso8601String(),
             'submitted_at' => $a->finalized_at?->toIso8601String(),
             'verified_at' => $a->status === 'VERIFIED' ? $a->finalized_at?->toIso8601String() : null,
@@ -225,13 +229,15 @@ class FeedingReviewService
 
             if ($decision === 'VERIFIED') {
                 $formulaSnapshot = $this->rewardService->calculateRewardSnapshot($locked, now());
+                $dynamicPoints = (int) ($formulaSnapshot['dynamic_points'] ?? 10);
                 $award = $this->pointService->award(
                     user: $locked->user,
                     ruleKey: 'feeding.verified',
                     sourceModule: 'FeedingSpot',
                     sourceType: 'feeding_activity',
                     sourceRefId: $locked->id,
-                    idempotencyKey: "feeding.verified:{$locked->id}"
+                    idempotencyKey: "feeding.verified:{$locked->id}",
+                    pointsOverride: ($formulaSnapshot['reward_capped'] ?? false) ? 0 : $dynamicPoints
                 );
 
                 $rewardCapped = (bool) ($award['reward_capped'] ?? false) || ($formulaSnapshot['reward_capped'] ?? false);
@@ -239,7 +245,7 @@ class FeedingReviewService
                 $snapshot = $locked->reward_snapshot ?? [];
                 $newRewardStatus = $pointsAwarded > 0 ? 'CREDITED' : 'NOT_ELIGIBLE';
 
-                $locked->update([
+                $updatePayload = [
                     'status' => 'VERIFIED',
                     'reward_status' => $newRewardStatus,
                     'potential_points' => $pointsAwarded,
@@ -249,7 +255,11 @@ class FeedingReviewService
                         'transaction_id' => $award['transaction_id'] ?? null,
                         'review_reason' => $trimmedReason,
                     ]),
-                ]);
+                ];
+                if ($locked->appeal_status === 'PENDING') {
+                    $updatePayload['appeal_status'] = 'APPROVED';
+                }
+                $locked->update($updatePayload);
 
                 $this->recordReviewAuditLog(
                     activity: $locked,
@@ -319,14 +329,18 @@ class FeedingReviewService
             }
 
             $snapshot = $locked->reward_snapshot ?? [];
-            $locked->update([
+            $rejectPayload = [
                 'status' => 'REJECTED',
                 'reward_status' => 'NOT_ELIGIBLE',
                 'reward_snapshot' => array_merge($snapshot, [
                     'points_awarded' => 0,
                     'review_reason' => $trimmedReason,
                 ]),
-            ]);
+            ];
+            if ($locked->appeal_status === 'PENDING') {
+                $rejectPayload['appeal_status'] = 'REJECTED';
+            }
+            $locked->update($rejectPayload);
 
             $this->recordReviewAuditLog(
                 activity: $locked,
@@ -502,11 +516,11 @@ class FeedingReviewService
     }
 
     /**
-     * Perbarui agregat 14 hari terakhir untuk spot (feeding_aggregates).
+     * Perbarui agregat harian 24 jam (mulai 00:00 WIB) untuk spot (feeding_aggregates).
      */
     public function refreshSpotAggregate(string $spotId): FeedingAggregate
     {
-        $windowStart = now()->subDays(14)->startOfDay();
+        $windowStart = now()->timezone('Asia/Jakarta')->startOfDay()->utc();
         $windowEnd = now();
 
         $verifiedCount = FeedingActivity::query()

@@ -39,7 +39,10 @@ class FeedingSpotController extends Controller
     {
         $query = FeedingSpot::query()
             ->active()
-            ->with(['latestAggregate'])
+            ->with([
+                'latestAggregate',
+                'cats:id,unique_code,name,color_pattern,primary_color,fur_pattern,gender,age_group,is_sterilized,is_vaccinated,presence_status,health_status,adoption_status,temperament,description,primary_photo_media_id',
+            ])
             ->orderBy('name');
 
         if ($request->filled('territory_id')) {
@@ -100,7 +103,10 @@ class FeedingSpotController extends Controller
     public function showSpot(string $id): JsonResponse
     {
         $spot = FeedingSpot::query()
-            ->with(['latestAggregate'])
+            ->with([
+                'latestAggregate',
+                'cats:id,unique_code,name,color_pattern,primary_color,fur_pattern,gender,age_group,is_sterilized,is_vaccinated,presence_status,health_status,adoption_status,temperament,description,primary_photo_media_id',
+            ])
             ->where(function ($q) use ($id) {
                 $q->where('id', $id)->orWhere('code', $id);
             })
@@ -133,11 +139,7 @@ class FeedingSpotController extends Controller
             $hasPending
         );
 
-        $summary['cats'] = $spot->cats()->select(['cats.id', 'cats.unique_code', 'cats.name'])->get()->map(fn ($c) => [
-            'id' => $c->id,
-            'unique_code' => $c->unique_code,
-            'name' => $c->name,
-        ])->values();
+        $summary['cats'] = $spot->cats->map(fn ($c) => $this->formatSpotCat($c))->values();
 
         $summary['recent_activities'] = $recentActivities->map(fn (FeedingActivity $a) => [
             'id' => $a->id,
@@ -274,27 +276,6 @@ class FeedingSpotController extends Controller
         }
 
         $user = $request->user();
-        $cooldownHours = (int) FeedingSetting::getFloat('cooldown_hours', 6.0);
-
-        $recentActivity = FeedingActivity::query()
-            ->where('user_id', $user->id)
-            ->where('spot_id', $spot->id)
-            ->whereIn('status', ['SUBMITTED', 'UNDER_REVIEW', 'VERIFIED'])
-            ->where(function ($q) use ($cooldownHours) {
-                $cutoff = now()->subHours($cooldownHours);
-                $q->where('finalized_at', '>=', $cutoff)
-                    ->orWhere('scanned_at', '>=', $cutoff);
-            })
-            ->latest('scanned_at')
-            ->first();
-
-        if ($recentActivity) {
-            return ApiResponse::error(
-                "Anda baru saja memberi makan di spot ini. Silakan tunggu {$cooldownHours} jam sebelum membuat sesi baru di spot yang sama.",
-                422,
-                'COOLDOWN_ACTIVE'
-            );
-        }
 
         $now = now();
         $intentMinutes = (int) FeedingSetting::getFloat('intent_window_minutes', 15.0);
@@ -313,6 +294,11 @@ class FeedingSpotController extends Controller
             'scanned_at' => $now,
             'intent_deadline_at' => $intentDeadline,
             'finalize_deadline_at' => $finalizeDeadline,
+        ]);
+
+        $spot->loadMissing([
+            'latestAggregate',
+            'cats:id,unique_code,name,color_pattern,primary_color,fur_pattern,gender,age_group,is_sterilized,is_vaccinated,presence_status,health_status,adoption_status,temperament,description,primary_photo_media_id',
         ]);
 
         return ApiResponse::created([
@@ -453,11 +439,24 @@ class FeedingSpotController extends Controller
             }
         }
 
-        // Resolusi opsional kucing (AFS-13)
+        // Resolusi opsional kucing (AFS-10): dukung ULID cat_id, unique_code (case-insensitive), dan QR MTP1.C.<token>
         $catId = $validated['cat_id'] ?? null;
         if (!$catId && !empty($validated['cat_code'])) {
-            $cat = Cat::where('unique_code', trim($validated['cat_code']))->first();
-            $catId = $cat?->id;
+            $rawCatCode = trim((string) $validated['cat_code']);
+            if (str_starts_with($rawCatCode, 'MTP1.C.')) {
+                try {
+                    $resolvedCat = $this->scanResolver->resolve($rawCatCode);
+                    if (($resolvedCat['type'] ?? null) === 'cat' && !empty($resolvedCat['id'])) {
+                        $catId = (string) $resolvedCat['id'];
+                    }
+                } catch (\Throwable) {
+                    // Kegagalan layanan kucing tidak boleh menggagalkan pengajuan pakan (AFS-10)
+                }
+            }
+            if (!$catId) {
+                $cat = Cat::whereRaw('LOWER(unique_code) = ?', [mb_strtolower($rawCatCode, 'UTF-8')])->first();
+                $catId = $cat?->id;
+            }
         }
 
         $resultPayload = DB::transaction(function () use ($activity, $validated, $catId) {
@@ -511,65 +510,17 @@ class FeedingSpotController extends Controller
 
             $notes = $validated['notes'] ?? null;
             $formulaSnapshot = $this->rewardService->calculateRewardSnapshot($activity, $activity->finalized_at);
+            $potentialPoints = (int) ($formulaSnapshot['dynamic_points'] ?? 10);
 
-            if ($evaluation['status'] === 'VERIFIED') {
-                $award = $this->pointService->award(
-                    user: $activity->user,
-                    ruleKey: 'feeding.verified',
-                    sourceModule: 'FeedingSpot',
-                    sourceType: 'feeding_activity',
-                    sourceRefId: $activity->id,
-                    idempotencyKey: "feeding.verified:{$activity->id}"
-                );
-
-                $rewardCapped = (bool) ($award['reward_capped'] ?? false) || ($formulaSnapshot['reward_capped'] ?? false);
-                $pointsAwarded = $rewardCapped ? 0 : (int) ($award['points'] ?? 0);
-
-                $activity->update([
-                    'status' => 'VERIFIED',
-                    'reward_status' => $pointsAwarded > 0 ? 'CREDITED' : 'NOT_ELIGIBLE',
-                    'potential_points' => $pointsAwarded,
-                    'reward_snapshot' => array_merge($formulaSnapshot, [
-                        'points_awarded' => $pointsAwarded,
-                        'reward_capped' => $rewardCapped,
-                        'transaction_id' => $award['transaction_id'] ?? null,
-                        'notes' => $notes,
-                    ]),
-                ]);
-
-                $this->refreshSpotAggregate($activity->spot_id);
-                event(new FeedingVerified($activity->fresh()));
-
-                return [
-                    'id' => $activity->id,
-                    'activity_id' => $activity->id,
-                    'feeding_record_ref' => $activity->feeding_record_ref,
-                    'spot_id' => $activity->spot_id,
-                    'status' => 'VERIFIED',
-                    'reward_status' => $pointsAwarded > 0 ? 'CREDITED' : 'NOT_ELIGIBLE',
-                    'points_awarded' => $pointsAwarded,
-                    'credited_points' => $pointsAwarded,
-                    'potential_points' => $pointsAwarded,
-                    'reward_capped' => $rewardCapped,
-                    'food_type' => $activity->food_type,
-                    'food_amount' => $activity->food_amount,
-                    'notes' => $notes,
-                    'cat_id' => $activity->cat_id,
-                    'flags' => $evaluation['flags'],
-                    'rules' => $evaluation['results'],
-                    'submitted_at' => $activity->finalized_at->toIso8601String(),
-                    'verified_at' => $activity->finalized_at->toIso8601String(),
-                ];
-            }
-
-            // UNDER_REVIEW atau REJECTED
+            // Wajib validasi manusia (tanpa auto-ACC): hasil valid selalu UNDER_REVIEW (PENDING) atau REJECTED bila gagal keras
             $rewardStatus = $evaluation['status'] === 'UNDER_REVIEW' ? 'PENDING' : 'NOT_ELIGIBLE';
             $activity->update([
                 'status' => $evaluation['status'],
                 'reward_status' => $rewardStatus,
+                'potential_points' => $evaluation['status'] === 'UNDER_REVIEW' ? $potentialPoints : 0,
                 'reward_snapshot' => array_merge($formulaSnapshot, [
                     'points_awarded' => 0,
-                    'reward_capped' => false,
+                    'reward_capped' => (bool) ($formulaSnapshot['reward_capped'] ?? false),
                     'notes' => $notes,
                 ]),
             ]);
@@ -585,24 +536,100 @@ class FeedingSpotController extends Controller
                 'reward_status' => $activity->reward_status,
                 'points_awarded' => 0,
                 'credited_points' => 0,
-                'potential_points' => (int) ($formulaSnapshot['dynamic_points'] ?? 10),
-                'reward_capped' => false,
+                'potential_points' => $evaluation['status'] === 'UNDER_REVIEW' ? $potentialPoints : 0,
+                'reward_capped' => (bool) ($formulaSnapshot['reward_capped'] ?? false),
                 'food_type' => $activity->food_type,
                 'food_amount' => $activity->food_amount,
                 'notes' => $notes,
                 'cat_id' => $activity->cat_id,
                 'flags' => $evaluation['flags'],
+                'is_flagged' => FeedingRuleEngine::hasSuspiciousFlags($evaluation['flags']),
                 'rules' => $evaluation['results'],
                 'submitted_at' => $activity->finalized_at->toIso8601String(),
                 'verified_at' => null,
             ];
         });
 
-        $msg = $resultPayload['status'] === 'VERIFIED'
-            ? 'Aktivitas pemberian pakan berhasil diverifikasi dan poin telah dikreditkan.'
-            : 'Bukti pemberian pakan berhasil dikirim dan sedang menunggu pemeriksaan reviewer.';
+        $msg = $resultPayload['status'] === 'REJECTED'
+            ? 'Pengajuan pemberian pakan ditolak karena tidak memenuhi syarat sesi.'
+            : 'Bukti pemberian pakan berhasil dikirim dan sedang menunggu validasi reviewer.';
 
         return ApiResponse::success($resultPayload, $msg);
+    }
+
+    /**
+     * POST /api/v1/feeding/activities/{id}/appeal †
+     * Ajukan banding atas pengajuan pemberian pakan yang ditolak agar ditinjau ulang oleh reviewer (AFS-12).
+     */
+    public function appealActivity(Request $request, string $id): JsonResponse
+    {
+        $activity = FeedingActivity::find($id);
+        if (!$activity) {
+            return ApiResponse::error('Aktivitas pemberian pakan tidak ditemukan.', 404, 'ACTIVITY_NOT_FOUND');
+        }
+
+        if ($activity->user_id !== $request->user()->id) {
+            return ApiResponse::error('Anda tidak memiliki akses untuk mengajukan banding pada aktivitas ini.', 403, 'FORBIDDEN');
+        }
+
+        if ($activity->appeal_status === 'PENDING') {
+            return ApiResponse::error('Banding untuk aktivitas ini sedang dalam proses peninjauan.', 409, 'APPEAL_ALREADY_PENDING');
+        }
+
+        if ($activity->status !== 'REJECTED') {
+            return ApiResponse::error('Banding hanya dapat diajukan untuk aktivitas yang berstatus ditolak (REJECTED).', 422, 'INVALID_SESSION_STATUS');
+        }
+
+        $validated = $request->validate([
+            'reason' => ['required', 'string', 'min:10', 'max:500'],
+        ]);
+
+        $reason = trim($validated['reason']);
+
+        DB::transaction(function () use ($activity, $reason, $request) {
+            $flags = $activity->flags ?? [];
+            if (!in_array('USER_APPEAL', $flags, true)) {
+                $flags[] = 'USER_APPEAL';
+            }
+
+            $activity->update([
+                'status' => 'UNDER_REVIEW',
+                'reward_status' => 'PENDING',
+                'appeal_status' => 'PENDING',
+                'appeal_reason' => $reason,
+                'appealed_at' => now(),
+                'flags' => array_values($flags),
+            ]);
+
+            DB::table('audit_logs')->insert([
+                'id' => (string) Str::ulid(),
+                'actor_id' => $request->user()->id,
+                'action' => 'FEEDING_ACTIVITY_APPEALED',
+                'subject_type' => 'feeding_activity',
+                'subject_id' => $activity->id,
+                'result' => 'SUCCESS',
+                'reason' => json_encode([
+                    'feeding_record_ref' => $activity->feeding_record_ref,
+                    'appeal_reason' => $reason,
+                ], JSON_UNESCAPED_UNICODE),
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+
+            $this->refreshSpotAggregate($activity->spot_id);
+        });
+
+        $activity->refresh();
+
+        return ApiResponse::success([
+            'activity_id' => $activity->id,
+            'feeding_record_ref' => $activity->feeding_record_ref,
+            'status' => $activity->status,
+            'reward_status' => $activity->reward_status,
+            'appeal_status' => $activity->appeal_status,
+            'appeal_reason' => $activity->appeal_reason,
+            'appealed_at' => $activity->appealed_at?->toIso8601String(),
+        ], 'Pengajuan banding berhasil dikirim dan masuk kembali ke antrean review.');
     }
 
     /**
@@ -668,10 +695,15 @@ class FeedingSpotController extends Controller
                         'id' => $ev->id,
                         'media_id' => $ev->media_id,
                         'path' => $m->path ?? null,
+                        'signed_url' => $ev->signed_url,
                         'sort_order' => $ev->sort_order,
                     ];
                 })->values(),
                 'flags' => $a->flags ?? [],
+                'is_flagged' => FeedingRuleEngine::hasSuspiciousFlags($a->flags ?? []),
+                'appeal_status' => $a->appeal_status ?? 'NONE',
+                'appeal_reason' => $a->appeal_reason,
+                'appealed_at' => $a->appealed_at?->toIso8601String(),
                 'rejection_reason' => $a->rejection_reason,
                 'scanned_at' => $a->scanned_at?->toIso8601String(),
                 'intent_confirmed_at' => $a->intent_at?->toIso8601String(),
@@ -686,7 +718,7 @@ class FeedingSpotController extends Controller
 
     /**
      * GET /api/v1/feeding/heatmap
-     * Agregat distribusi pemberian makan 14 hari terakhir per spot (AFS-09, MEOW-13).
+     * Agregat distribusi pemberian makan harian 24 jam (diperbarui setiap 00:00 WIB) per spot & ringkasan zona (AFS-09, MEOW-13).
      * Memisahkan secara jelas jumlah aktivitas terverifikasi (verified_count) dan yang masih direview (pending_count).
      */
     public function heatmap(): JsonResponse
@@ -697,7 +729,9 @@ class FeedingSpotController extends Controller
             ->orderBy('name')
             ->get();
 
-        $windowStart = now()->subDays(14)->startOfDay();
+        // Rentang harian 24 jam (mulai 00:00 WIB hari ini)
+        $windowStart = now()->timezone('Asia/Jakarta')->startOfDay()->utc();
+        $targetDaily = max(1.0, FeedingSetting::getFloat('target_daily_feedings', FeedingSetting::getFloat('target_feedings_daily', 3.0)));
 
         $verifiedCounts = FeedingActivity::query()
             ->whereIn('spot_id', $spots->pluck('id'))
@@ -716,12 +750,23 @@ class FeedingSpotController extends Controller
             ->groupBy('spot_id')
             ->pluck('total', 'spot_id');
 
-        $data = $spots->map(function (FeedingSpot $spot) use ($verifiedCounts, $pendingCounts) {
+        $territoryIds = $spots->pluck('territory_id')->filter()->unique()->values();
+        $territoryMap = $territoryIds->isNotEmpty()
+            ? DB::table('territories')
+                ->whereIn('id', $territoryIds)
+                ->select(['id', 'code', 'name'])
+                ->get()
+                ->keyBy('id')
+            : collect();
+
+        $zoneBuckets = [];
+
+        $data = $spots->map(function (FeedingSpot $spot) use ($verifiedCounts, $pendingCounts, $targetDaily, $territoryMap, &$zoneBuckets) {
             $agg = $spot->latestAggregate;
             $vRow = $verifiedCounts[$spot->id] ?? null;
 
-            $verified14d = $vRow ? (int) $vRow->total : (int) ($agg?->verified_count ?? 0);
-            $pending14d = isset($pendingCounts[$spot->id])
+            $verified24h = $vRow ? (int) $vRow->total : (int) ($agg?->verified_count ?? 0);
+            $pending24h = isset($pendingCounts[$spot->id])
                 ? (int) $pendingCounts[$spot->id]
                 : (int) ($agg?->pending_count ?? 0);
 
@@ -729,8 +774,26 @@ class FeedingSpotController extends Controller
                 ? Carbon::parse($vRow->last_fed_at)->toIso8601String()
                 : null;
 
-            // Skor prioritas sederhana: semakin jarang diberi makan dalam 14 hari, semakin tinggi need_score (0..100)
-            $needScore = round(max(0.0, min(100.0, (1.0 - min(1.0, $verified14d / 28.0)) * 100.0)), 1);
+            $coverage = round(min(1.0, $verified24h / $targetDaily), 4);
+            $needScore = round(max(0.0, min(100.0, (1.0 - $coverage) * 100.0)), 1);
+
+            $tRow = $spot->territory_id ? ($territoryMap[$spot->territory_id] ?? null) : null;
+            $zoneKey = $tRow ? (string) $tRow->id : 'UNASSIGNED';
+            if (!isset($zoneBuckets[$zoneKey])) {
+                $zoneBuckets[$zoneKey] = [
+                    'territory_id' => $tRow ? (string) $tRow->id : null,
+                    'territory_code' => $tRow ? (string) $tRow->code : 'KAMPUS',
+                    'territory_name' => $tRow ? (string) $tRow->name : 'Area Kampus Umum',
+                    'spot_count' => 0,
+                    'verified_count' => 0,
+                    'pending_count' => 0,
+                    'coverage_sum' => 0.0,
+                ];
+            }
+            $zoneBuckets[$zoneKey]['spot_count']++;
+            $zoneBuckets[$zoneKey]['verified_count'] += $verified24h;
+            $zoneBuckets[$zoneKey]['pending_count'] += $pending24h;
+            $zoneBuckets[$zoneKey]['coverage_sum'] += $coverage;
 
             return [
                 'spot_id' => $spot->id,
@@ -739,24 +802,53 @@ class FeedingSpotController extends Controller
                 'latitude' => (float) $spot->latitude,
                 'longitude' => (float) $spot->longitude,
                 'territory_id' => $spot->territory_id,
-                'window_days' => 14,
-                'total_feedings' => $verified14d,
-                'verified_count' => $verified14d,
-                'pending_count' => $pending14d,
+                'window_hours' => 24,
+                'window_days' => 1,
+                'reset_schedule' => '00:00 WIB',
+                'total_feedings' => $verified24h,
+                'verified_count' => $verified24h,
+                'pending_count' => $pending24h,
+                'coverage' => $coverage,
                 'need_score' => $needScore,
                 'last_fed_at' => $lastFedAt,
             ];
         })->values();
 
-        return ApiResponse::success($data, 'Data heatmap aktivitas pemberian pakan 14 hari terakhir berhasil diambil.');
+        $zones = collect($zoneBuckets)->map(function (array $z) {
+            $avgCov = $z['spot_count'] > 0 ? round($z['coverage_sum'] / $z['spot_count'], 4) : 0.0;
+
+            return [
+                'territory_id' => $z['territory_id'],
+                'territory_code' => $z['territory_code'],
+                'territory_name' => $z['territory_name'],
+                'spot_count' => $z['spot_count'],
+                'verified_count' => $z['verified_count'],
+                'pending_count' => $z['pending_count'],
+                'avg_coverage' => $avgCov,
+                'need_score' => round((1.0 - $avgCov) * 100.0, 1),
+            ];
+        })->values()->all();
+
+        return ApiResponse::success(
+            $data,
+            'Data heatmap aktivitas pemberian pakan harian (24 jam, reset 00:00 WIB) berhasil diambil.',
+            200,
+            [
+                'window_hours' => 24,
+                'window_days' => 1,
+                'reset_schedule' => '00:00 WIB',
+                'window_start' => $windowStart->toIso8601String(),
+                'zones' => $zones,
+            ]
+        );
     }
 
     /**
-     * Perbarui agregat 14 hari terakhir untuk spot (feeding_aggregates).
+     * Perbarui agregat harian 24 jam (mulai 00:00 WIB) untuk spot (feeding_aggregates).
      */
     private function refreshSpotAggregate(string $spotId): FeedingAggregate
     {
-        $windowStart = now()->subDays(14)->startOfDay();
+        $windowStart = now()->timezone('Asia/Jakarta')->startOfDay()->utc();
         $windowEnd = now();
 
         $verifiedCount = FeedingActivity::query()
@@ -791,7 +883,8 @@ class FeedingSpotController extends Controller
         $agg = $spot->latestAggregate;
         $lastFedIso = $fallbackLastFedAt ? Carbon::parse($fallbackLastFedAt)->toIso8601String() : null;
         $verifiedCount = (int) ($agg?->verified_count ?? 0);
-        $needScore = round(max(0.0, min(100.0, (1.0 - min(1.0, $verifiedCount / 28.0)) * 100.0)), 1);
+        $targetDaily = max(1.0, FeedingSetting::getFloat('target_daily_feedings', FeedingSetting::getFloat('target_feedings_daily', 3.0)));
+        $needScore = round(max(0.0, min(100.0, (1.0 - min(1.0, $verifiedCount / $targetDaily)) * 100.0)), 1);
         $campusLoc = \App\Modules\FeedingSpot\Services\FeedingSpotManagementService::resolveCampusLocation(
             (float) $spot->latitude,
             (float) $spot->longitude,
@@ -815,18 +908,55 @@ class FeedingSpotController extends Controller
             'photo_media_id' => $spot->photo_media_id,
             'photo_url' => $spot->image_url,
             'image_url' => $spot->image_url,
+            'cats' => $spot->relationLoaded('cats')
+                ? $spot->cats->map(fn ($c) => $this->formatSpotCat($c))->values()->all()
+                : [],
             'last_fed_at' => $lastFedIso,
             'has_pending_review' => $hasPendingReview,
             'aggregate' => [
-                'window_days' => 14,
+                'window_hours' => 24,
+                'window_days' => 1,
+                'reset_schedule' => '00:00 WIB',
                 'total_feedings' => $verifiedCount,
                 'verified_count' => $verifiedCount,
                 'pending_count' => (int) ($agg?->pending_count ?? 0),
                 'need_score' => $needScore,
                 'last_fed_at' => $lastFedIso,
                 'computed_at' => $agg?->computed_at ? Carbon::parse($agg->computed_at)->toIso8601String() : null,
-                'is_stale' => $agg ? Carbon::parse($agg->computed_at)->lt(now()->subHours(1)) : true,
+                'is_stale' => $agg ? Carbon::parse($agg->computed_at)->lt(now()->subHours(24)) : true,
             ],
+        ];
+    }
+
+    /**
+     * Format profil publik kucing yang terasosiasi pada feeding spot (dengan photo_url untuk Flutter & Admin).
+     */
+    private function formatSpotCat($cat): array
+    {
+        $colorPattern = $cat->color_pattern;
+        if (($colorPattern === null || trim((string) $colorPattern) === '') && (!empty($cat->primary_color) || !empty($cat->fur_pattern))) {
+            $colorPattern = trim(($cat->primary_color ?? '') . ' ' . ($cat->fur_pattern ?? ''));
+        }
+
+        $photoUrl = !empty($cat->primary_photo_media_id)
+            ? url("/api/v1/cats/{$cat->id}/photos/{$cat->primary_photo_media_id}")
+            : null;
+
+        return [
+            'id' => $cat->id,
+            'unique_code' => $cat->unique_code,
+            'name' => $cat->name,
+            'color_pattern' => $colorPattern,
+            'gender' => $cat->gender ?? 'UNKNOWN',
+            'age_group' => $cat->age_group ?? 'UNKNOWN',
+            'is_sterilized' => (bool) ($cat->is_sterilized ?? false),
+            'is_vaccinated' => (bool) ($cat->is_vaccinated ?? false),
+            'presence_status' => $cat->presence_status ?? 'ON_CAMPUS',
+            'health_status' => $cat->health_status ?? 'HEALTHY',
+            'adoption_status' => $cat->adoption_status ?? 'UNREVIEWED',
+            'temperament' => $cat->temperament ?? null,
+            'description' => $cat->description ?? null,
+            'photo_url' => $photoUrl,
         ];
     }
 }
