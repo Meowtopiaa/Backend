@@ -397,10 +397,16 @@ paths:
     post:
       operationId: confirmPickup
       summary: Konfirmasi pickup secara atomik
-      description: Pengguna (semua user_type) dengan email terverifikasi. Pemilik lock dengan kelayakan APPROVED yang masih berlaku.
-        Konfirmasi pickup secara atomik. Foto kucing berkalung berasal dari kamera aplikasi. Server memeriksa
-        ulang syarat dan menjamin satu adopsi aktif per kucing dan per adopter. pickup_lock_id dan lokasi opsional
-        adalah usulan kontrak.
+      description: 'Pengguna (semua user_type) dengan email terverifikasi. Pemilik lock HELD dengan kelayakan APPROVED
+        yang masih berlaku. Satu transaksi: buat adopsi ACTIVE, lock menjadi USED, adoption_status READY->ADOPTED dan
+        presence_status ON_CAMPUS->ADOPTED lewat CatStatusService; sukses hanya setelah seluruh transaksi tersimpan.
+        Server memeriksa ulang kelayakan, adopsi berjalan, masa tunggu, READY, dan ON_CAMPUS. Indeks unik parsial
+        menjamin satu adopsi terbuka per kucing dan per adopter (ADP-07). pickup_media_id adalah media milik
+        pengguna dengan purpose adoption_evidence. Lokasi opsional disimpan privat dan tidak dikembalikan. Lock yang
+        habis dilepas (RELEASED) lalu ditolak. followup_schedule masih kosong sampai task follow-up (ADP-09).
+        pickup_lock_id dan lokasi opsional adalah usulan kontrak. Kode error: 403 FORBIDDEN (bukan pemilik lock
+        atau kelayakan tidak berlaku); 404 NOT_FOUND; 409 CONFLICT (lock habis, dibatalkan, atau sudah dipakai),
+        ALREADY_ADOPTING, COOLDOWN_ACTIVE, CAT_NOT_AVAILABLE; 422 VALIDATION_ERROR.'
       tags:
       - Adopsi
       responses:
@@ -428,6 +434,11 @@ paths:
                         pattern: ^[0-7][0-9A-HJKMNP-TV-Z]{25}$
                       status:
                         type: string
+                        enum:
+                        - ACTIVE
+                      picked_up_at:
+                        type: string
+                        format: date-time
                       followup_schedule:
                         type: array
                         items:
@@ -448,6 +459,8 @@ paths:
           $ref: '#/components/responses/Error401'
         '403':
           $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
         '409':
           $ref: '#/components/responses/Error409'
         '422':
@@ -493,6 +506,62 @@ paths:
               - pickup_lock_id
               - pickup_media_id
               - responsibility_confirmed
+  /adoption/pickups/{id}/cancel:
+    post:
+      operationId: cancelPickup
+      summary: Batalkan penahanan kucing
+      description: 'Pengguna (semua user_type) dengan email terverifikasi. Hanya pemilik lock. Lock HELD menjadi RELEASED
+        sehingga kucing kembali tersedia (ADP-07: kunci dilepas bila batal). Idempoten: membatalkan lock yang sudah
+        RELEASED tetap sukses. Endpoint ini usulan kontrak, belum ada di PRD 8.6. Kode error: 403 FORBIDDEN; 404
+        NOT_FOUND; 409 CONFLICT (lock sudah dipakai untuk adopsi).'
+      tags:
+      - Adopsi
+      responses:
+        '200':
+          description: Permintaan berhasil diproses.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    enum:
+                    - true
+                  message:
+                    type: string
+                  data:
+                    type: object
+                    properties:
+                      pickup_lock_id:
+                        type: string
+                        pattern: ^[0-7][0-9A-HJKMNP-TV-Z]{25}$
+                      status:
+                        type: string
+                        enum:
+                        - RELEASED
+                    required:
+                    - pickup_lock_id
+                    - status
+                required:
+                - success
+                - message
+                - data
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[0-7][0-9A-HJKMNP-TV-Z]{25}$
   /adoption/mine:
     get:
       operationId: getMyAdoption

@@ -19,6 +19,8 @@ Route::prefix('adoption')->middleware(['auth:sanctum', EnsureEmailVerified::clas
     Route::post('applications/{id}/submit', [AdoptionApplicationController::class, 'submit'])->middleware(RequireIdempotencyKey::class);
 
     Route::post('pickups/start', [PickupController::class, 'start'])->middleware(RequireIdempotencyKey::class);
+    Route::post('pickups/confirm', [PickupController::class, 'confirm'])->middleware(RequireIdempotencyKey::class);
+    Route::post('pickups/{id}/cancel', [PickupController::class, 'cancel']);
 });
 
 // Admin adopsi: izin per aksi dicek di controller (permission Spatie).

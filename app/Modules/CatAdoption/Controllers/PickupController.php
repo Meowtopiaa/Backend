@@ -8,17 +8,20 @@ use App\Modules\Cat\Models\Cat;
 use App\Modules\CatAdoption\Models\Adoption;
 use App\Modules\CatAdoption\Models\AdoptionApplication;
 use App\Modules\CatAdoption\Models\AdoptionPickupLock;
+use App\Modules\Core\Services\CatStatusService;
 use App\Modules\Core\Services\ScanResolver;
 use App\Support\ApiResponse;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 
 /**
  * Pengambilan adopsi (ADP-06, ADP-07). Penahanan disimpan di adoption_pickup_locks;
  * adoption_status tetap READY sampai confirm (PRD 5.3).
+ * shortcut: lock habis dilepas lazily saat start/confirm (scope active() sudah mengabaikannya), tambah scheduled job bila butuh pelepasan terjadwal.
  */
 class PickupController extends Controller
 {
@@ -69,7 +72,142 @@ class PickupController extends Controller
             ->where(fn ($q) => $q->where('cat_id', $cat->id)->orWhere('adopter_id', $user->id))
             ->update(['status' => AdoptionPickupLock::STATUS_RELEASED]);
 
-        if (! AdoptionApplication::where('applicant_id', $user->id)->validApproval()->exists()) {
+        $this->approvalOrFail($user);
+
+        $mine = AdoptionPickupLock::active()->where('adopter_id', $user->id)->first();
+        if ($mine !== null) {
+            if ($mine->cat_id === $cat->id) {
+                return $mine;
+            }
+            $this->fail(409, 'CONFLICT', 'Kamu sedang menahan kucing lain. Selesaikan atau tunggu penahanan itu berakhir.');
+        }
+
+        if (AdoptionPickupLock::active()->where('cat_id', $cat->id)->exists()) {
+            $this->fail(409, 'CAT_NOT_AVAILABLE', 'Kucing ini sedang tidak tersedia untuk diadopsi.');
+        }
+        $this->catAvailableOrFail($cat);
+
+        return AdoptionPickupLock::create([
+            'cat_id' => $cat->id,
+            'adopter_id' => $user->id,
+            'expires_at' => now()->addHours(AdoptionPickupLock::DEFAULT_HOLD_HOURS),
+        ]);
+    }
+
+    public function confirm(Request $request, CatStatusService $statuses)
+    {
+        $user = $request->user();
+        $validator = validator($request->all(), [
+            'pickup_lock_id' => ['required', 'string', 'size:26'],
+            'pickup_media_id' => ['required', 'string', Rule::exists('media_files', 'id')
+                ->where('owner_id', $user->id)
+                ->where('purpose', 'adoption_evidence')
+                ->whereNull('deleted_at')],
+            'responsibility_confirmed' => ['accepted'],
+            'location' => ['nullable', 'array'],
+            'location.lat' => ['required_with:location', 'numeric', 'between:-90,90'],
+            'location.lng' => ['required_with:location', 'numeric', 'between:-180,180'],
+            'location.accuracy_m' => ['nullable', 'numeric', 'min:0'],
+        ], [
+            'pickup_media_id.exists' => 'Foto kucing berkalung tidak ditemukan atau bukan milikmu.',
+            'responsibility_confirmed.accepted' => 'Konfirmasi tanggung jawab wajib disetujui.',
+        ]);
+        if ($validator->fails()) {
+            return ApiResponse::error('Data yang dikirim tidak valid.', 422, 'VALIDATION_ERROR', $validator->errors());
+        }
+        $data = $validator->validated();
+
+        // Di luar transaksi agar pelepasan lock habis tidak ikut di-rollback saat confirm ditolak.
+        AdoptionPickupLock::whereKey($data['pickup_lock_id'])
+            ->where('status', AdoptionPickupLock::STATUS_HELD)
+            ->where('expires_at', '<=', now())
+            ->update(['status' => AdoptionPickupLock::STATUS_RELEASED]);
+
+        try {
+            $adoption = DB::transaction(fn () => $this->adopt($user, $data, $statuses));
+        } catch (UniqueConstraintViolationException) {
+            // Cadangan ADP-07: indeks unik adopsi terbuka per kucing/adopter menolak transaksi kedua.
+            return ApiResponse::error('Kucing ini sudah diadopsi pengguna lain.', 409, 'CAT_NOT_AVAILABLE');
+        }
+
+        return ApiResponse::success([
+            'id' => $adoption->id,
+            'cat_id' => $adoption->cat_id,
+            'status' => $adoption->status,
+            'picked_up_at' => $adoption->picked_up_at->toIso8601String(),
+            // shortcut: jadwal ADP-09 belum dibuat, isi di task follow-up.
+            'followup_schedule' => [],
+        ], 'Adopsi berhasil. Kucing kini resmi menjadi tanggung jawabmu.');
+    }
+
+    public function cancel(Request $request, string $id)
+    {
+        $lock = DB::transaction(function () use ($request, $id) {
+            $lock = $this->ownLockOrFail($request->user(), $id);
+            if ($lock->status === AdoptionPickupLock::STATUS_USED) {
+                $this->fail(409, 'CONFLICT', 'Pengambilan ini sudah dikonfirmasi dan tidak bisa dibatalkan.');
+            }
+            $lock->update(['status' => AdoptionPickupLock::STATUS_RELEASED]);
+
+            return $lock;
+        });
+
+        return ApiResponse::success([
+            'pickup_lock_id' => $lock->id,
+            'status' => $lock->status,
+        ], 'Penahanan kucing dibatalkan.');
+    }
+
+    private function adopt(User $user, array $data, CatStatusService $statuses): Adoption
+    {
+        User::whereKey($user->id)->lockForUpdate()->first();
+        $lock = $this->ownLockOrFail($user, $data['pickup_lock_id']);
+        if ($lock->status !== AdoptionPickupLock::STATUS_HELD) {
+            $this->fail(409, 'CONFLICT', $lock->isExpired()
+                ? 'Batas waktu pengambilan sudah habis. Pindai ulang QR kucing untuk menahan lagi.'
+                : 'Penahanan ini sudah tidak berlaku.');
+        }
+
+        $cat = Cat::lockForUpdate()->findOrFail($lock->cat_id);
+        $approval = $this->approvalOrFail($user);
+        $this->catAvailableOrFail($cat);
+
+        $adoption = Adoption::create([
+            'application_id' => $approval->id,
+            'cat_id' => $cat->id,
+            'adopter_id' => $user->id,
+            'picked_up_at' => now(),
+            'pickup_media_id' => $data['pickup_media_id'],
+            // Koordinat presisi privat (aturan 9): disimpan, tidak pernah dikembalikan.
+            'pickup_location' => isset($data['location']) ? json_encode($data['location']) : null,
+        ]);
+        $lock->update(['status' => AdoptionPickupLock::STATUS_USED]);
+
+        // shortcut: presence diubah langsung, bukan lewat event CatAdopted (PRD 7) yang belum ada di Core.
+        foreach (['adoption_status', 'presence_status'] as $dimension) {
+            $statuses->change($cat, $dimension, 'ADOPTED', $user, 'CatAdoption', 'Pengambilan adopsi', 'adoption', $adoption->id);
+        }
+
+        return $adoption;
+    }
+
+    private function ownLockOrFail(User $user, string $id): AdoptionPickupLock
+    {
+        $lock = AdoptionPickupLock::lockForUpdate()->find($id);
+        if ($lock === null) {
+            $this->fail(404, 'NOT_FOUND', 'Penahanan kucing tidak ditemukan.');
+        }
+        if ($lock->adopter_id !== $user->id) {
+            $this->fail(403, 'FORBIDDEN', 'Kamu tidak memiliki akses ke penahanan ini.');
+        }
+
+        return $lock;
+    }
+
+    private function approvalOrFail(User $user): AdoptionApplication
+    {
+        $approval = AdoptionApplication::where('applicant_id', $user->id)->validApproval()->latest('reviewed_at')->first();
+        if ($approval === null) {
             $this->fail(403, 'FORBIDDEN', 'Kamu belum memiliki kelayakan adopsi yang disetujui dan masih berlaku.');
         }
 
@@ -81,27 +219,17 @@ class PickupController extends Controller
             $this->fail(409, 'COOLDOWN_ACTIVE', 'Kamu masih dalam masa tunggu setelah pengembalian.');
         }
 
-        $mine = AdoptionPickupLock::active()->where('adopter_id', $user->id)->first();
-        if ($mine !== null) {
-            if ($mine->cat_id === $cat->id) {
-                return $mine;
-            }
-            $this->fail(409, 'CONFLICT', 'Kamu sedang menahan kucing lain. Selesaikan atau tunggu penahanan itu berakhir.');
-        }
+        return $approval;
+    }
 
+    private function catAvailableOrFail(Cat $cat): void
+    {
         $available = $cat->adoption_status === 'READY'
             && $cat->presence_status === 'ON_CAMPUS'
-            && ! Adoption::open()->where('cat_id', $cat->id)->exists()
-            && ! AdoptionPickupLock::active()->where('cat_id', $cat->id)->exists();
+            && ! Adoption::open()->where('cat_id', $cat->id)->exists();
         if (! $available) {
             $this->fail(409, 'CAT_NOT_AVAILABLE', 'Kucing ini sedang tidak tersedia untuk diadopsi.');
         }
-
-        return AdoptionPickupLock::create([
-            'cat_id' => $cat->id,
-            'adopter_id' => $user->id,
-            'expires_at' => now()->addHours(AdoptionPickupLock::DEFAULT_HOLD_HOURS),
-        ]);
     }
 
     private function fail(int $status, string $code, string $message): never
