@@ -722,9 +722,11 @@ paths:
       operationId: requestReturn
       summary: Ajukan pengembalian
       description: Pengguna (semua user_type) dengan email terverifikasi. Hanya adopter pemilik adopsi. Ajukan pengembalian. Default
-        adoption.return_enabled=false. Pengembalian biasa setelah tiga bulan kalender, lebih awal lewat jalur
-        darurat. Bukti diunggah setelah persetujuan, tetapi §8.6 belum memberi operasi khusus untuk mengaitkan
-        bukti dengan pengembalian. Mekanisme tersebut perlu disepakati.
+        adoption.return_enabled=false (OQ-08); saat false seluruh alur pengguna (pengajuan dan bukti) ditolak 409
+        CONFLICT. Hanya adopsi ACTIVE; adopsi menjadi RETURN_REQUESTED dan tetap terbuka (kuota terikat, IT-12).
+        Jenis ditentukan server (ADP-11): REGULAR bila tiga bulan kalender (trial_ends_at) sudah lewat, selain itu
+        EMERGENCY. Bukti dikirim lewat /adoption/{id}/returns/evidence setelah admin menyetujui. Kode error: 403
+        FORBIDDEN; 404 NOT_FOUND; 409 CONFLICT (flag mati, adopsi tidak ACTIVE); 422 VALIDATION_ERROR.
       tags:
       - Adopsi
       responses:
@@ -742,8 +744,7 @@ paths:
                   message:
                     type: string
                   data:
-                    type: object
-                    additionalProperties: true
+                    $ref: '#/components/schemas/AdoptionReturn'
                   meta:
                     type: object
                     additionalProperties: true
@@ -778,14 +779,94 @@ paths:
               properties:
                 reason:
                   type: string
-                type:
-                  type: string
-                  enum:
-                  - REGULAR
-                  - EMERGENCY
-                  description: Sesuai kolom adoption_returns.type (PRD §7.4).
+                  maxLength: 2000
               required:
               - reason
+  /adoption/{id}/returns/evidence:
+    post:
+      operationId: submitReturnEvidence
+      summary: Kirim bukti serah pengembalian
+      description: 'Pengguna (semua user_type) dengan email terverifikasi. Hanya adopter pemilik adopsi, setelah admin
+        menyetujui pengembalian (adopsi RETURN_APPROVED). Bukti: cat_code dari QR kalung kucing adopsi ini, foto
+        kamera (media milik pengguna, purpose adoption_evidence), waktu server (evidence_submitted_at), dan lokasi
+        bila tersedia (disimpan privat, tidak dikembalikan). Bukti berarti menunggu verifikasi, bukan selesai
+        (ADP-12): adopsi menjadi RETURN_EVIDENCE_PENDING dan tetap terbuka. Toleransi lokasi 100 m (OQ-09) belum
+        diperiksa karena titik pengembalian belum disahkan. Endpoint ini usulan kontrak, belum ada di PRD 8.6.
+        Kode error: 403 FORBIDDEN; 404 NOT_FOUND; 409 CONFLICT (flag mati, belum disetujui); 422 VALIDATION_ERROR
+        (termasuk QR kucing lain), QR_INVALID, QR_REVOKED.'
+      tags:
+      - Adopsi
+      responses:
+        '200':
+          description: Permintaan berhasil diproses.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    enum:
+                    - true
+                  message:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/AdoptionReturn'
+                required:
+                - success
+                - message
+                - data
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[0-7][0-9A-HJKMNP-TV-Z]{25}$
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                cat_code:
+                  type: string
+                proof_media_id:
+                  type: string
+                  pattern: ^[0-7][0-9A-HJKMNP-TV-Z]{25}$
+                location:
+                  type: object
+                  description: Konvensi koordinat PRD §8.1.
+                  properties:
+                    lat:
+                      type: number
+                      minimum: -90
+                      maximum: 90
+                    lng:
+                      type: number
+                      minimum: -180
+                      maximum: 180
+                    accuracy_m:
+                      type: number
+                      minimum: 0
+                  required:
+                  - lat
+                  - lng
+              required:
+              - cat_code
+              - proof_media_id
   /adoption/{id}/issues:
     post:
       operationId: reportIssue
@@ -1121,7 +1202,11 @@ paths:
       operationId: decideAdoptionReturn
       summary: Catat keputusan atas permohonan pengembalian
       description: Admin dengan permission adoption.verify_return. Pemetaan izin per operasi di bawah adalah usulan.
-        Catat keputusan atas permohonan pengembalian. Persetujuan tidak menutup adopsi.
+        Catat keputusan atas permohonan pengembalian berstatus PENDING (ADP-11), dengan alasan, aktor, dan waktu.
+        APPROVE: pengembalian APPROVED, adopsi RETURN_APPROVED, adoption_status kucing ADOPTED -> RETURN_PENDING;
+        persetujuan tidak menutup adopsi. REQUEST_CHANGES (CHANGES_REQUESTED) dan REJECT (REJECTED): adopsi kembali
+        ACTIVE dan adopter dapat mengajukan ulang; riwayat pengajuan lama tetap tersimpan. Kode error: 403
+        FORBIDDEN; 404 NOT_FOUND; 409 CONFLICT (sudah diputuskan); 422 VALIDATION_ERROR.
       tags:
       - Admin Adopsi
       responses:
@@ -1139,8 +1224,7 @@ paths:
                   message:
                     type: string
                   data:
-                    type: object
-                    additionalProperties: true
+                    $ref: '#/components/schemas/AdoptionReturn'
                   meta:
                     type: object
                     additionalProperties: true
@@ -1180,6 +1264,7 @@ paths:
                   - REJECT
                 reason:
                   type: string
+                  maxLength: 1000
               required:
               - decision
               - reason
@@ -1188,8 +1273,13 @@ paths:
       operationId: verifyAdoptionReturn
       summary: Verifikasi bukti QR, foto kamera, waktu server, dan lokasi bila tersedia
       description: Admin dengan permission adoption.verify_return. Pemetaan izin per operasi di bawah adalah usulan.
-        Verifikasi bukti QR, foto kamera, waktu server, dan lokasi bila tersedia. Setelah valid, tutup adopsi
-        dan mulai cooldown 30 hari. Kucing tidak otomatis READY.
+        Verifikasi bukti QR, foto kamera, waktu server, dan lokasi bila tersedia, setelah adopter mengirim bukti
+        (adopsi RETURN_EVIDENCE_PENDING). VERIFY: pengembalian VERIFIED, adopsi CLOSED_RETURNED (sekali), masa
+        tunggu 30 hari dari waktu verifikasi, adoption_status kucing RETURNED_REVIEW dan presence ON_CAMPUS; kucing
+        tidak otomatis READY (IT-13). REQUEST_NEW_EVIDENCE: adopsi kembali RETURN_APPROVED untuk kirim bukti ulang.
+        REJECT: pengembalian dibatalkan, adopsi ACTIVE, adoption_status kucing kembali ADOPTED. Body decision dan
+        reason adalah usulan kontrak. Kode error: 403 FORBIDDEN; 404 NOT_FOUND; 409 CONFLICT (belum disetujui,
+        bukti belum dikirim, atau sudah diverifikasi); 422 VALIDATION_ERROR.
       tags:
       - Admin Adopsi
       responses:
@@ -1207,8 +1297,7 @@ paths:
                   message:
                     type: string
                   data:
-                    type: object
-                    additionalProperties: true
+                    $ref: '#/components/schemas/AdoptionReturn'
                   meta:
                     type: object
                     additionalProperties: true
@@ -1233,6 +1322,25 @@ paths:
         schema:
           type: string
           pattern: ^[0-7][0-9A-HJKMNP-TV-Z]{25}$
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                decision:
+                  type: string
+                  enum:
+                  - VERIFY
+                  - REQUEST_NEW_EVIDENCE
+                  - REJECT
+                reason:
+                  type: string
+                  maxLength: 1000
+              required:
+              - decision
+              - reason
   /admin/adoption/issues:
     get:
       operationId: listAdoptionIssues
@@ -1348,6 +1456,55 @@ components:
         type: string
       description: Gunakan key yang sama saat mengulang permintaan yang sama.
   schemas:
+    AdoptionReturn:
+      type: object
+      description: Pengajuan pengembalian (ADP-11, ADP-12). Lokasi pengembalian tidak dikirim.
+      properties:
+        id:
+          type: string
+          pattern: ^[0-7][0-9A-HJKMNP-TV-Z]{25}$
+        adoption_id:
+          type: string
+          pattern: ^[0-7][0-9A-HJKMNP-TV-Z]{25}$
+        type:
+          type: string
+          enum:
+          - REGULAR
+          - EMERGENCY
+        status:
+          type: string
+          enum:
+          - PENDING
+          - APPROVED
+          - CHANGES_REQUESTED
+          - REJECTED
+          - VERIFIED
+        reason:
+          type: string
+        decision_note:
+          type: string
+          nullable: true
+        decided_at:
+          type: string
+          format: date-time
+          nullable: true
+        proof_media_id:
+          type: string
+          nullable: true
+        evidence_submitted_at:
+          type: string
+          format: date-time
+          nullable: true
+        verified_at:
+          type: string
+          format: date-time
+          nullable: true
+      required:
+      - id
+      - adoption_id
+      - type
+      - status
+      - reason
     FollowupSchedule:
       type: object
       description: Satu periode follow-up (ADP-09). Catatan dan foto tidak dikirim.

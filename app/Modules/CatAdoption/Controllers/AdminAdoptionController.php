@@ -4,7 +4,9 @@ namespace App\Modules\CatAdoption\Controllers;
 
 use App\Http\Controllers\Controller;
 use App\Modules\Cat\Models\Cat;
+use App\Modules\CatAdoption\Models\Adoption;
 use App\Modules\CatAdoption\Models\AdoptionApplication;
+use App\Modules\CatAdoption\Models\AdoptionReturn;
 use App\Modules\Core\Services\CatStatusService;
 use App\Support\ApiResponse;
 use Illuminate\Http\Exceptions\HttpResponseException;
@@ -144,6 +146,103 @@ class AdminAdoptionController extends Controller
             $this->present($application->fresh(['applicant:id,name,email', 'media'])),
             'Keputusan kelayakan berhasil disimpan.'
         );
+    }
+
+    /**
+     * ADP-11: keputusan atas pengajuan pengembalian. Persetujuan tidak menutup adopsi; kucing menjadi RETURN_PENDING.
+     * REQUEST_CHANGES dan REJECT mengembalikan adopsi ke ACTIVE; adopter dapat mengajukan ulang.
+     */
+    public function decideReturn(Request $request, string $id, CatStatusService $statuses)
+    {
+        return $this->returnStep($request, $id, AdoptionReturn::STATUS_PENDING, ['APPROVE', 'REQUEST_CHANGES', 'REJECT'],
+            function (AdoptionReturn $return, Adoption $adoption, string $decision, $admin) use ($statuses) {
+                [$returnStatus, $adoptionStatus] = match ($decision) {
+                    'APPROVE' => [AdoptionReturn::STATUS_APPROVED, Adoption::STATUS_RETURN_APPROVED],
+                    'REQUEST_CHANGES' => [AdoptionReturn::STATUS_CHANGES_REQUESTED, Adoption::STATUS_ACTIVE],
+                    'REJECT' => [AdoptionReturn::STATUS_REJECTED, Adoption::STATUS_ACTIVE],
+                };
+                $return->update(['status' => $returnStatus]);
+                $adoption->update(['status' => $adoptionStatus]);
+                if ($decision === 'APPROVE') {
+                    $statuses->change($adoption->cat, 'adoption_status', 'RETURN_PENDING', $admin, 'CatAdoption', $return->decision_note, 'adoption_return', $return->id);
+                }
+            }, 'Keputusan pengembalian berhasil disimpan.');
+    }
+
+    /**
+     * ADP-12: verifikasi bukti. VERIFY menutup adopsi, memulai masa tunggu 30 hari, dan mengembalikan kucing ke kampus
+     * berstatus RETURNED_REVIEW (tidak otomatis READY). REQUEST_NEW_EVIDENCE meminta bukti ulang; REJECT membatalkan
+     * pengembalian sehingga adopsi ACTIVE dan kucing kembali ADOPTED.
+     */
+    public function verifyReturn(Request $request, string $id, CatStatusService $statuses)
+    {
+        return $this->returnStep($request, $id, AdoptionReturn::STATUS_APPROVED, ['VERIFY', 'REQUEST_NEW_EVIDENCE', 'REJECT'],
+            function (AdoptionReturn $return, Adoption $adoption, string $decision, $admin) use ($statuses) {
+                if ($adoption->status !== Adoption::STATUS_RETURN_EVIDENCE_PENDING) {
+                    throw new HttpResponseException(ApiResponse::error('Bukti pengembalian belum dikirim adopter.', 409, 'CONFLICT'));
+                }
+                $log = fn (string $dimension, string $value) => $statuses->change($adoption->cat, $dimension, $value, $admin, 'CatAdoption', $return->decision_note, 'adoption_return', $return->id);
+
+                if ($decision === 'VERIFY') {
+                    $return->update(['status' => AdoptionReturn::STATUS_VERIFIED, 'verified_by' => $admin->id, 'verified_at' => now()]);
+                    $adoption->update([
+                        'status' => Adoption::STATUS_CLOSED_RETURNED,
+                        'closed_at' => now(),
+                        'rehome_cooldown_until' => now()->addDays(Adoption::REHOME_COOLDOWN_DAYS),
+                    ]);
+                    $log('adoption_status', 'RETURNED_REVIEW');
+                    $log('presence_status', 'ON_CAMPUS');
+                } elseif ($decision === 'REQUEST_NEW_EVIDENCE') {
+                    $adoption->update(['status' => Adoption::STATUS_RETURN_APPROVED]);
+                } else {
+                    $return->update(['status' => AdoptionReturn::STATUS_REJECTED]);
+                    $adoption->update(['status' => Adoption::STATUS_ACTIVE]);
+                    $log('adoption_status', 'ADOPTED');
+                }
+            }, 'Verifikasi pengembalian berhasil disimpan.');
+    }
+
+    /** Kerangka bersama keputusan pengembalian: izin, validasi, kunci baris, status awal, aktor, dan alasan. */
+    private function returnStep(Request $request, string $id, string $requiredStatus, array $decisions, callable $apply, string $message)
+    {
+        // Usulan pemetaan izin: seluruh langkah pengembalian memakai adoption.verify_return.
+        if (! $request->user()->can('adoption.verify_return')) {
+            return ApiResponse::error('Kamu tidak memiliki izin memproses pengembalian.', 403, 'FORBIDDEN');
+        }
+
+        $validator = validator($request->all(), [
+            'decision' => ['required', Rule::in($decisions)],
+            'reason' => ['required', 'string', 'max:1000'],
+        ]);
+        if ($validator->fails()) {
+            return ApiResponse::error('Data yang dikirim tidak valid.', 422, 'VALIDATION_ERROR', $validator->errors());
+        }
+        $data = $validator->validated();
+
+        try {
+            $return = DB::transaction(function () use ($request, $id, $requiredStatus, $data, $apply) {
+                $return = AdoptionReturn::lockForUpdate()->find($id);
+                if ($return === null) {
+                    throw new HttpResponseException(ApiResponse::error('Pengembalian tidak ditemukan.', 404, 'NOT_FOUND'));
+                }
+                if ($return->status !== $requiredStatus) {
+                    throw new HttpResponseException(ApiResponse::error(
+                        "Pengembalian berstatus {$return->status} tidak dapat diproses pada langkah ini.", 409, 'CONFLICT'
+                    ));
+                }
+                $adoption = Adoption::lockForUpdate()->findOrFail($return->adoption_id);
+
+                $return->update(['decision_note' => $data['reason'], 'decided_by' => $request->user()->id, 'decided_at' => now()]);
+                $apply($return, $adoption, $data['decision'], $request->user());
+
+                return $return;
+            });
+        } catch (ConflictHttpException) {
+            // Status kucing tidak sesuai alur (data tidak konsisten); seluruh transaksi dibatalkan.
+            return ApiResponse::error('Status kucing tidak sesuai untuk langkah pengembalian ini.', 409, 'CONFLICT');
+        }
+
+        return ApiResponse::success($return->fresh()->toSummary(), $message);
     }
 
     /** Data privat pemohon: hanya untuk adoption_admin (ADP-02). */
