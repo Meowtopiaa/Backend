@@ -60,12 +60,7 @@ class AdoptionController extends Controller
                 'picked_up_at' => $adoption->picked_up_at?->toIso8601String(),
                 'trial_ends_at' => $adoption->trial_ends_at?->toIso8601String(),
                 'cat' => $adoption->cat?->only(['id', 'name', 'primary_photo_media_id']),
-                'followup_schedule' => $adoption->followups->map(fn ($followup) => [
-                    'period_no' => $followup->period_no,
-                    'due_at' => $followup->due_at?->toIso8601String(),
-                    'status' => $followup->status,
-                    'submitted_at' => $followup->submitted_at?->toIso8601String(),
-                ]),
+                'followup_schedule' => $adoption->followups->map->toSchedule(),
             ]);
 
         return ApiResponse::success($adoptions, 'Kucing Saya.');

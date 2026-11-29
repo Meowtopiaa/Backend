@@ -90,7 +90,9 @@ class PickupConfirmApiTest extends TestCase
             ->assertJsonPath('success', true)
             ->assertJsonPath('data.cat_id', $cat->id)
             ->assertJsonPath('data.status', 'ACTIVE')
-            ->assertJsonPath('data.followup_schedule', []);
+            ->assertJsonCount(6, 'data.followup_schedule')
+            ->assertJsonPath('data.followup_schedule.0.period_no', 1)
+            ->assertJsonPath('data.followup_schedule.0.status', 'PENDING');
 
         $adoption = Adoption::sole();
         $this->assertSame($response->json('data.id'), $adoption->id);

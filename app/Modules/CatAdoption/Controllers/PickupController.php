@@ -135,8 +135,8 @@ class PickupController extends Controller
             'cat_id' => $adoption->cat_id,
             'status' => $adoption->status,
             'picked_up_at' => $adoption->picked_up_at->toIso8601String(),
-            // shortcut: jadwal ADP-09 belum dibuat, isi di task follow-up.
-            'followup_schedule' => [],
+            'trial_ends_at' => $adoption->trial_ends_at->toIso8601String(),
+            'followup_schedule' => $adoption->followups->map->toSchedule(),
         ], 'Adopsi berhasil. Kucing kini resmi menjadi tanggung jawabmu.');
     }
 
@@ -182,6 +182,7 @@ class PickupController extends Controller
             'pickup_location' => isset($data['location']) ? json_encode($data['location']) : null,
         ]);
         $lock->update(['status' => AdoptionPickupLock::STATUS_USED]);
+        $adoption->scheduleFollowups();
 
         // shortcut: presence diubah langsung, bukan lewat event CatAdopted (PRD 7) yang belum ada di Core.
         foreach (['adoption_status', 'presence_status'] as $dimension) {

@@ -45,6 +45,17 @@ class AdoptionFollowup extends Model
         'submitted_at' => 'datetime',
     ];
 
+    /** Bentuk jadwal untuk klien; catatan dan foto tidak dikirim. */
+    public function toSchedule(): array
+    {
+        return [
+            'period_no' => $this->period_no,
+            'due_at' => $this->due_at?->toIso8601String(),
+            'status' => $this->status,
+            'submitted_at' => $this->submitted_at?->toIso8601String(),
+        ];
+    }
+
     public function adoption(): BelongsTo
     {
         return $this->belongsTo(Adoption::class, 'adoption_id');

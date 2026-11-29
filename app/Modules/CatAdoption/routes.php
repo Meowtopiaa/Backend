@@ -3,6 +3,7 @@
 use App\Modules\CatAdoption\Controllers\AdminAdoptionController;
 use App\Modules\CatAdoption\Controllers\AdoptionApplicationController;
 use App\Modules\CatAdoption\Controllers\AdoptionController;
+use App\Modules\CatAdoption\Controllers\FollowupController;
 use App\Modules\CatAdoption\Controllers\PickupController;
 use App\Modules\CatAdoption\Middleware\EnsureEmailVerified;
 use App\Modules\Core\Middleware\RequireIdempotencyKey;
@@ -21,6 +22,8 @@ Route::prefix('adoption')->middleware(['auth:sanctum', EnsureEmailVerified::clas
     Route::post('pickups/start', [PickupController::class, 'start'])->middleware(RequireIdempotencyKey::class);
     Route::post('pickups/confirm', [PickupController::class, 'confirm'])->middleware(RequireIdempotencyKey::class);
     Route::post('pickups/{id}/cancel', [PickupController::class, 'cancel']);
+
+    Route::post('{id}/followups', [FollowupController::class, 'store'])->middleware(RequireIdempotencyKey::class);
 });
 
 // Admin adopsi: izin per aksi dicek di controller (permission Spatie).

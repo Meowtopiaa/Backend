@@ -403,7 +403,8 @@ paths:
         Server memeriksa ulang kelayakan, adopsi berjalan, masa tunggu, READY, dan ON_CAMPUS. Indeks unik parsial
         menjamin satu adopsi terbuka per kucing dan per adopter (ADP-07). pickup_media_id adalah media milik
         pengguna dengan purpose adoption_evidence. Lokasi opsional disimpan privat dan tidak dikembalikan. Lock yang
-        habis dilepas (RELEASED) lalu ditolak. followup_schedule masih kosong sampai task follow-up (ADP-09).
+        habis dilepas (RELEASED) lalu ditolak. Di transaksi yang sama dibuat trial_ends_at (pengambilan + 3 bulan
+        kalender) dan jadwal follow-up tiap 14 hari (ADP-09).
         pickup_lock_id dan lokasi opsional adalah usulan kontrak. Kode error: 403 FORBIDDEN (bukan pemilik lock
         atau kelayakan tidak berlaku); 404 NOT_FOUND; 409 CONFLICT (lock habis, dibatalkan, atau sudah dipakai),
         ALREADY_ADOPTING, COOLDOWN_ACTIVE, CAT_NOT_AVAILABLE; 422 VALIDATION_ERROR.'
@@ -439,11 +440,13 @@ paths:
                       picked_up_at:
                         type: string
                         format: date-time
+                      trial_ends_at:
+                        type: string
+                        format: date-time
                       followup_schedule:
                         type: array
                         items:
-                          type: object
-                          additionalProperties: true
+                          $ref: '#/components/schemas/FollowupSchedule'
                     required:
                     - id
                     - cat_id
@@ -569,7 +572,7 @@ paths:
       description: Pengguna (semua user_type) dengan email terverifikasi. Lihat Kucing Saya dan jadwal follow-up (ADP-08).
         Hanya adopsi ACTIVE milik sendiri; adopsi yang sedang proses pengembalian atau sudah ditutup tidak tampil,
         dan kelayakan APPROVED dilihat terpisah lewat /adoption/applications/mine. Daftar kosong berarti tidak ada
-        adopsi aktif, sebagai usulan respons. followup_schedule terurut period_no dan kosong sampai jadwal ADP-09 dibuat.
+        adopsi aktif, sebagai usulan respons. followup_schedule terurut period_no.
       tags:
       - Adopsi
       responses:
@@ -623,24 +626,7 @@ paths:
                         followup_schedule:
                           type: array
                           items:
-                            type: object
-                            properties:
-                              period_no:
-                                type: integer
-                              due_at:
-                                type: string
-                                format: date-time
-                              status:
-                                type: string
-                                enum:
-                                - PENDING
-                                - SUBMITTED
-                                - LATE
-                                - REVIEWED
-                              submitted_at:
-                                type: string
-                                format: date-time
-                                nullable: true
+                            $ref: '#/components/schemas/FollowupSchedule'
                       required:
                       - id
                       - cat_id
@@ -661,8 +647,13 @@ paths:
       operationId: submitFollowup
       summary: Kirim follow-up dengan foto dari kamera aplikasi
       description: Pengguna (semua user_type) dengan email terverifikasi. Hanya adopter pemilik adopsi. Kirim follow-up dengan
-        foto dari kamera aplikasi. Jadwal tiap 14 hari selama tiga bulan kalender pertama. Pengiriman terlambat
-        diterima dan periode tidak diduplikasi. Cara memilih periode terlambat perlu disepakati.
+        foto dari kamera aplikasi (media milik pengguna, purpose adoption_evidence). Jadwal dibuat saat pickup
+        confirm: tiap 14 hari selama due_at masih dalam tiga bulan kalender pertama (6 periode). Server mengisi
+        periode terlama yang belum dikirim dan jendelanya sudah dibuka (due_at - 14 hari <= sekarang), jadi
+        keterlambatan tidak melompati periode dan periode tidak diduplikasi. Dikirim setelah due_at berstatus LATE,
+        sebelumnya SUBMITTED; periode yang lewat tapi belum dikirim tetap PENDING. condition disimpan sebagai
+        kondisi, notes sebagai kendala (ADP-10). Kode error: 403 FORBIDDEN; 404 NOT_FOUND; 409 CONFLICT (adopsi tidak
+        ACTIVE, belum ada periode dibuka, atau semua sudah dikirim); 422 VALIDATION_ERROR.
       tags:
       - Adopsi
       responses:
@@ -680,8 +671,7 @@ paths:
                   message:
                     type: string
                   data:
-                    type: object
-                    additionalProperties: true
+                    $ref: '#/components/schemas/FollowupSchedule'
                   meta:
                     type: object
                     additionalProperties: true
@@ -719,8 +709,11 @@ paths:
                   pattern: ^[0-7][0-9A-HJKMNP-TV-Z]{25}$
                 condition:
                   type: string
+                  maxLength: 2000
                 notes:
                   type: string
+                  maxLength: 2000
+                  nullable: true
               required:
               - media_id
               - condition
@@ -1355,6 +1348,31 @@ components:
         type: string
       description: Gunakan key yang sama saat mengulang permintaan yang sama.
   schemas:
+    FollowupSchedule:
+      type: object
+      description: Satu periode follow-up (ADP-09). Catatan dan foto tidak dikirim.
+      properties:
+        period_no:
+          type: integer
+          minimum: 1
+        due_at:
+          type: string
+          format: date-time
+        status:
+          type: string
+          enum:
+          - PENDING
+          - SUBMITTED
+          - LATE
+          - REVIEWED
+        submitted_at:
+          type: string
+          format: date-time
+          nullable: true
+      required:
+      - period_no
+      - due_at
+      - status
     Error:
       type: object
       properties:
