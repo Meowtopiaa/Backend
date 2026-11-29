@@ -4,6 +4,7 @@ use App\Modules\CatAdoption\Controllers\AdminAdoptionController;
 use App\Modules\CatAdoption\Controllers\AdoptionApplicationController;
 use App\Modules\CatAdoption\Controllers\AdoptionController;
 use App\Modules\CatAdoption\Controllers\FollowupController;
+use App\Modules\CatAdoption\Controllers\IssueController;
 use App\Modules\CatAdoption\Controllers\PickupController;
 use App\Modules\CatAdoption\Controllers\ReturnController;
 use App\Modules\CatAdoption\Middleware\EnsureEmailVerified;
@@ -30,6 +31,7 @@ Route::prefix('adoption')->middleware(['auth:sanctum', EnsureEmailVerified::clas
     Route::post('{id}/followups', [FollowupController::class, 'store'])->middleware(RequireIdempotencyKey::class);
     Route::post('{id}/returns', [ReturnController::class, 'store'])->middleware(RequireIdempotencyKey::class);
     Route::post('{id}/returns/evidence', [ReturnController::class, 'evidence'])->middleware(RequireIdempotencyKey::class);
+    Route::post('{id}/issues', [IssueController::class, 'store'])->middleware(RequireIdempotencyKey::class);
 });
 
 // Admin adopsi: izin per aksi dicek di controller (permission Spatie).
@@ -40,6 +42,8 @@ Route::prefix('admin/adoption')->middleware('auth:sanctum')->group(function () {
     Route::post('returns/{id}/decision', [AdminAdoptionController::class, 'decideReturn']);
     Route::post('returns/{id}/verify', [AdminAdoptionController::class, 'verifyReturn']);
     Route::get('followups/overdue', [AdminAdoptionController::class, 'overdueFollowups']);
+    Route::get('issues', [AdminAdoptionController::class, 'issues']);
+    Route::post('issues/{id}/handle', [AdminAdoptionController::class, 'handleIssue']);
 });
 
 view()->addNamespace('cat-adoption', __DIR__ . '/resources/views');

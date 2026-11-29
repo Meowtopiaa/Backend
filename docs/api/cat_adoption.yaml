@@ -872,7 +872,11 @@ paths:
       operationId: reportIssue
       summary: Laporkan kendala adopsi
       description: Pengguna (semua user_type) dengan email terverifikasi. Hanya adopter pemilik adopsi. Laporkan kendala adopsi.
-        Foto opsional dan laporan tidak otomatis menutup adopsi.
+        Foto opsional dan laporan tidak otomatis menutup adopsi (ADP-13). Boleh untuk adopsi yang belum ditutup,
+        termasuk saat proses pengembalian. Laporan tidak mengubah status adopsi maupun status kucing; kucing hilang
+        atau meninggal diputuskan admin (OQ-12). request_incident=true berarti adopter menyetujui admin membuat
+        tiket insiden Optimind; alamat adopter tidak disebar dan tiket ditangani admin, bukan dispatch relawan.
+        Kode error: 403 FORBIDDEN; 404 NOT_FOUND; 409 CONFLICT (adopsi sudah ditutup); 422 VALIDATION_ERROR.
       tags:
       - Adopsi
       responses:
@@ -890,8 +894,7 @@ paths:
                   message:
                     type: string
                   data:
-                    type: object
-                    additionalProperties: true
+                    $ref: '#/components/schemas/AdoptionIssue'
                   meta:
                     type: object
                     additionalProperties: true
@@ -926,10 +929,24 @@ paths:
               properties:
                 category:
                   type: string
+                  enum:
+                  - SICK
+                  - MISSING
+                  - DECEASED
+                  - DAMAGED_QR
+                  - CARE
+                  - OTHER
                 description:
                   type: string
+                  maxLength: 2000
                 media_id:
                   type: string
+                  pattern: ^[0-7][0-9A-HJKMNP-TV-Z]{25}$
+                  nullable: true
+                  description: Opsional; media milik pengguna dengan purpose adoption_evidence.
+                request_incident:
+                  type: boolean
+                  default: false
                   pattern: ^[0-7][0-9A-HJKMNP-TV-Z]{25}$
               required:
               - category
@@ -1444,7 +1461,9 @@ paths:
       operationId: listAdoptionIssues
       summary: Lihat daftar kendala adopsi.
       description: Admin dengan permission adoption.review. Pemetaan izin per operasi di bawah adalah usulan.
-        Lihat daftar kendala adopsi.
+        Lihat daftar kendala adopsi. Default yang belum selesai (OPEN, IN_PROGRESS); permintaan tiket darurat
+        lebih dulu, lalu terlama. Kontak adopter privat, hanya untuk admin. Kode error: 403 FORBIDDEN; 422
+        VALIDATION_ERROR.
       tags:
       - Admin Adopsi
       responses:
@@ -1464,8 +1483,29 @@ paths:
                   data:
                     type: array
                     items:
-                      type: object
-                      additionalProperties: true
+                      allOf:
+                      - $ref: '#/components/schemas/AdoptionIssue'
+                      - type: object
+                        properties:
+                          adopter:
+                            type: object
+                            properties:
+                              id:
+                                type: string
+                              name:
+                                type: string
+                              email:
+                                type: string
+                              phone:
+                                type: string
+                                nullable: true
+                          cat:
+                            type: object
+                            properties:
+                              id:
+                                type: string
+                              name:
+                                type: string
                   meta:
                     type: object
                     additionalProperties: true
@@ -1477,12 +1517,36 @@ paths:
           $ref: '#/components/responses/Error401'
         '403':
           $ref: '#/components/responses/Error403'
+        '422':
+          $ref: '#/components/responses/Error422'
+      parameters:
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - OPEN
+          - IN_PROGRESS
+          - RESOLVED
+      - name: per_page
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 50
+          default: 20
   /admin/adoption/issues/{id}/handle:
     post:
       operationId: handleAdoptionIssue
       summary: Catat penanganan kendala tanpa otomatis menutup adopsi
       description: Admin dengan permission adoption.review. Pemetaan izin per operasi di bawah adalah usulan.
-        Catat penanganan kendala tanpa otomatis menutup adopsi. Daftar aksi dan bentuk respons perlu disepakati.
+        Catat penanganan kendala tanpa otomatis menutup adopsi, dengan catatan, aktor, dan waktu. Aksi:
+        ACKNOWLEDGE (OPEN -> IN_PROGRESS), LINK_INCIDENT (menautkan tiket Optimind yang dibuat admin lewat
+        incident_report_id; status menjadi IN_PROGRESS), RESOLVE (-> RESOLVED). Tidak mengubah status adopsi
+        maupun kucing (OQ-12). notes wajib sebagai riwayat. Kode error: 403 FORBIDDEN; 404 NOT_FOUND; 409 CONFLICT
+        (aksi tidak sesuai status, atau sudah RESOLVED); 422 VALIDATION_ERROR.
       tags:
       - Admin Adopsi
       responses:
@@ -1500,8 +1564,7 @@ paths:
                   message:
                     type: string
                   data:
-                    type: object
-                    additionalProperties: true
+                    $ref: '#/components/schemas/AdoptionIssue'
                   meta:
                     type: object
                     additionalProperties: true
@@ -1535,10 +1598,20 @@ paths:
               properties:
                 action:
                   type: string
+                  enum:
+                  - ACKNOWLEDGE
+                  - LINK_INCIDENT
+                  - RESOLVE
                 notes:
                   type: string
+                  maxLength: 1000
+                incident_report_id:
+                  type: string
+                  pattern: ^[0-7][0-9A-HJKMNP-TV-Z]{25}$
+                  description: Wajib untuk LINK_INCIDENT; id incident_reports yang sudah ada.
               required:
               - action
+              - notes
 components:
   securitySchemes:
     sanctumBearer:
@@ -1554,6 +1627,58 @@ components:
         type: string
       description: Gunakan key yang sama saat mengulang permintaan yang sama.
   schemas:
+    AdoptionIssue:
+      type: object
+      description: Laporan kendala adopsi (ADP-13).
+      properties:
+        id:
+          type: string
+          pattern: ^[0-7][0-9A-HJKMNP-TV-Z]{25}$
+        adoption_id:
+          type: string
+          pattern: ^[0-7][0-9A-HJKMNP-TV-Z]{25}$
+        category:
+          type: string
+          enum:
+          - SICK
+          - MISSING
+          - DECEASED
+          - DAMAGED_QR
+          - CARE
+          - OTHER
+        description:
+          type: string
+        media_id:
+          type: string
+          nullable: true
+        status:
+          type: string
+          enum:
+          - OPEN
+          - IN_PROGRESS
+          - RESOLVED
+        incident_requested:
+          type: boolean
+        incident_report_id:
+          type: string
+          nullable: true
+        handle_note:
+          type: string
+          nullable: true
+        handled_at:
+          type: string
+          format: date-time
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+      required:
+      - id
+      - adoption_id
+      - category
+      - description
+      - status
+      - incident_requested
     AdoptionReturn:
       type: object
       description: Pengajuan pengembalian (ADP-11, ADP-12). Lokasi pengembalian tidak dikirim.

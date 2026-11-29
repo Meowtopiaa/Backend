@@ -7,6 +7,7 @@ use App\Modules\Cat\Models\Cat;
 use App\Modules\CatAdoption\Models\Adoption;
 use App\Modules\CatAdoption\Models\AdoptionApplication;
 use App\Modules\CatAdoption\Models\AdoptionFollowup;
+use App\Modules\CatAdoption\Models\AdoptionIssue;
 use App\Modules\CatAdoption\Models\AdoptionReturn;
 use App\Modules\Core\Services\CatStatusService;
 use App\Support\ApiResponse;
@@ -293,6 +294,88 @@ class AdminAdoptionController extends Controller
         });
 
         return ApiResponse::paginated($followups, 'Daftar kontak manual. Membuka tautan WhatsApp bukan bukti pesan terkirim.');
+    }
+
+    /**
+     * ADP-13: antrean kendala adopsi. Default yang belum selesai (OPEN, IN_PROGRESS); permintaan tiket darurat
+     * lebih dulu, lalu terlama. Kontak adopter privat, hanya untuk admin.
+     */
+    public function issues(Request $request)
+    {
+        if (! $request->user()->can('adoption.review')) {
+            return ApiResponse::error('Kamu tidak memiliki izin melihat kendala adopsi.', 403, 'FORBIDDEN');
+        }
+
+        $validator = validator($request->query(), [
+            'status' => ['nullable', Rule::in(AdoptionIssue::STATUSES)],
+            'per_page' => ['nullable', 'integer', 'min:1', 'max:50'],
+        ]);
+        if ($validator->fails()) {
+            return ApiResponse::error('Parameter tidak valid.', 422, 'VALIDATION_ERROR', $validator->errors());
+        }
+
+        $status = $request->query('status');
+        $issues = AdoptionIssue::query()
+            ->whereIn('status', $status ? [$status] : [AdoptionIssue::STATUS_OPEN, AdoptionIssue::STATUS_IN_PROGRESS])
+            ->with(['adoption.adopter:id,name,email,phone', 'adoption.cat:id,name'])
+            ->orderByDesc('incident_requested')
+            ->orderBy('created_at')
+            ->paginate($request->integer('per_page', 20));
+
+        $issues->getCollection()->transform(fn (AdoptionIssue $issue) => $issue->toSummary() + [
+            'adopter' => $issue->adoption->adopter?->only(['id', 'name', 'email', 'phone']),
+            'cat' => $issue->adoption->cat?->only(['id', 'name']),
+        ]);
+
+        return ApiResponse::paginated($issues, 'Antrean kendala adopsi.');
+    }
+
+    /**
+     * ADP-13: penanganan kendala dengan catatan, aktor, dan waktu. ACKNOWLEDGE (OPEN -> IN_PROGRESS), RESOLVE,
+     * LINK_INCIDENT (menautkan tiket Optimind yang dibuat admin). Tidak mengubah status adopsi maupun kucing (OQ-12).
+     */
+    public function handleIssue(Request $request, string $id)
+    {
+        if (! $request->user()->can('adoption.review')) {
+            return ApiResponse::error('Kamu tidak memiliki izin menangani kendala adopsi.', 403, 'FORBIDDEN');
+        }
+
+        $validator = validator($request->all(), [
+            'action' => ['required', Rule::in(['ACKNOWLEDGE', 'RESOLVE', 'LINK_INCIDENT'])],
+            'notes' => ['required', 'string', 'max:1000'],
+            'incident_report_id' => ['required_if:action,LINK_INCIDENT', 'nullable', 'string', Rule::exists('incident_reports', 'id')],
+        ]);
+        if ($validator->fails()) {
+            return ApiResponse::error('Data yang dikirim tidak valid.', 422, 'VALIDATION_ERROR', $validator->errors());
+        }
+        $data = $validator->validated();
+
+        $issue = DB::transaction(function () use ($request, $id, $data) {
+            $issue = AdoptionIssue::lockForUpdate()->find($id);
+            if ($issue === null) {
+                throw new HttpResponseException(ApiResponse::error('Kendala tidak ditemukan.', 404, 'NOT_FOUND'));
+            }
+            $allowed = $data['action'] === 'ACKNOWLEDGE'
+                ? $issue->status === AdoptionIssue::STATUS_OPEN
+                : $issue->status !== AdoptionIssue::STATUS_RESOLVED;
+            if (! $allowed) {
+                throw new HttpResponseException(ApiResponse::error(
+                    "Kendala berstatus {$issue->status} tidak dapat diproses dengan aksi {$data['action']}.", 409, 'CONFLICT'
+                ));
+            }
+
+            $issue->update([
+                'status' => $data['action'] === 'RESOLVE' ? AdoptionIssue::STATUS_RESOLVED : AdoptionIssue::STATUS_IN_PROGRESS,
+                'incident_report_id' => $data['action'] === 'LINK_INCIDENT' ? $data['incident_report_id'] : $issue->incident_report_id,
+                'handle_note' => $data['notes'],
+                'handled_by' => $request->user()->id,
+                'handled_at' => now(),
+            ]);
+
+            return $issue;
+        });
+
+        return ApiResponse::success($issue->fresh()->toSummary(), 'Penanganan kendala berhasil disimpan.');
     }
 
     /** Data privat pemohon: hanya untuk adoption_admin (ADP-02). */
