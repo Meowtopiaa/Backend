@@ -37,12 +37,16 @@ class AdoptionFollowup extends Model
         'issue_note',
         'media_id',
         'status',
+        'reminder_due_sent_at',
+        'reminder_day3_sent_at',
     ];
 
     protected $casts = [
         'period_no' => 'integer',
         'due_at' => 'datetime',
         'submitted_at' => 'datetime',
+        'reminder_due_sent_at' => 'datetime',
+        'reminder_day3_sent_at' => 'datetime',
     ];
 
     /** Bentuk jadwal untuk klien; catatan dan foto tidak dikirim. */

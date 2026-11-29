@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Modules\Cat\Models\Cat;
 use App\Modules\CatAdoption\Models\Adoption;
 use App\Modules\CatAdoption\Models\AdoptionApplication;
+use App\Modules\CatAdoption\Models\AdoptionFollowup;
 use App\Modules\CatAdoption\Models\AdoptionReturn;
 use App\Modules\Core\Services\CatStatusService;
 use App\Support\ApiResponse;
@@ -27,6 +28,9 @@ class AdminAdoptionController extends Controller
         AdoptionApplication::STATUS_APPROVED,
         AdoptionApplication::STATUS_REJECTED,
     ];
+
+    /** ADP-14: follow-up yang terlambat sekian hari masuk daftar kontak manual. */
+    public const MANUAL_CONTACT_DAYS = 7;
 
     /** Keputusan admin -> status hasil (ADP-04). */
     private const DECISIONS = [
@@ -243,6 +247,52 @@ class AdminAdoptionController extends Controller
         }
 
         return ApiResponse::success($return->fresh()->toSummary(), $message);
+    }
+
+    /**
+     * ADP-14: daftar kontak manual. Follow-up PENDING pada adopsi ACTIVE yang terlambat 7 hari atau lebih,
+     * terlama lebih dulu. Kontak adopter privat, hanya untuk admin. Tautan WhatsApp bukan bukti pesan terkirim.
+     */
+    public function overdueFollowups(Request $request)
+    {
+        if (! $request->user()->can('adoption.review')) {
+            return ApiResponse::error('Kamu tidak memiliki izin melihat daftar kontak adopter.', 403, 'FORBIDDEN');
+        }
+
+        $validator = validator($request->query(), ['per_page' => ['nullable', 'integer', 'min:1', 'max:50']]);
+        if ($validator->fails()) {
+            return ApiResponse::error('Parameter tidak valid.', 422, 'VALIDATION_ERROR', $validator->errors());
+        }
+
+        $today = now()->startOfDay();
+        $followups = AdoptionFollowup::query()
+            ->where('status', AdoptionFollowup::STATUS_PENDING)
+            ->where('due_at', '<', $today->copy()->subDays(self::MANUAL_CONTACT_DAYS - 1))
+            ->whereHas('adoption', fn ($q) => $q->where('status', Adoption::STATUS_ACTIVE))
+            ->with(['adoption.adopter:id,name,email,phone', 'adoption.cat:id,name'])
+            ->orderBy('due_at')
+            ->paginate($request->integer('per_page', 20));
+
+        $followups->getCollection()->transform(function (AdoptionFollowup $followup) use ($today) {
+            $adopter = $followup->adoption->adopter;
+            $digits = preg_replace('/\D/', '', (string) $adopter->phone);
+
+            return [
+                'followup_id' => $followup->id,
+                'adoption_id' => $followup->adoption_id,
+                'period_no' => $followup->period_no,
+                'due_at' => $followup->due_at->toIso8601String(),
+                'days_overdue' => (int) $followup->due_at->copy()->startOfDay()->diffInDays($today),
+                'reminder_due_sent_at' => $followup->reminder_due_sent_at?->toIso8601String(),
+                'reminder_day3_sent_at' => $followup->reminder_day3_sent_at?->toIso8601String(),
+                'adopter' => $adopter->only(['id', 'name', 'email', 'phone']),
+                'cat' => $followup->adoption->cat?->only(['id', 'name']),
+                // Nomor lokal 08xx dijadikan 628xx untuk wa.me.
+                'whatsapp_url' => $digits === '' ? null : 'https://wa.me/' . preg_replace('/^0/', '62', $digits),
+            ];
+        });
+
+        return ApiResponse::paginated($followups, 'Daftar kontak manual. Membuka tautan WhatsApp bukan bukti pesan terkirim.');
     }
 
     /** Data privat pemohon: hanya untuk adoption_admin (ADP-02). */
