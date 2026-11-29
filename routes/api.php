@@ -2,6 +2,7 @@
 
 use Illuminate\Support\Facades\Route;
 use App\Support\ApiResponse;
+use App\Modules\CatSocial\Controllers\AiOverviewController;
 
 /*
 |--------------------------------------------------------------------------
@@ -13,6 +14,7 @@ use App\Support\ApiResponse;
 | from app/Modules/{ModuleName}/routes.php under the /api/v1 prefix.
 |
 */
+Route::post('/v1/ai-overview', [AiOverviewController::class, 'generateOverview']);
 
 Route::get('/', function () {
     return ApiResponse::success([
