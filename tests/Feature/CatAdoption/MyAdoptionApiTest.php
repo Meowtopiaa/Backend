@@ -6,13 +6,14 @@ use App\Models\User;
 use App\Modules\Cat\Models\Cat;
 use App\Modules\CatAdoption\Models\Adoption;
 use App\Modules\CatAdoption\Models\AdoptionApplication;
+use App\Modules\CatAdoption\Models\AdoptionFollowup;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
 use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
 
 /**
- * EN-10 (FIX-06): GET /api/v1/adoption/mine
+ * EN-10 (FIX-06), EN-20 (ADP-08): GET /api/v1/adoption/mine
  */
 class MyAdoptionApiTest extends TestCase
 {
@@ -35,7 +36,7 @@ class MyAdoptionApiTest extends TestCase
             ->assertJsonCount(0, 'data');
     }
 
-    public function test_mine_lists_own_open_adoption_only(): void
+    public function test_mine_lists_own_active_adoption_only(): void
     {
         [$me, $other] = User::factory()->count(2)->create();
         $myApp = AdoptionApplication::create(['applicant_id' => $me->id, 'status' => AdoptionApplication::STATUS_APPROVED]);
@@ -52,9 +53,51 @@ class MyAdoptionApiTest extends TestCase
             ->assertOk()
             ->assertJsonCount(1, 'data')
             ->assertJsonPath('data.0.id', $open->id)
+            ->assertJsonPath('data.0.cat_id', $open->cat_id)
             ->assertJsonPath('data.0.status', Adoption::STATUS_ACTIVE)
             ->assertJsonPath('data.0.cat.name', 'Oyen')
             ->assertJsonMissingPath('data.0.cat.unique_code');
+    }
+
+    public function test_adoption_in_return_process_is_hidden(): void
+    {
+        $me = User::factory()->create();
+        $app = AdoptionApplication::create(['applicant_id' => $me->id, 'status' => AdoptionApplication::STATUS_APPROVED]);
+        $adoption = Adoption::create(['application_id' => $app->id, 'cat_id' => $this->makeCat('Oyen')->id, 'adopter_id' => $me->id]);
+        Sanctum::actingAs($me);
+
+        foreach ([Adoption::STATUS_RETURN_REQUESTED, Adoption::STATUS_RETURN_APPROVED, Adoption::STATUS_RETURN_EVIDENCE_PENDING] as $status) {
+            $adoption->update(['status' => $status]);
+            $this->getJson('/api/v1/adoption/mine')->assertOk()->assertJsonCount(0, 'data');
+        }
+    }
+
+    public function test_mine_includes_followup_schedule_in_period_order(): void
+    {
+        $me = User::factory()->create();
+        $app = AdoptionApplication::create(['applicant_id' => $me->id, 'status' => AdoptionApplication::STATUS_APPROVED]);
+        $adoption = Adoption::create(['application_id' => $app->id, 'cat_id' => $this->makeCat('Oyen')->id, 'adopter_id' => $me->id, 'picked_up_at' => now()]);
+        AdoptionFollowup::create(['adoption_id' => $adoption->id, 'period_no' => 2, 'due_at' => now()->addDays(28)]);
+        AdoptionFollowup::create(['adoption_id' => $adoption->id, 'period_no' => 1, 'due_at' => now()->addDays(14), 'status' => AdoptionFollowup::STATUS_SUBMITTED, 'submitted_at' => now()]);
+        Sanctum::actingAs($me);
+
+        $this->getJson('/api/v1/adoption/mine')
+            ->assertOk()
+            ->assertJsonCount(2, 'data.0.followup_schedule')
+            ->assertJsonPath('data.0.followup_schedule.0.period_no', 1)
+            ->assertJsonPath('data.0.followup_schedule.0.status', AdoptionFollowup::STATUS_SUBMITTED)
+            ->assertJsonPath('data.0.followup_schedule.1.period_no', 2)
+            ->assertJsonPath('data.0.followup_schedule.1.status', AdoptionFollowup::STATUS_PENDING)
+            ->assertJsonPath('data.0.followup_schedule.1.submitted_at', null)
+            ->assertJsonMissingPath('data.0.followup_schedule.0.condition_note')
+            ->assertJsonMissingPath('data.0.pickup_location');
+    }
+
+    public function test_unverified_user_is_denied(): void
+    {
+        Sanctum::actingAs(User::factory()->create(['email_verified_at' => null]));
+
+        $this->getJson('/api/v1/adoption/mine')->assertForbidden()->assertJsonPath('code', 'EMAIL_NOT_VERIFIED');
     }
 
     public function test_mine_requires_login(): void

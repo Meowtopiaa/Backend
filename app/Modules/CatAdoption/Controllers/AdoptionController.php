@@ -45,20 +45,27 @@ class AdoptionController extends Controller
     }
 
     /**
-     * Kucing Saya: hanya adopsi dari pengambilan yang berhasil, bukan aplikasi APPROVED (FIX-06).
+     * Kucing Saya (ADP-08): hanya adopsi ACTIVE dari pengambilan yang berhasil, bukan aplikasi APPROVED (FIX-06).
      */
     public function mine(Request $request)
     {
-        $adoptions = Adoption::open()
+        $adoptions = Adoption::active()
             ->where('adopter_id', $request->user()->id)
-            ->with('cat:id,name,primary_photo_media_id')
+            ->with(['cat:id,name,primary_photo_media_id', 'followups'])
             ->get()
             ->map(fn (Adoption $adoption) => [
                 'id' => $adoption->id,
+                'cat_id' => $adoption->cat_id,
                 'status' => $adoption->status,
                 'picked_up_at' => $adoption->picked_up_at?->toIso8601String(),
                 'trial_ends_at' => $adoption->trial_ends_at?->toIso8601String(),
                 'cat' => $adoption->cat?->only(['id', 'name', 'primary_photo_media_id']),
+                'followup_schedule' => $adoption->followups->map(fn ($followup) => [
+                    'period_no' => $followup->period_no,
+                    'due_at' => $followup->due_at?->toIso8601String(),
+                    'status' => $followup->status,
+                    'submitted_at' => $followup->submitted_at?->toIso8601String(),
+                ]),
             ]);
 
         return ApiResponse::success($adoptions, 'Kucing Saya.');

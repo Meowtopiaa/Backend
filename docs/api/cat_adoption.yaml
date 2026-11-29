@@ -566,8 +566,10 @@ paths:
     get:
       operationId: getMyAdoption
       summary: Lihat Kucing Saya dan jadwal follow-up
-      description: Pengguna (semua user_type) dengan email terverifikasi. Lihat Kucing Saya dan jadwal follow-up. Hanya adopsi
-        ACTIVE. Daftar kosong berarti tidak ada adopsi aktif, sebagai usulan respons.
+      description: Pengguna (semua user_type) dengan email terverifikasi. Lihat Kucing Saya dan jadwal follow-up (ADP-08).
+        Hanya adopsi ACTIVE milik sendiri; adopsi yang sedang proses pengembalian atau sudah ditutup tidak tampil,
+        dan kelayakan APPROVED dilihat terpisah lewat /adoption/applications/mine. Daftar kosong berarti tidak ada
+        adopsi aktif, sebagai usulan respons. followup_schedule terurut period_no dan kosong sampai jadwal ADP-09 dibuat.
       tags:
       - Adopsi
       responses:
@@ -597,11 +599,48 @@ paths:
                           pattern: ^[0-7][0-9A-HJKMNP-TV-Z]{25}$
                         status:
                           type: string
+                          enum:
+                          - ACTIVE
+                        picked_up_at:
+                          type: string
+                          format: date-time
+                          nullable: true
+                        trial_ends_at:
+                          type: string
+                          format: date-time
+                          nullable: true
+                        cat:
+                          type: object
+                          properties:
+                            id:
+                              type: string
+                              pattern: ^[0-7][0-9A-HJKMNP-TV-Z]{25}$
+                            name:
+                              type: string
+                            primary_photo_media_id:
+                              type: string
+                              nullable: true
                         followup_schedule:
                           type: array
                           items:
                             type: object
-                            additionalProperties: true
+                            properties:
+                              period_no:
+                                type: integer
+                              due_at:
+                                type: string
+                                format: date-time
+                              status:
+                                type: string
+                                enum:
+                                - PENDING
+                                - SUBMITTED
+                                - LATE
+                                - REVIEWED
+                              submitted_at:
+                                type: string
+                                format: date-time
+                                nullable: true
                       required:
                       - id
                       - cat_id
