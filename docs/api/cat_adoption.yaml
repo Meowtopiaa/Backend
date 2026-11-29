@@ -15,7 +15,7 @@ paths:
     get:
       operationId: listReadyCats
       summary: Lihat katalog kucing READY tanpa adopsi aktif.
-      description: Mahasiswa dengan email terverifikasi (EN-12, ADP-05, CAT-09). Hanya kucing adoption_status
+      description: Pengguna (semua user_type) dengan email terverifikasi (EN-12, ADP-05, CAT-09). Hanya kucing adoption_status
         READY, presence_status ON_CAMPUS, tanpa adopsi terbuka, dan tanpa lock pengambilan HELD. Respons hanya
         memuat field publik di bawah; koordinat, unique_code, token QR, traits, territory, dan waktu perjumpaan
         tidak pernah dikirim.
@@ -127,7 +127,7 @@ paths:
     post:
       operationId: createApplicationDraft
       summary: Buat draf kelayakan tanpa memilih kucing.
-      description: Mahasiswa dengan email terverifikasi. Buat draf kelayakan tanpa memilih kucing. Ditolak 409
+      description: Pengguna (semua user_type) dengan email terverifikasi. Buat draf kelayakan tanpa memilih kucing. Ditolak 409
         CONFLICT bila masih ada pengajuan berjalan atau kelayakan APPROVED yang masih berlaku.
       tags:
       - Adopsi
@@ -174,7 +174,7 @@ paths:
     put:
       operationId: saveApplicationDraft
       summary: Simpan draf kelayakan milik pengguna.
-      description: Mahasiswa dengan email terverifikasi. Hanya pemilik pengajuan. Simpan draf kelayakan milik
+      description: Pengguna (semua user_type) dengan email terverifikasi. Hanya pemilik pengajuan. Simpan draf kelayakan milik
         pengguna. Hanya status DRAFT atau REVISION_REQUESTED yang dapat diubah; selain itu 409 CONFLICT.
       tags:
       - Adopsi
@@ -228,7 +228,7 @@ paths:
     post:
       operationId: submitApplication
       summary: Ajukan kelayakan dan jalankan precheck
-      description: 'Mahasiswa dengan email terverifikasi. Hanya pemilik pengajuan. Draf wajib berisi housing_type,
+      description: 'Pengguna (semua user_type) dengan email terverifikasi. Hanya pemilik pengajuan. Draf wajib berisi housing_type,
         owner_permission, can_afford, long_term_plan, foto tempat tinggal, dan persetujuan komitmen versi berlaku;
         bila kurang, 422 VALIDATION_ERROR dengan errors per field. Precheck: izin tempat tinggal, adopsi berjalan,
         masa tunggu. Hasil precheck terpisah dari keputusan admin.'
@@ -289,7 +289,7 @@ paths:
     get:
       operationId: getMyApplications
       summary: Lihat status pengajuan kelayakan dan catatan admin
-      description: Mahasiswa dengan email terverifikasi. Daftar pengajuan milik sendiri, terbaru lebih dulu, beserta
+      description: Pengguna (semua user_type) dengan email terverifikasi. Daftar pengajuan milik sendiri, terbaru lebih dulu, beserta
         catatan admin.
       tags:
       - Adopsi
@@ -326,7 +326,7 @@ paths:
     post:
       operationId: startPickup
       summary: Mulai pengambilan lewat QR kalung
-      description: 'Mahasiswa dengan email terverifikasi dan kelayakan APPROVED yang masih berlaku (30 hari, OQ-09).
+      description: 'Pengguna (semua user_type) dengan email terverifikasi dan kelayakan APPROVED yang masih berlaku (30 hari, OQ-09).
         Server memeriksa QR kucing, kelayakan, adopsi berjalan, masa tunggu, status READY, presence ON_CAMPUS,
         dan lock lain. Penahanan disimpan di adoption_pickup_locks (HELD, default 48 jam); adoption_status kucing
         tetap READY sampai confirm (PRD §5.1, §5.3). Redaksi "mengatur adoption_status" di §8.6 diajukan untuk
@@ -397,7 +397,7 @@ paths:
     post:
       operationId: confirmPickup
       summary: Konfirmasi pickup secara atomik
-      description: Mahasiswa dengan email terverifikasi. Pemilik lock dengan kelayakan APPROVED yang masih berlaku.
+      description: Pengguna (semua user_type) dengan email terverifikasi. Pemilik lock dengan kelayakan APPROVED yang masih berlaku.
         Konfirmasi pickup secara atomik. Foto kucing berkalung berasal dari kamera aplikasi. Server memeriksa
         ulang syarat dan menjamin satu adopsi aktif per kucing dan per adopter. pickup_lock_id dan lokasi opsional
         adalah usulan kontrak.
@@ -497,7 +497,7 @@ paths:
     get:
       operationId: getMyAdoption
       summary: Lihat Kucing Saya dan jadwal follow-up
-      description: Mahasiswa dengan email terverifikasi. Lihat Kucing Saya dan jadwal follow-up. Hanya adopsi
+      description: Pengguna (semua user_type) dengan email terverifikasi. Lihat Kucing Saya dan jadwal follow-up. Hanya adopsi
         ACTIVE. Daftar kosong berarti tidak ada adopsi aktif, sebagai usulan respons.
       tags:
       - Adopsi
@@ -552,7 +552,7 @@ paths:
     post:
       operationId: submitFollowup
       summary: Kirim follow-up dengan foto dari kamera aplikasi
-      description: Mahasiswa dengan email terverifikasi. Hanya adopter pemilik adopsi. Kirim follow-up dengan
+      description: Pengguna (semua user_type) dengan email terverifikasi. Hanya adopter pemilik adopsi. Kirim follow-up dengan
         foto dari kamera aplikasi. Jadwal tiap 14 hari selama tiga bulan kalender pertama. Pengiriman terlambat
         diterima dan periode tidak diduplikasi. Cara memilih periode terlambat perlu disepakati.
       tags:
@@ -620,7 +620,7 @@ paths:
     post:
       operationId: requestReturn
       summary: Ajukan pengembalian
-      description: Mahasiswa dengan email terverifikasi. Hanya adopter pemilik adopsi. Ajukan pengembalian. Default
+      description: Pengguna (semua user_type) dengan email terverifikasi. Hanya adopter pemilik adopsi. Ajukan pengembalian. Default
         adoption.return_enabled=false. Pengembalian biasa setelah tiga bulan kalender, lebih awal lewat jalur
         darurat. Bukti diunggah setelah persetujuan, tetapi §8.6 belum memberi operasi khusus untuk mengaitkan
         bukti dengan pengembalian. Mekanisme tersebut perlu disepakati.
@@ -689,7 +689,7 @@ paths:
     post:
       operationId: reportIssue
       summary: Laporkan kendala adopsi
-      description: Mahasiswa dengan email terverifikasi. Hanya adopter pemilik adopsi. Laporkan kendala adopsi.
+      description: Pengguna (semua user_type) dengan email terverifikasi. Hanya adopter pemilik adopsi. Laporkan kendala adopsi.
         Foto opsional dan laporan tidak otomatis menutup adopsi.
       tags:
       - Adopsi
@@ -1381,7 +1381,7 @@ components:
           schema:
             $ref: '#/components/schemas/Error'
     Error403:
-      description: 'Akses ditolak: NOT_STUDENT, EMAIL_NOT_VERIFIED, FORBIDDEN (bukan pemilik, permission kurang,
+      description: 'Akses ditolak: EMAIL_NOT_VERIFIED, FORBIDDEN (bukan pemilik, permission kurang,
         atau kelayakan tidak berlaku).'
       content:
         application/json:

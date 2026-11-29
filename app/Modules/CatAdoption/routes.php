@@ -4,12 +4,12 @@ use App\Modules\CatAdoption\Controllers\AdminAdoptionController;
 use App\Modules\CatAdoption\Controllers\AdoptionApplicationController;
 use App\Modules\CatAdoption\Controllers\AdoptionController;
 use App\Modules\CatAdoption\Controllers\PickupController;
-use App\Modules\CatAdoption\Middleware\EnsureVerifiedStudent;
+use App\Modules\CatAdoption\Middleware\EnsureEmailVerified;
 use App\Modules\Core\Middleware\RequireIdempotencyKey;
 use Illuminate\Support\Facades\Route;
 
-// PRD 8.6. EnsureVerifiedStudent (ADP-01) berjalan sebelum Idempotency-Key agar 403 tidak tersimpan sebagai cache.
-Route::prefix('adoption')->middleware(['auth:sanctum', EnsureVerifiedStudent::class])->group(function () {
+// PRD 8.6. EnsureEmailVerified berjalan sebelum Idempotency-Key agar 403 tidak tersimpan sebagai cache.
+Route::prefix('adoption')->middleware(['auth:sanctum', EnsureEmailVerified::class])->group(function () {
     Route::get('cats', [AdoptionController::class, 'cats']);
     Route::get('mine', [AdoptionController::class, 'mine']);
 
