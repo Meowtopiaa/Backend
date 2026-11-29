@@ -745,6 +745,12 @@ paths:
                 reason:
                   type: string
                   maxLength: 1000
+                points:
+                  type: integer
+                  nullable: true
+                  minimum: 0
+                  maximum: 20
+                  description: Poin manual dari reviewer saat decision=VERIFIED (0..max_points, tanpa batas minimum). Jika kosong, memakai saran sistem; tetap 0 jika kuota 3x/hari user sudah habis.
       responses:
         '200':
           description: Keputusan tersimpan (atau replay idempoten dari reviewer yang sama)

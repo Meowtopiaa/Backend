@@ -177,11 +177,12 @@ class FeedingReviewQueueResource extends BaseFeedingReviewQueueResource
         FeedingActivity $activity,
         User $reviewer,
         string $decision,
-        string $reason
+        string $reason,
+        ?int $manualPoints = null
     ): array {
         /** @var FeedingReviewService $service */
         $service = app(FeedingReviewService::class);
 
-        return $service->reviewActivity($activity, $reviewer, $decision, $reason);
+        return $service->reviewActivity($activity, $reviewer, $decision, $reason, $manualPoints);
     }
 }

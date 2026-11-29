@@ -10,6 +10,7 @@ use App\Modules\FeedingSpot\Models\FeedingAggregate;
 use App\Modules\FeedingSpot\Models\FeedingEvidence;
 use App\Modules\FeedingSpot\Models\FeedingReview;
 use App\Modules\FeedingSpot\Models\FeedingRuleResult;
+use App\Modules\FeedingSpot\Models\FeedingSetting;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -123,7 +124,8 @@ class FeedingReviewService
         FeedingActivity $activity,
         User $reviewer,
         string $decision,
-        ?string $reason
+        ?string $reason,
+        ?int $manualPoints = null
     ): array {
         if (empty(config('permission.column_names.role_pivot_key'))) {
             config([
@@ -158,7 +160,14 @@ class FeedingReviewService
             ]);
         }
 
-        return DB::transaction(function () use ($activity, $reviewer, $decision, $trimmedReason) {
+        $maxPoints = max(0, (int) FeedingSetting::getFloat('reward_max_points', FeedingSetting::getFloat('max_points', 20.0)));
+        if ($decision === 'VERIFIED' && $manualPoints !== null && ($manualPoints < 0 || $manualPoints > $maxPoints)) {
+            throw ValidationException::withMessages([
+                'points' => ["Poin yang diberikan harus antara 0 sampai {$maxPoints}."],
+            ]);
+        }
+
+        return DB::transaction(function () use ($activity, $reviewer, $decision, $trimmedReason, $manualPoints) {
             /** @var FeedingActivity $locked */
             $locked = FeedingActivity::with(['user', 'spot'])
                 ->lockForUpdate()
@@ -229,7 +238,12 @@ class FeedingReviewService
 
             if ($decision === 'VERIFIED') {
                 $formulaSnapshot = $this->rewardService->calculateRewardSnapshot($locked, now());
-                $dynamicPoints = (int) ($formulaSnapshot['dynamic_points'] ?? 10);
+                $isFormulaCapped = (bool) ($formulaSnapshot['reward_capped'] ?? false);
+                $suggestedPoints = $isFormulaCapped ? 0 : (int) ($formulaSnapshot['dynamic_points'] ?? 10);
+                $targetPoints = $isFormulaCapped
+                    ? 0
+                    : ($manualPoints !== null ? $manualPoints : $suggestedPoints);
+
                 $award = $this->pointService->award(
                     user: $locked->user,
                     ruleKey: 'feeding.verified',
@@ -237,10 +251,10 @@ class FeedingReviewService
                     sourceType: 'feeding_activity',
                     sourceRefId: $locked->id,
                     idempotencyKey: "feeding.verified:{$locked->id}",
-                    pointsOverride: ($formulaSnapshot['reward_capped'] ?? false) ? 0 : $dynamicPoints
+                    pointsOverride: $targetPoints
                 );
 
-                $rewardCapped = (bool) ($award['reward_capped'] ?? false) || ($formulaSnapshot['reward_capped'] ?? false);
+                $rewardCapped = (bool) ($award['reward_capped'] ?? false) || $isFormulaCapped;
                 $pointsAwarded = $rewardCapped ? 0 : (int) ($award['points'] ?? 0);
                 $snapshot = $locked->reward_snapshot ?? [];
                 $newRewardStatus = $pointsAwarded > 0 ? 'CREDITED' : 'NOT_ELIGIBLE';
@@ -250,6 +264,9 @@ class FeedingReviewService
                     'reward_status' => $newRewardStatus,
                     'potential_points' => $pointsAwarded,
                     'reward_snapshot' => array_merge($snapshot, $formulaSnapshot, [
+                        'suggested_points' => $suggestedPoints,
+                        'manual_points' => $manualPoints,
+                        'points_overridden' => $manualPoints !== null && !$isFormulaCapped && $manualPoints !== $suggestedPoints,
                         'points_awarded' => $pointsAwarded,
                         'reward_capped' => $rewardCapped,
                         'transaction_id' => $award['transaction_id'] ?? null,
@@ -281,6 +298,7 @@ class FeedingReviewService
                     'decision' => 'VERIFIED',
                     'status' => 'VERIFIED',
                     'reward_status' => $newRewardStatus,
+                    'suggested_points' => $suggestedPoints,
                     'points_awarded' => $pointsAwarded,
                     'credited_points' => $pointsAwarded,
                     'reward_capped' => $rewardCapped,

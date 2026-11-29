@@ -301,10 +301,13 @@ class AdminFeedingSpotController extends Controller
             );
         }
 
+        $maxPoints = max(0, (int) FeedingSetting::getFloat('reward_max_points', FeedingSetting::getFloat('max_points', 20.0)));
+
         $validated = $request->validate([
             'decision' => ['required', 'string', Rule::in(['VERIFIED', 'REJECTED'])],
             'notes' => ['required_without:reason', 'nullable', 'string', 'max:1000'],
             'reason' => ['required_without:notes', 'nullable', 'string', 'max:1000'],
+            'points' => ['nullable', 'integer', 'min:0', "max:{$maxPoints}"],
         ]);
 
         if (!in_array($activity->status, ['UNDER_REVIEW', 'SUBMITTED', 'VERIFIED', 'REJECTED'], true)) {
@@ -317,9 +320,12 @@ class AdminFeedingSpotController extends Controller
 
         $decision = $validated['decision'];
         $reason = $validated['notes'] ?? $validated['reason'] ?? null;
+        $manualPoints = ($decision === 'VERIFIED' && array_key_exists('points', $validated) && $validated['points'] !== null)
+            ? (int) $validated['points']
+            : null;
 
         try {
-            $payload = $this->reviewService->reviewActivity($activity, $reviewer, $decision, $reason);
+            $payload = $this->reviewService->reviewActivity($activity, $reviewer, $decision, $reason, $manualPoints);
         } catch (HttpException $e) {
             $status = $e->getStatusCode();
             $code = match ($status) {
@@ -1176,11 +1182,21 @@ class AdminFeedingSpotController extends Controller
             ? '/admin/feeding?tab=audit'
             : '/admin/feeding?tab=reviews';
 
+        $maxPoints = max(0, (int) FeedingSetting::getFloat('reward_max_points', FeedingSetting::getFloat('max_points', 20.0)));
+        $dailyCap = max(1, (int) FeedingSetting::getFloat('daily_reward_cap', FeedingSetting::getFloat('daily_reward_cap_count', 3.0)));
+        $rewardPreview = app(\App\Modules\FeedingSpot\Services\FeedingRewardService::class)->calculateRewardSnapshot($activity, now());
+        $isRewardCapped = (bool) ($rewardPreview['reward_capped'] ?? false);
+        $suggestedPoints = $isRewardCapped ? 0 : (int) ($rewardPreview['dynamic_points'] ?? 10);
+
         return view('feeding-spot::filament.review-evidence', [
             'activity' => $activity,
             'isReadOnly' => $isReadOnly,
             'backUrl' => $backUrl,
             'reviewActionUrl' => "/admin/feeding/activities/{$activity->id}/review",
+            'suggestedPoints' => $suggestedPoints,
+            'maxPoints' => $maxPoints,
+            'dailyCap' => $dailyCap,
+            'isRewardCapped' => $isRewardCapped,
         ]);
     }
 
@@ -1226,12 +1242,22 @@ class AdminFeedingSpotController extends Controller
             return redirect("/admin/feeding/reviews/{$activity->id}?error=" . urlencode('Alasan keputusan review wajib diisi sebelum menyetujui atau menolak pengajuan.'));
         }
 
+        $manualPoints = null;
+        if ($decision === 'VERIFIED' && $request->has('points') && trim((string) $request->input('points')) !== '') {
+            $rawPoints = trim((string) $request->input('points'));
+            if (!preg_match('/^\d+$/', $rawPoints)) {
+                return redirect("/admin/feeding/reviews/{$activity->id}?error=" . urlencode('Poin harus berupa bilangan bulat non-negatif.'));
+            }
+            $manualPoints = (int) $rawPoints;
+        }
+
         try {
             $result = FeedingReviewQueueResource::submitDecision(
                 $activity,
                 $reviewer,
                 $decision,
-                $reason
+                $reason,
+                $manualPoints
             );
         } catch (\Illuminate\Validation\ValidationException $e) {
             $msg = collect($e->errors())->flatten()->implode(' ');

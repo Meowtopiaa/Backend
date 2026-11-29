@@ -742,6 +742,15 @@ class FeedingSpotController extends Controller
             ->get()
             ->keyBy('spot_id');
 
+        // Waktu pemberian makan terverifikasi terakhir lintas hari agar status 3j/6j tetap akurat saat melewati tengah malam
+        $lastFedAllTime = FeedingActivity::query()
+            ->whereIn('spot_id', $spots->pluck('id'))
+            ->where('status', 'VERIFIED')
+            ->whereNotNull('finalized_at')
+            ->selectRaw('spot_id, MAX(finalized_at) as last_fed_at')
+            ->groupBy('spot_id')
+            ->pluck('last_fed_at', 'spot_id');
+
         $pendingCounts = FeedingActivity::query()
             ->whereIn('spot_id', $spots->pluck('id'))
             ->where('status', 'UNDER_REVIEW')
@@ -760,8 +769,9 @@ class FeedingSpotController extends Controller
             : collect();
 
         $zoneBuckets = [];
+        $now = now();
 
-        $data = $spots->map(function (FeedingSpot $spot) use ($verifiedCounts, $pendingCounts, $targetDaily, $territoryMap, &$zoneBuckets) {
+        $data = $spots->map(function (FeedingSpot $spot) use ($verifiedCounts, $lastFedAllTime, $pendingCounts, $targetDaily, $territoryMap, $now, &$zoneBuckets) {
             $agg = $spot->latestAggregate;
             $vRow = $verifiedCounts[$spot->id] ?? null;
 
@@ -770,12 +780,26 @@ class FeedingSpotController extends Controller
                 ? (int) $pendingCounts[$spot->id]
                 : (int) ($agg?->pending_count ?? 0);
 
-            $lastFedAt = $vRow?->last_fed_at
-                ? Carbon::parse($vRow->last_fed_at)->toIso8601String()
+            $rawLastFed = $vRow?->last_fed_at ?? ($lastFedAllTime[$spot->id] ?? null);
+            $lastFedCarbon = $rawLastFed ? Carbon::parse($rawLastFed) : null;
+            $lastFedAt = $lastFedCarbon?->toIso8601String();
+
+            // Status warna heatmap berbasis jeda waktu sejak feeding terverifikasi terakhir:
+            // <= 3 jam = GREEN, > 3..6 jam = YELLOW, > 6 jam atau belum pernah = RED
+            $hoursSinceLastFed = $lastFedCarbon !== null
+                ? round(max(0.0, $lastFedCarbon->diffInSeconds($now, false) / 3600.0), 2)
                 : null;
 
+            $heatmapLevel = match (true) {
+                $hoursSinceLastFed === null || $hoursSinceLastFed > 6.0 => 'RED',
+                $hoursSinceLastFed > 3.0 => 'YELLOW',
+                default => 'GREEN',
+            };
+
             $coverage = round(min(1.0, $verified24h / $targetDaily), 4);
-            $needScore = round(max(0.0, min(100.0, (1.0 - $coverage) * 100.0)), 1);
+            $needScore = $hoursSinceLastFed === null
+                ? 100.0
+                : round(min(100.0, ($hoursSinceLastFed / 6.0) * 100.0), 1);
 
             $tRow = $spot->territory_id ? ($territoryMap[$spot->territory_id] ?? null) : null;
             $zoneKey = $tRow ? (string) $tRow->id : 'UNASSIGNED';
@@ -810,6 +834,8 @@ class FeedingSpotController extends Controller
                 'pending_count' => $pending24h,
                 'coverage' => $coverage,
                 'need_score' => $needScore,
+                'heatmap_level' => $heatmapLevel,
+                'hours_since_last_fed' => $hoursSinceLastFed,
                 'last_fed_at' => $lastFedAt,
             ];
         })->values();

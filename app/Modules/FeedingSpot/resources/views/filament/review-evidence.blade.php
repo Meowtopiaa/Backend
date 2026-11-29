@@ -352,14 +352,113 @@
             margin-bottom: 14px;
         }
         .reward-pts-badge {
-            font-size: 16px;
+            font-size: 15px;
             font-weight: 800;
             color: var(--primary-hover);
             background: var(--primary-soft);
             border: 1px solid var(--primary-border);
-            padding: 4px 12px;
+            padding: 4px 11px;
             border-radius: 10px;
             white-space: nowrap;
+        }
+        .points-card {
+            padding: 13px 14px;
+            border-radius: 12px;
+            background: var(--surface-subtle);
+            border: 1px solid var(--border);
+            margin-bottom: 14px;
+        }
+        .points-card-top {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+        }
+        .points-card-label {
+            font-size: 12.5px;
+            font-weight: 700;
+            color: var(--text-primary);
+            display: block;
+        }
+        .points-card-hint {
+            font-size: 11.5px;
+            color: var(--text-muted);
+            margin-top: 2px;
+            display: block;
+            line-height: 1.4;
+        }
+        .points-card-hint--capped {
+            color: var(--warning);
+            font-weight: 600;
+        }
+        .points-input-wrap {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            background: var(--surface);
+            border: 1px solid var(--border-strong);
+            border-radius: 10px;
+            padding: 4px 10px;
+            flex-shrink: 0;
+            transition: border-color 0.15s ease, box-shadow 0.15s ease;
+        }
+        .points-input-wrap:focus-within {
+            border-color: var(--primary);
+            box-shadow: 0 0 0 3px rgba(234, 88, 12, 0.12);
+        }
+        .points-input-wrap--locked {
+            background: var(--surface-subtle);
+            border-color: var(--border);
+            opacity: 0.85;
+        }
+        .points-number-input {
+            width: 46px;
+            border: none;
+            background: transparent;
+            font-family: inherit;
+            font-size: 16px;
+            font-weight: 800;
+            color: var(--primary-hover);
+            text-align: right;
+            outline: none;
+            font-variant-numeric: tabular-nums;
+        }
+        .points-input-wrap--locked .points-number-input {
+            color: var(--text-muted);
+        }
+        .points-unit {
+            font-size: 12px;
+            font-weight: 600;
+            color: var(--text-muted);
+        }
+        .points-presets {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 5px;
+            margin-top: 10px;
+            padding-top: 10px;
+            border-top: 1px solid var(--border);
+        }
+        .points-preset-btn {
+            border: 1px solid var(--border);
+            background: var(--surface);
+            color: var(--text-secondary);
+            font-family: inherit;
+            font-size: 11.5px;
+            font-weight: 600;
+            padding: 4px 9px;
+            border-radius: 7px;
+            cursor: pointer;
+            transition: all 0.14s ease;
+        }
+        .points-preset-btn:hover {
+            border-color: var(--primary-border);
+            color: var(--primary-hover);
+        }
+        .points-preset-btn.is-active {
+            background: var(--primary-soft);
+            border-color: var(--primary-border);
+            color: var(--primary-hover);
         }
         .quick-reasons {
             display: flex;
@@ -494,7 +593,21 @@
     $volunteerName = $activity->user?->name ?? 'Relawan Kampus';
     $volunteerInitial = strtoupper(substr($volunteerName, 0, 1));
     $foodNice = $foodLabelMap[strtolower((string) $activity->food_type)] ?? strtoupper((string) ($activity->food_type ?: '-'));
-    $estPoints = (int) ($activity->potential_points ?: 10);
+    $maxPts = isset($maxPoints) ? max(0, (int) $maxPoints) : 20;
+    $dailyCapCount = isset($dailyCap) ? max(1, (int) $dailyCap) : 3;
+    $cappedDaily = (bool) ($isRewardCapped ?? false);
+    $suggestedVal = $cappedDaily
+        ? 0
+        : min($maxPts, max(0, (int) ($suggestedPoints ?? $activity->potential_points ?? 10)));
+    $presetValues = collect([0, 5, $suggestedVal, 15, $maxPts])
+        ->filter(fn ($v) => $v >= 0 && $v <= $maxPts)
+        ->unique()
+        ->sort()
+        ->values()
+        ->all();
+    $snapData = is_array($activity->reward_snapshot) ? $activity->reward_snapshot : [];
+    $finalAwardedPts = (int) ($snapData['points_awarded'] ?? ($activity->status === 'VERIFIED' ? $activity->potential_points : 0));
+    $snapSuggestedPts = isset($snapData['suggested_points']) ? (int) $snapData['suggested_points'] : null;
 @endphp
 
     @include('admin.partials.sidebar', [
@@ -636,16 +749,12 @@
                                     <span class="meta-clean-label">Jenis &amp; Takaran Pakan</span>
                                     <span class="meta-clean-val">{{ $foodNice }}@if($activity->food_amount) &mdash; {{ $activity->food_amount }}@endif</span>
                                 </div>
-                                <div class="meta-clean-item">
-                                    <span class="meta-clean-label">Kucing Dilaporkan</span>
-                                    <span class="meta-clean-val">
-                                        @if($activity->cat)
-                                            {{ $activity->cat->name }} ({{ $activity->cat->unique_code }})
-                                        @else
-                                            <span style="color: var(--text-muted); font-weight: 500;">Tidak spesifik</span>
-                                        @endif
-                                    </span>
-                                </div>
+                                @if($activity->cat)
+                                    <div class="meta-clean-item">
+                                        <span class="meta-clean-label">Kucing Dilaporkan</span>
+                                        <span class="meta-clean-val">{{ $activity->cat->name }} ({{ $activity->cat->unique_code }})</span>
+                                    </div>
+                                @endif
                                 <div class="meta-clean-item">
                                     <span class="meta-clean-label">Waktu Scan QR</span>
                                     <span class="meta-clean-val">{{ $activity->scanned_at?->format('d M Y, H:i:s') ?? '-' }}</span>
@@ -734,7 +843,15 @@
                                     <div>
                                         <div class="meta-clean-label">Status Akhir</div>
                                         <div style="font-weight: 700; font-size: 15px; margin-top: 2px;">{{ $activity->status }}</div>
-                                        <div style="font-size: 12px; color: var(--text-muted); margin-top: 2px;">Reward: {{ $activity->reward_status ?? '-' }}</div>
+                                        <div style="font-size: 12px; color: var(--text-muted); margin-top: 2px;">
+                                            Reward: {{ $activity->reward_status ?? '-' }}
+                                            @if($activity->status === 'VERIFIED')
+                                                &middot; +{{ $finalAwardedPts }} poin
+                                            @endif
+                                        </div>
+                                        @if($activity->status === 'VERIFIED' && $snapSuggestedPts !== null && $snapSuggestedPts !== $finalAwardedPts)
+                                            <div style="font-size: 11.5px; color: var(--text-muted); margin-top: 2px;">Saran sistem: +{{ $snapSuggestedPts }} poin</div>
+                                        @endif
                                     </div>
                                     <span class="badge {{ $activity->status === 'VERIFIED' ? 'badge-success' : 'badge-danger' }}">
                                         {{ $activity->status === 'VERIFIED' ? 'Terverifikasi' : 'Ditolak' }}
@@ -744,17 +861,60 @@
                                     Pengajuan ini sudah diputuskan dan bersifat read-only.
                                 </p>
                             @else
-                                <div class="reward-preview-box">
-                                    <div>
-                                        <div class="meta-clean-label">Estimasi Poin Dinamis</div>
-                                        <div style="font-size: 12px; color: var(--text-secondary); margin-top: 2px;">Cair ke saldo relawan saat disetujui</div>
-                                    </div>
-                                    <span class="reward-pts-badge">+{{ $estPoints }} poin</span>
-                                </div>
-
                                 <form method="POST" action="{{ $reviewActionUrl ?? '/api/v1/admin/feeding/activities/' . $activity->id . '/review' }}" id="reviewDecisionForm" onsubmit="return handleDecisionSubmit(event);">
                                     @csrf
                                     <input type="hidden" name="decision" id="selectedDecisionInput" value="VERIFIED">
+
+                                    <div class="points-card">
+                                        <div class="points-card-top">
+                                            <div style="min-width: 0;">
+                                                <label for="pointsInput" class="points-card-label">Poin Diberikan</label>
+                                                @if($cappedDaily)
+                                                    <span class="points-card-hint points-card-hint--capped">
+                                                        Kuota {{ $dailyCapCount }}x/hari relawan sudah terpenuhi &middot; poin otomatis 0
+                                                    </span>
+                                                @else
+                                                    <span class="points-card-hint">
+                                                        Saran sistem: <strong>+{{ $suggestedVal }} poin</strong> &middot; maks {{ $maxPts }}
+                                                    </span>
+                                                @endif
+                                            </div>
+                                            <div class="points-input-wrap {{ $cappedDaily ? 'points-input-wrap--locked' : '' }}">
+                                                <input
+                                                    type="number"
+                                                    id="pointsInput"
+                                                    name="points"
+                                                    class="points-number-input"
+                                                    min="0"
+                                                    max="{{ $maxPts }}"
+                                                    step="1"
+                                                    value="{{ $suggestedVal }}"
+                                                    @if($cappedDaily) readonly @endif
+                                                    oninput="syncPointsPresetActive()"
+                                                >
+                                                <span class="points-unit">poin</span>
+                                            </div>
+                                        </div>
+
+                                        @if(!$cappedDaily)
+                                            <div class="points-presets" id="pointsPresetBar" aria-label="Pilihan cepat poin">
+                                                @foreach($presetValues as $pv)
+                                                    <button
+                                                        type="button"
+                                                        class="points-preset-btn {{ $pv === $suggestedVal ? 'is-active' : '' }}"
+                                                        data-pts="{{ $pv }}"
+                                                        onclick="setManualPoints({{ $pv }})"
+                                                    >
+                                                        @if($pv === $suggestedVal)
+                                                            Saran: {{ $pv }}
+                                                        @else
+                                                            {{ $pv }}
+                                                        @endif
+                                                    </button>
+                                                @endforeach
+                                            </div>
+                                        @endif
+                                    </div>
 
                                     <div class="field">
                                         <label for="reasonInput">Alasan Keputusan *</label>
@@ -835,6 +995,22 @@
     </div>
 
     <script>
+        function setManualPoints(val) {
+            const input = document.getElementById('pointsInput');
+            if (!input || input.readOnly) return;
+            input.value = String(val);
+            syncPointsPresetActive();
+        }
+
+        function syncPointsPresetActive() {
+            const input = document.getElementById('pointsInput');
+            if (!input) return;
+            const current = String(input.value).trim();
+            document.querySelectorAll('#pointsPresetBar .points-preset-btn').forEach(function (btn) {
+                btn.classList.toggle('is-active', btn.dataset.pts === current);
+            });
+        }
+
         function fillQuickReason(text) {
             const el = document.getElementById('reasonInput');
             if (!el) return;
@@ -845,8 +1021,25 @@
         function handleDecisionSubmit(e) {
             const reason = document.getElementById('reasonInput').value.trim();
             const errEl = document.getElementById('decisionErrorText');
+            const decision = document.getElementById('selectedDecisionInput').value;
+            const pointsEl = document.getElementById('pointsInput');
+
+            if (decision === 'VERIFIED' && pointsEl && !pointsEl.readOnly) {
+                const rawPts = String(pointsEl.value).trim();
+                const maxPts = parseInt(pointsEl.max || '20', 10);
+                const parsedPts = Number(rawPts);
+                if (rawPts === '' || !Number.isInteger(parsedPts) || parsedPts < 0 || parsedPts > maxPts) {
+                    e.preventDefault();
+                    errEl.textContent = 'Poin harus berupa bilangan bulat antara 0 sampai ' + maxPts + '.';
+                    errEl.style.display = 'block';
+                    pointsEl.focus();
+                    return false;
+                }
+            }
+
             if (!reason) {
                 e.preventDefault();
+                errEl.textContent = 'Alasan keputusan wajib diisi.';
                 errEl.style.display = 'block';
                 document.getElementById('reasonInput').focus();
                 return false;
@@ -854,7 +1047,6 @@
             errEl.style.display = 'none';
             const approveBtn = document.getElementById('btnApproveDecision');
             const rejectBtn = document.getElementById('btnRejectDecision');
-            const decision = document.getElementById('selectedDecisionInput').value;
             approveBtn.disabled = true;
             rejectBtn.disabled = true;
             if (decision === 'REJECTED') {
