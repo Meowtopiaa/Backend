@@ -56,7 +56,7 @@ Meowtopia adalah super app mobile untuk mengelola kucing kampus: satu akun, satu
 | Poin | Satu ledger di Core, dimiliki PM, prioritas P0. |
 | Insiden | Optimind pemilik tunggal laporan insiden fisik di kampus. Kendala adopsi tetap di E-Nigma dan ditautkan ke tiket Optimind bila ia insiden di kampus. |
 | ML | Layanan FastAPI milik Rekans Caps; Flutter hanya memanggil Laravel. Flag `ML_ENABLED` mengaktifkan atau mematikan jalur foto. |
-| Storage media | Object storage privat kompatibel S3 (MinIO di dev) dengan URL bertanda tangan. |
+| Storage media | Penyimpanan lokal privat Laravel (`FILESYSTEM_DISK=local`, `storage/app/media/`) dengan akses terkontrol/URL bertanda tangan lewat server. |
 | Notifikasi | Notifikasi in-app sebagai sumber status; push FCM sebagai kanal tambahan. |
 | Peta | flutter\_map dengan tile OpenStreetMap untuk dev dan demo. |
 | Waktu | Disimpan UTC, ditampilkan WIB. Waktu bisnis selalu dari server. |
@@ -295,13 +295,13 @@ Identifikasi tidak memberi poin.
 | AFS-03 | P0 | Scan QR spot yang valid dan aktif membuat aktivitas berstatus DRAFT dengan lokasi dari spot. QR kucing atau token dicabut ditolak tanpa membuat data. |
 | AFS-04 | P0 | Intent dicatat server paling lambat 15 menit sejak sesi dibuat; finalisasi paling lambat 60 menit, memakai jam server. 1 sampai 3 foto dari kamera aplikasi, tanpa galeri. Unggah ulang sebelum batas waktu tidak mensyaratkan foto baru. |
 | AFS-05 | P0 | Idempotency key dan satu aktivitas per sesi. Key sama dengan payload sama mengembalikan hasil awal; key sama dengan payload berbeda menghasilkan 409. |
-| AFS-06 | P0 | Cooldown 6 jam untuk pengguna dan spot yang sama, dihitung dari pengajuan lengkap terakhir termasuk yang ditolak. Retry bukan kegiatan baru. |
-| AFS-07 | P0 | Mesin aturan R1, R2, R4, R5, R6, R8 (Lampiran A) menyimpan hasil dan alasan tiap pemeriksaan. Review wajib untuk dua pengajuan pertama pengguna, sampel acak 10% (hasil sampling disimpan agar retry tidak mengundi ulang), dan semua yang ber-flag. Reviewer tidak boleh mereview miliknya sendiri. Error teknis tidak otomatis VERIFIED. |
+| AFS-06 | P0 | Cooldown 6 jam per spot ditiadakan sesuai keputusan operasional tahap awal aplikasi agar relawan dapat berkontribusi lebih fleksibel. Seluruh pengajuan tetap diawasi melalui validasi manusia (AFS-07) dan batas reward harian 3 kali per hari. |
+| AFS-07 | P0 | Tanpa auto-ACC (100% wajib validasi manusia): setiap pengajuan valid masuk status UNDER\_REVIEW untuk diputuskan reviewer berizin `feeding.review`. Mesin aturan R1, R2, R5, R6 (SHA-256), R7 (pHash 64-bit), R8 (EXIF > 15 menit -> TIME\_MISMATCH), dan deteksi frekuensi harian menyimpan hasil tiap pemeriksaan sebagai sistem peringatan dini; pengajuan berindikasi mencurigakan diberi highlight baris merah pada tabel antrean review beserta alasan spesifik pada halaman detail. Reviewer tidak boleh mereview miliknya sendiri. |
 | AFS-08 | P0 | Status aktivitas dan status reward ditampilkan terpisah. VERIFIED tetap VERIFIED walau reward PENDING, FAILED, atau NOT\_ELIGIBLE. |
-| AFS-09 | P0 | Agregat 14 hari terakhir per spot dan zona (jumlah VERIFIED, waktu pembaruan). Aktivitas tidak diartikan sebagai jumlah makanan atau tingkat lapar kucing. |
-| AFS-10 | P0 | cat\_id opsional lewat scan QR kalung. Kegagalan layanan kucing tidak menggagalkan pengajuan. |
-| AFS-11 | P1 | Reward potensial 5 sampai 20 poin dihitung sekali saat finalisasi (Lampiran A.1), dikredit setelah VERIFIED dan lolos kuota 3 reward per hari lewat PointService. Sebelum ledger siap, reward dinonaktifkan secara jelas dan tidak membuat saldo palsu. |
-| AFS-12 | P1 | Koreksi, banding, reversal, dan rekonsiliasi dengan alasan dan audit. R7 (pHash) bila fitur tersedia. |
+| AFS-09 | P0 | Agregat harian 24 jam per spot dan ringkasan per zona (jumlah VERIFIED, waktu pembaruan), disegarkan terjadwal melalui CRON setiap 24 jam tepat pukul 00:00 WIB. Warna heatmap ditentukan berdasarkan jeda waktu sejak pemberian makan terverifikasi terakhir (`last_fed_at`): **Hijau** (`<= 3 jam`), **Kuning** (`> 3–6 jam`), dan **Merah** (`> 6 jam` atau belum ada catatan). Aktivitas tidak diartikan sebagai jumlah makanan atau tingkat lapar kucing. |
+| AFS-10 | P0 | Form pengajuan pakan di aplikasi fokus pada lokasi spot dan bukti pemberian makan tanpa mewajibkan maupun menampilkan input identitas kucing; `cat_id` tetap dipertahankan sebagai parameter opsional/nullable di API demi kompatibilitas lintas modul dan tidak menggagalkan pengajuan. |
+| AFS-11 | P1 | Sistem menghitung saran poin awal (`suggested_points`, 5–20 poin) berdasarkan kebutuhan spot dan bukti, lalu reviewer manusia menentukan poin akhir secara manual (`0` sampai `max_points`, default `20`, tanpa batas minimum) saat menyetujui (`VERIFIED`). Poin dikreditkan lewat `PointService::award()` dengan tetap menjaga kuota 3 reward per hari per pengguna. |
+| AFS-12 | P1 | Koreksi, banding (`POST /feeding/activities/{id}/appeal`), reversal poin tanpa saldo negatif, dan deteksi foto mirip R7 (pHash 64-bit, jarak Hamming <= 8 dalam 90 hari) dengan audit trail lengkap. |
 
 Kerusakan fasilitas atau QR ditangani spot\_admin dan tidak memberi poin.
 
@@ -475,9 +475,10 @@ Admin (`cat.edit`, `cat.curate`, `cat.qr.regenerate`): `POST/PATCH /admin/cats`,
 | GET /feeding/spots, GET /feeding/spots/{id} | login | Spot, waktu terakhir tercatat diberi makan (last_fed_at), dan agregat yang boleh ditampilkan |
 | POST /feeding/activities † | login | Body: qr\_token spot. Membuat aktivitas DRAFT dengan lokasi dari spot; mengembalikan activity\_id dan batas waktu |
 | POST /feeding/activities/{id}/intent † | pemilik | Konfirmasi memberi makan; server mencatat waktu |
-| POST /feeding/activities/{id}/finalize † | pemilik | Body: media\_ids (1-3), food\_type, food\_amount (opsional), cat\_code (opsional dari QR kalung). Menjalankan aturan; hasil SUBMITTED, UNDER\_REVIEW, atau VERIFIED, dengan reward\_status terpisah |
-| GET /feeding/activities/mine | login | Riwayat dan status |
-| GET /feeding/heatmap?days=14 | login | Coverage per spot dan zona |
+| POST /feeding/activities/{id}/finalize † | pemilik | Body: media\_ids (1-3), food\_type, food\_amount (opsional), cat\_code (opsional dari QR kalung/kode manual). Menjalankan aturan peringatan dini (SHA-256, pHash, EXIF, frekuensi); hasil selalu UNDER\_REVIEW (wajib validasi manusia) atau REJECTED bila gagal keras, dengan reward\_status terpisah |
+| POST /feeding/activities/{id}/appeal † | pemilik | Body: reason (min 10 karakter). Mengajukan banding atas aktivitas REJECTED agar ditinjau ulang oleh reviewer |
+| GET /feeding/activities/mine | login | Riwayat, status banding, dan status reward |
+| GET /feeding/heatmap | login | Coverage harian 24 jam (reset 00:00 WIB) per spot dan ringkasan per zona (`meta.zones`) |
 
 Admin (`spot.manage`, `feeding.review`): `CRUD /admin/feeding/spots`, `POST /admin/feeding/spots/{id}/qr/regenerate`, `GET /admin/feeding/spots/qr-sheet`, `GET /admin/feeding/review-queue`, `POST /admin/feeding/activities/{id}/review` (VERIFIED atau REJECTED dengan alasan; ditolak bila reviewer adalah pemilik), `GET/PUT /admin/feeding/settings`.
 
@@ -727,20 +728,8 @@ services:
   redis:
     image: redis:7
     ports: ['6379:6379']
-  mailpit:
-    image: axllent/mailpit
-    ports: ['1025:1025', '8025:8025']
-  minio:
-    image: minio/minio
-    command: server /data --console-address ':9001'
-    environment:
-      MINIO_ROOT_USER: minio
-      MINIO_ROOT_PASSWORD: minio12345
-    ports: ['9000:9000', '9001:9001']
-    volumes: ['miniodata:/data']
 volumes:
   dbdata:
-  miniodata:
 ```
 
 ### 11.2 Variabel lingkungan (backend/.env.example)
@@ -750,8 +739,9 @@ volumes:
 | DB\_CONNECTION, DB\_HOST, DB\_PORT | pgsql, 127.0.0.1, 5432 | PostgreSQL |
 | DB\_DATABASE, DB\_USERNAME, DB\_PASSWORD | meowtopia, meowtopia, secret | Sesuai compose |
 | QUEUE\_CONNECTION, CACHE\_STORE | redis | Queue dan cache |
-| FILESYSTEM\_DISK | s3 | Endpoint diarahkan ke MinIO di dev |
-| MAIL\_HOST, MAIL\_PORT | 127.0.0.1, 1025 | Mailpit (OTP terlihat di http://localhost:8025) |
+| FILESYSTEM\_DISK | local | Penyimpanan media lokal terkelola (`storage/app/media/`) |
+| MAIL\_MAILER, MAIL\_SCHEME, MAIL\_HOST, MAIL\_PORT | smtp, smtps, smtp.gmail.com, 465 | SMTP sungguhan (misal Gmail SMTP + App Password / provider SMTP lain) untuk pengiriman OTP ke inbox asli |
+| MAIL\_USERNAME, MAIL\_PASSWORD, MAIL\_FROM\_ADDRESS | kredensial SMTP di `.env` lokal | Akun pengirim email OTP (jangan di-commit ke repositori) |
 | ALLOWED\_EMAIL\_DOMAINS | domain kampus, dipisah koma | Pembatas registrasi |
 | EMAIL\_DOMAIN\_TYPES | pemetaan domain ke MAHASISWA, DOSEN, STAF | Penentu user\_type |
 | ML\_SERVICE\_URL, ML\_ENABLED | http://127.0.0.1:8001, false | Layanan Rekans Caps |
@@ -977,7 +967,7 @@ Tim memakai default berikut sampai pihak terkait mengonfirmasi, sehingga pengemb
 | OQ-10 | Admin, relawan, jam layanan, urgensi, SLA | Akun relawan dan admin dibuat PM lewat panel. Urgensi: LOW perlu perhatian tidak mendesak; MEDIUM kondisi tidak normal perlu ditangani hari ini; HIGH luka berat atau darurat perlu tindakan segera. Tidak ada janji SLA di aplikasi; eskalasi manual oleh admin | Optimind dan pengelola | Teks bantuan form |
 | OQ-11 | Foto insiden wajib | Opsional, maksimal 5 berkas | Optimind | Validasi form |
 | OQ-12 | Kucing hilang atau meninggal saat adopsi | Tidak menutup adopsi otomatis. Dicatat sebagai adoption\_issues dan diputuskan admin; SOP menyusul | E-Nigma dan pengelola | Alur kendala |
-| OQ-13 | Provider dan hosting | PostgreSQL dengan PostGIS di VPS dengan Docker; storage S3 atau MinIO; SMTP untuk email (Mailpit di dev); FCM; tile OpenStreetMap | PM | Konfigurasi environment |
+| OQ-13 | Provider dan hosting | PostgreSQL dengan PostGIS dan Redis di VPS dengan Docker; storage media lokal terkelola (`FILESYSTEM_DISK=local`); SMTP sungguhan untuk email OTP (Gmail SMTP / provider SMTP); FCM; tile OpenStreetMap | PM | Konfigurasi environment |
 | OQ-14 | Retensi media dan lokasi | Bagian 4.7 | Pengelola data | Job retensi |
 | OQ-15 | Pengadaan, pemasangan, dan keamanan kalung dan QR | Kalung breakaway. Rekans Caps dan SUPER-SUB berkoordinasi dengan mitra; PM meminta persetujuan pengelola kucing. Format QR `MTP1` sudah final sehingga QR dapat dicetak kapan saja | Mitra dan pengelola | Pengadaan |
 | OQ-16 | Scan umum otomatis membuat sighting | Tidak; aturan di bagian 4.4 | Rekans Caps dan SUPER-SUB | Aturan sighting |
@@ -1009,28 +999,23 @@ Parameter di sini adalah default dari PRD AFS, disimpan di `feeding_settings`, d
 | --- | --- |
 | R1 | Token QR spot aktif dan status spot ACTIVE saat sesi dibuat; simpan versi QR dan spot yang berlaku. Tidak valid berarti sesi tidak terbentuk. |
 | R2 | Sesi milik pengguna, belum dipakai, dan belum lewat batas waktu. Retry idempoten mengembalikan hasil sebelumnya; sesi bekas atau kedaluwarsa ditolak. |
-| R4 | Cooldown 6 jam dihitung dari waktu pengajuan lengkap terakhir per pengguna dan spot, termasuk yang ditolak. Retry dan banding untuk aktivitas yang sama bukan kegiatan baru. |
-| R5 | Finalisasi membutuhkan 1 sampai 3 foto, format dan ukuran sah, dan dapat didekode. Foto tidak lengkap tetap DRAFT. |
-| R6 | SHA-256 identik pada pengajuan lain menghasilkan flag PHOTO\_REUSED (review). Retry dengan ID dan byte yang sama bukan duplikasi. Hash tidak menjamin semua kecurangan terdeteksi. |
-| R7 (P1) | pHash 64 bit dengan jarak Hamming 8 atau kurang dalam 90 hari memberi flag PHOTO\_SIMILAR untuk review, bukan penolakan otomatis. Tidak diklaim aktif bila belum tersedia. |
-| R8 | Bila EXIF tersedia, selisih waktu lebih dari 15 menit dari intent server memberi flag TIME\_MISMATCH untuk review. EXIF dapat diubah dan bukan bukti mutlak. |
+| R4 | ~~Cooldown 6 jam~~ **Ditiadakan** sesuai keputusan operasional tahap awal aplikasi; pencegahan penyalahgunaan dilakukan lewat validasi manusia 100% dan kuota 3 reward harian. |
+| R5 | Finalisasi membutuhkan 1 sampai 3 foto, format dan ukuran sah, dan dapat didekode. Foto tidak lengkap ditolak. |
+| R6 | SHA-256 identik pada pengajuan lain menghasilkan flag PHOTO\_REUSED (highlight baris merah untuk reviewer). Retry dengan ID dan byte yang sama bukan duplikasi. |
+| R7 (P1) | pHash 64-bit dengan jarak Hamming <= 8 dalam 90 hari memberi flag PHOTO\_SIMILAR (highlight baris merah untuk reviewer beserta referensi pengajuan mirip), bukan penolakan otomatis. |
+| R8 | Bila EXIF tersedia, selisih waktu lebih dari 15 menit dari waktu scan/intent server memberi flag TIME\_MISMATCH (highlight baris merah untuk reviewer). Pengajuan harian tinggi (>= 5x/hari) juga ditandai HIGH\_DAILY\_FREQUENCY. |
 
-Urutan evaluasi: alasan penolakan, lalu alasan review, lalu VERIFIED bila tidak ada pemicu. Dua pengajuan pertama pengguna, sampel acak 10%, dan semua flag masuk review; hasil sampling disimpan agar retry tidak mengundi ulang. Reviewer tidak menilai pengajuannya sendiri. Foto membantu pemeriksaan tetapi tidak membuktikan kucing benar-benar makan, dan QR yang sah tidak membuktikan keberadaan fisik.
+Urutan evaluasi: alasan penolakan keras (`R1`, `R2`, jumlah foto), lalu evaluasi peringatan dini (`R6` SHA-256, `R7` pHash, `R8` EXIF, frekuensi harian). **Tidak ada auto-ACC (VERIFIED otomatis):** seluruh pengajuan yang lolos syarat sesi masuk `UNDER_REVIEW` dan wajib divalidasi manusia (reviewer berizin `feeding.review`). Pengajuan yang memiliki flag mencurigakan diberi warna baris merah di tabel antrean review beserta penjelasan spesifik di halaman detail. Reviewer tidak menilai pengajuannya sendiri.
 
-### A.1 Rumus agregat dan potensi reward (P1)
+### A.1 Rumus agregat harian (24 jam) dan saran poin dinamis (maks 20 poin)
 
-Pada waktu t, jendela W adalah 14 hari terakhir. N adalah jumlah aktivitas VERIFIED dengan waktu kejadian dalam W. P adalah jumlah aktivitas SUBMITTED atau UNDER\_REVIEW dalam W. Target T = 14 aktivitas per spot (bukan ukuran kebutuhan pakan).
+Statistik dan heatmap memakai jendela harian **24 jam** (mulai pukul `00:00 WIB`) dan disegarkan secara otomatis oleh CRON setiap pukul **`00:00 WIB`** (`feeding:refresh-aggregates`), selain pembaruan seketika saat keputusan review.
 
-- Coverage C = min(N / T, 1). Hanya N yang masuk heatmap.
-- Need S = 1 - min((N + P) / T, 1).
-- Multiplier M = 0,5 + 1,5 x S.
-- Poin potensial = pembulatan setengah ke atas dari (B x M), dengan B = 10, sehingga berkisar 5 sampai 20.
-- Kalibrasi: bila usia spot kurang dari 7 hari atau jumlah data seluruh kampus kurang dari 30 aktivitas, M = 1 dan potensi 10 poin, dengan label data belum cukup. Ambang ini perlu divalidasi.
-- Potensi ditetapkan sekali saat finalisasi diterima server dan disimpan sebagai snapshot (N, P, T, B, config\_version). Review yang tertunda dan perubahan konfigurasi tidak menghitung ulang transaksi lama.
-- Contoh: N = 6, P = 0 menghasilkan C sekitar 0,4286 dan 14 poin. Bila P = 1, potensi menjadi 13 poin. Aktivitas VERIFIED saat kuota harian habis tetap dihitung dalam N tetapi mendapat 0 poin.
-- Zona memakai rerata C dari spot ACTIVE dengan data cukup, bukan pengali tambahan. Label di aplikasi menyebut aktivitas tercatat, bukan tingkat kenyang kucing.
-- Snapshot diperbarui normal paling lambat tiap 60 detik dan dianggap usang bila lebih dari 60 menit. Gagal menghitung bukan angka nol.
-- Sebelum reward dan ledger siap, reward dinonaktifkan dan potensi tidak ditampilkan sebagai saldo.
+- Target harian default `T = 3` aktivitas per spot dalam 24 jam.
+- Skor prioritas spot `Sp = clamp(1 - N24 / T, 0, 1)`, skor jarak waktu `St = clamp(delta_t / 24, 0, 1)`, skor kelengkapan bukti `Sq` (`1.0` untuk >= 2 foto tanpa flag, `0.5` untuk 1 foto tanpa flag, `0.0` jika ber-flag).
+- Faktor penurunan harian `D(n)`: pengajuan ke-1 = `1.00`, ke-2 = `0.75`, ke-3 = `0.50`, ke-4 dst = `0.00` (kuota 3 reward/hari per pengguna).
+- Saran poin sistem = `clamp(round(P0 * (1 + 0.60*Sp + 0.25*St + 0.15*Sq) * D(n)), 5, 20)` dengan `P0 = 10` (menjadi `0` jika kuota harian 3x per pengguna sudah terpenuhi). Reviewer manusia dapat menerima saran tersebut atau mengubah angka poin secara manual pada rentang `0` sampai `max_points` (default `20`, tanpa batas minimum) saat menyetujui (`VERIFIED`), lalu dikreditkan melalui `PointService::award()`.
+- Snapshot (`suggested_points`, `manual_points`, `points_awarded`) disimpan pada `reward_snapshot` dan agregat dianggap usang bila lebih dari 24 jam tanpa pembaruan. Zona memakai rerata coverage dari spot ACTIVE (`meta.zones`). Label di aplikasi menyebut aktivitas tercatat, bukan tingkat kenyang kucing.
 
 ## Lampiran B. Perubahan dari PRD Masing-masing Kelompok
 
@@ -1042,7 +1027,7 @@ Ringkasan apa yang berbeda dari PRD asli tiap kelompok. Alasannya ada di bagian 
 | Rekans Caps | Alur mobile web diganti Flutter. Google Sheets hanya sumber impor awal, bukan database harian (CAT-06). Tabel Perjumpaan diganti catatan perjumpaan bersama (bagian 4.4). Unique\_id tetap dicetak sebagai kode cadangan, sedangkan isi QR adalah token MTP1 (bagian 4.2). Akinator berjalan di Laravel dan menjadi P0. Identifikasi foto menjadi P1 dengan layanan FastAPI dan flag ML\_ENABLED. |
 | Optimind | Web React diganti Flutter untuk pelapor dan relawan, serta Filament untuk admin. Dispatch awal berupa rekomendasi lalu admin menetapkan. Kategori ditambah DAMAGED\_QR, dan laporan NEW\_CAT masuk antrean kurasi Rekans Caps. Poin laporan diberikan setelah admin memverifikasi. Kode status berbahasa Inggris (bagian 5.5). Optimind menjadi pemilik tunggal laporan insiden fisik di kampus. |
 | E-Nigma | Status kesiapan adopsi memakai enum baru dan dipisahkan dari status keberadaan dan kesehatan kucing (bagian 5.1). Perubahan status lewat layanan dan event, bukan UPDATE langsung. Verifikasi mahasiswa lewat email terverifikasi dan user\_type, SSO menyusul. Kunci pengambilan 48 jam memakai tabel terpisah. Pengembalian fisik ke kampus dimatikan dulu lewat flag sampai kebijakan disahkan. Kendala adopsi tetap di E-Nigma dan hanya ditautkan ke Optimind bila insiden di kampus. |
-| Acumalaka | Pemeriksaan GPS (aturan R3 dan R9) dihapus; lokasi sesi dari lokasi spot dan GPS hanya untuk mengurutkan spot terdekat di HP. Reviewer menjadi permission feeding.review, bukan role baru. Jalur Kasih Makan umum dengan 20 poin datar dihapus. Kuota 3 reward per hari ditegakkan PointService. Batas 15 menit untuk intent dan 60 menit untuk finalisasi serta cooldown 6 jam dipertahankan. Rumus reward 5 sampai 20 menjadi P1 (Lampiran A.1). |
+| Acumalaka | Pemeriksaan GPS (aturan R3 dan R9) dan cooldown 6 jam dihapus; lokasi sesi dari lokasi spot dan GPS hanya untuk mengurutkan spot terdekat di HP. Tidak ada auto-ACC: 100% pengajuan valid masuk `UNDER_REVIEW` (wajib validasi manusia oleh reviewer berizin `feeding.review`) dengan highlight baris merah untuk flag mencurigakan (SHA-256, pHash 64-bit, EXIF > 15 menit, frekuensi tinggi). Statistik/heatmap memakai rentang harian 24 jam (CRON refresh otomatis pukul `00:00 WIB`). Sistem memberi saran poin awal, sedangkan reviewer menentukan poin akhir secara manual (`0` sampai `max_points` 20, tanpa batas minimum) dengan kuota 3 reward per hari per pengguna ditegakkan melalui `PointService`. Batas 15 menit untuk intent dan 60 menit untuk finalisasi dipertahankan. |
 
 ## Lampiran C. Urutan Git dan Catatan untuk Agen Pengkodean
 
