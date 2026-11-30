@@ -29,3 +29,14 @@ Schedule::command('feeding:cleanup-retention')
     ->dailyAt('02:00')
     ->timezone('Asia/Jakarta')
     ->withoutOverlapping();
+
+/*
+|--------------------------------------------------------------------------
+| Emergency Incident Reporting (Optimind) Scheduled Jobs (CRON)
+|--------------------------------------------------------------------------
+| Mengembalikan tawaran tugas relawan yang tidak direspons dalam 15 menit
+| kembali ke antrean WAITING_ASSIGNMENT.
+*/
+Schedule::command('incident:expire-offers')
+    ->everyMinute()
+    ->withoutOverlapping();
