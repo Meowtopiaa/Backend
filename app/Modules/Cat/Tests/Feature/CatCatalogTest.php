@@ -337,19 +337,31 @@ class CatCatalogTest extends TestCase
             $this->assertStringContainsString('QR_REVOKED', $e->getMessage());
         }
 
-        // Download Tag Akrilik Depan, Belakang, SVG, & PNG
+        // Download Tag Akrilik Depan (tanpa ID kucing), Belakang (tanpa teks tambahan), PDF Landscape, & PNG
         $frontSvg = $this->get("/api/v1/admin/cats/{$catId}/qr-download?format=acrylic_front")
             ->assertOk()
             ->assertHeader('Content-Type', 'image/svg+xml; charset=UTF-8')
             ->getContent();
         $this->assertStringContainsString('<svg', $frontSvg);
         $this->assertStringContainsString('Mochi', $frontSvg);
-        $this->assertStringContainsString('CAT777', $frontSvg);
+        $this->assertStringNotContainsString('CAT777', $frontSvg);
 
         $backSvg = $this->get("/api/v1/admin/cats/{$catId}/qr-download?format=acrylic_back")
             ->assertOk()
             ->getContent();
         $this->assertStringContainsString('Meowtopia', $backSvg);
+        $this->assertStringContainsString('Google Play', $backSvg);
+        $this->assertStringContainsString('App Store', $backSvg);
+        $this->assertStringNotContainsString('Pindai QR di sisi depan', $backSvg);
+
+        $pdfRes = $this->get("/api/v1/admin/cats/{$catId}/qr-download?format=acrylic_pdf")
+            ->assertOk()
+            ->assertHeader('Content-Type', 'application/pdf');
+        $this->assertStringContainsString('attachment;', (string) $pdfRes->headers->get('Content-Disposition'));
+        $pdfBin = $pdfRes->getContent();
+        $this->assertStringStartsWith('%PDF-1.4', $pdfBin);
+        $this->assertStringContainsString('/MediaBox [0 0 841.89 595.28]', $pdfBin);
+        $this->assertStringContainsString('%%EOF', $pdfBin);
 
         $pngBin = $this->get("/api/v1/admin/cats/{$catId}/qr-download?format=png")
             ->assertOk()
@@ -368,12 +380,19 @@ class CatCatalogTest extends TestCase
             ->get('/admin/cats')
             ->assertStatus(403);
 
-        // Super admin mengakses 1 portal terpadu (/admin/cats & /admin/feeding saling terhubung)
+        // Super admin mengakses 1 portal terpadu (/admin/cats & /admin/feeding berbagi sidebar & tema identik tanpa angka)
         $this->actingAs($superAdmin, 'web')
             ->get('/admin/cats')
             ->assertOk()
+            ->assertSee('--bg-page: #F6F2EC')
+            ->assertSee('--sidebar-active-bg: #EA580C')
+            ->assertSee('bento-hero--cats')
+            ->assertDontSee('class="nav-count"', false)
             ->assertSee('Katalog Kucing')
-            ->assertSee('Lokasi Feeding Spot');
+            ->assertSee('Lokasi Feeding Spot')
+            ->assertSee('Antrean Review')
+            ->assertSee('Riwayat Spot &amp; Review', false)
+            ->assertSee('Pengaturan');
 
         // Tambah kucing via form web admin
         $this->actingAs($superAdmin, 'web')
@@ -418,11 +437,39 @@ class CatCatalogTest extends TestCase
             ->assertSee('10 per halaman')
             ->assertSee('Berikutnya');
 
-        // Search berdasarkan ULID id kucing
-        $this->actingAs($superAdmin, 'web')
-            ->get('/admin/cats?search=' . $cat->id)
+        // Search berdasarkan ULID id kucing dan case-insensitive (lower/UPPER/MiXeD)
+        foreach ([$cat->id, 'comel', 'COMEL', 'cOmEl'] as $query) {
+            $this->actingAs($superAdmin, 'web')
+                ->get('/admin/cats?search=' . urlencode($query))
+                ->assertOk()
+                ->assertSee('Comel');
+        }
+
+        // Empty search tidak menampilkan tombol tambah duplikat di dalam empty-state
+        $emptyHtml = $this->actingAs($superAdmin, 'web')
+            ->get('/admin/cats?search=tidakada999xyz')
             ->assertOk()
-            ->assertSee('Comel');
+            ->assertSee('Kucing tidak ditemukan.')
+            ->getContent();
+        $dom = new \DOMDocument();
+        @$dom->loadHTML($emptyHtml);
+        $xpath = new \DOMXPath($dom);
+        $emptyNodes = $xpath->query('//div[contains(concat(" ", normalize-space(@class), " "), " empty-state ")]');
+        $this->assertNotFalse($emptyNodes);
+        $this->assertSame(1, $emptyNodes->length);
+        $emptyNodeHtml = $dom->saveHTML($emptyNodes->item(0));
+        $this->assertStringContainsString('Reset Filter', (string) $emptyNodeHtml);
+        $this->assertStringNotContainsString('openCreateModal', (string) $emptyNodeHtml);
+        $this->assertStringNotContainsString('Tambah Kucing', (string) $emptyNodeHtml);
+
+        // Unduh langsung PDF Landscape Tag Akrilik (tanpa redirect halaman baru)
+        $webPdf = $this->actingAs($superAdmin, 'web')
+            ->get("/admin/cats/{$cat->id}/qr-download?format=acrylic_pdf")
+            ->assertOk()
+            ->assertHeader('Content-Type', 'application/pdf');
+        $this->assertStringContainsString('attachment;', (string) $webPdf->headers->get('Content-Disposition'));
+        $this->assertStringStartsWith('%PDF-1.4', $webPdf->getContent());
+        $this->assertStringContainsString('/MediaBox [0 0 841.89 595.28]', $webPdf->getContent());
 
         // Halaman cetak Tag QR Akrilik Depan-Belakang siap print
         $this->actingAs($superAdmin, 'web')

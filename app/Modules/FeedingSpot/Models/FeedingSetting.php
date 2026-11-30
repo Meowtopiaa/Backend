@@ -30,15 +30,13 @@ class FeedingSetting extends Model
     public const DEFAULTS = [
         'intent_window_minutes' => ['value' => '15', 'description' => 'Batas waktu konfirmasi intent setelah scan QR (menit)'],
         'finalize_window_minutes' => ['value' => '60', 'description' => 'Batas waktu finalisasi bukti setelah scan QR (menit)'],
-        'cooldown_hours' => ['value' => '6', 'description' => 'Cooldown pemberian pakan pengguna yang sama di spot yang sama (jam)'],
-        'random_sample_rate' => ['value' => '0.10', 'description' => 'Rasio sampel acak pengajuan yang wajib masuk review manual (0.00 - 1.00)'],
-        'new_user_review_threshold' => ['value' => '2', 'description' => 'Jumlah aktivitas pertama pengguna baru yang wajib masuk antrean review'],
+        'exif_time_tolerance_minutes' => ['value' => '15', 'description' => 'Batas toleransi selisih jam EXIF foto terhadap waktu sesi (menit)'],
         'daily_reward_cap_count' => ['value' => '3', 'description' => 'Batas frekuensi pemberian pakan berpoin per pengguna per hari'],
-        'target_14d_feedings' => ['value' => '28', 'description' => 'Target ideal pemberian makan per spot dalam 14 hari (2x/hari)'],
-        'base_points' => ['value' => '5', 'description' => 'Poin dasar per aktivitas pemberian pakan terverifikasi'],
+        'target_daily_feedings' => ['value' => '3', 'description' => 'Target ideal pemberian makan per spot dalam 24 jam (reset 00:00 WIB)'],
+        'base_points' => ['value' => '10', 'description' => 'Poin dasar (P0) untuk rumus dinamis 5-20 poin per aktivitas terverifikasi'],
         'min_points' => ['value' => '5', 'description' => 'Batas minimum poin per aktivitas pemberian pakan'],
         'max_points' => ['value' => '20', 'description' => 'Batas maksimum poin per aktivitas pemberian pakan'],
-        'max_frequency_bonus' => ['value' => '8', 'description' => 'Bonus maksimum kelangkaan frekuensi 14 hari'],
+        'max_frequency_bonus' => ['value' => '8', 'description' => 'Bonus maksimum kelangkaan frekuensi harian'],
         'max_recency_bonus' => ['value' => '7', 'description' => 'Bonus maksimum selang waktu sejak pakan terakhir'],
         'recency_Reference_hours' => ['value' => '24', 'description' => 'Referensi jam untuk bonus recency maksimal'],
     ];
@@ -61,25 +59,11 @@ class FeedingSetting extends Model
             'max' => 360,
             'step' => 1,
         ],
-        'cooldown_hours' => [
-            'label' => 'Cooldown per Spot (jam)',
+        'exif_time_tolerance_minutes' => [
+            'label' => 'Toleransi Jam EXIF Foto (menit)',
             'type' => 'integer',
             'min' => 1,
-            'max' => 72,
-            'step' => 1,
-        ],
-        'random_sample_rate' => [
-            'label' => 'Rasio Sampling Acak (0 - 1)',
-            'type' => 'numeric',
-            'min' => 0,
-            'max' => 1,
-            'step' => 0.01,
-        ],
-        'new_user_review_threshold' => [
-            'label' => 'Wajib Review Pengguna Baru (kali)',
-            'type' => 'integer',
-            'min' => 0,
-            'max' => 20,
+            'max' => 180,
             'step' => 1,
         ],
         'daily_reward_cap_count' => [
@@ -89,15 +73,15 @@ class FeedingSetting extends Model
             'max' => 20,
             'step' => 1,
         ],
-        'target_14d_feedings' => [
-            'label' => 'Target 14 Hari per Spot (aktivitas)',
+        'target_daily_feedings' => [
+            'label' => 'Target Harian per Spot (24 jam)',
             'type' => 'integer',
             'min' => 1,
-            'max' => 200,
+            'max' => 50,
             'step' => 1,
         ],
         'base_points' => [
-            'label' => 'Poin Dasar (Base Poin)',
+            'label' => 'Poin Dasar (Base Poin P0)',
             'type' => 'integer',
             'min' => 1,
             'max' => 100,
@@ -126,7 +110,7 @@ class FeedingSetting extends Model
         'base_points' => 'reward_base_p0',
         'min_points' => 'reward_min_points',
         'max_points' => 'reward_max_points',
-        'target_14d_feedings' => 'target_feedings_14d',
+        'target_daily_feedings' => 'target_feedings_daily',
         'daily_reward_cap_count' => 'daily_reward_cap',
     ];
 

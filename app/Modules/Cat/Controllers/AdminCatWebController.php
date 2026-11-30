@@ -66,15 +66,15 @@ class AdminCatWebController extends Controller
             $query->where('is_vaccinated', filter_var($filters['is_vaccinated'], FILTER_VALIDATE_BOOLEAN));
         }
         if ($filters['search'] !== '') {
-            $like = '%' . $filters['search'] . '%';
+            $like = '%' . mb_strtolower($filters['search'], 'UTF-8') . '%';
             $query->where(function ($q) use ($like) {
-                $q->where('id', 'like', $like)
-                    ->orWhere('name', 'like', $like)
-                    ->orWhere('unique_code', 'like', $like)
-                    ->orWhere('color_pattern', 'like', $like)
-                    ->orWhere('primary_color', 'like', $like)
-                    ->orWhere('fur_pattern', 'like', $like)
-                    ->orWhere('temperament', 'like', $like);
+                $q->whereRaw('LOWER(id) LIKE ?', [$like])
+                    ->orWhereRaw('LOWER(name) LIKE ?', [$like])
+                    ->orWhereRaw('LOWER(unique_code) LIKE ?', [$like])
+                    ->orWhereRaw("LOWER(COALESCE(color_pattern, '')) LIKE ?", [$like])
+                    ->orWhereRaw("LOWER(COALESCE(primary_color, '')) LIKE ?", [$like])
+                    ->orWhereRaw("LOWER(COALESCE(fur_pattern, '')) LIKE ?", [$like])
+                    ->orWhereRaw("LOWER(COALESCE(temperament, '')) LIKE ?", [$like]);
             });
         }
 
@@ -85,7 +85,7 @@ class AdminCatWebController extends Controller
         // Pastikan setiap kucing aktif pada halaman ini punya token QR agar pratinjau akrilik selalu siap
         $qrPreviewMap = [];
         $logoDataUri = $this->resolveLogoDataUri();
-        $backAcrylicSvg = $this->qrCodeService->renderAcrylicBackSvg($logoDataUri, true);
+        $backAcrylicSvg = $this->qrCodeService->renderAcrylicBackSvg($logoDataUri, false);
 
         foreach ($pageCats as $cat) {
             $token = $cat->activeQrToken;
@@ -96,7 +96,7 @@ class AdminCatWebController extends Controller
             if ($token) {
                 $qrPreviewMap[$cat->id] = [
                     'payload' => $this->qrCodeService->formatQrPayload($token->token),
-                    'front_svg' => $this->qrCodeService->renderAcrylicFrontSvg($cat, $token->token, true),
+                    'front_svg' => $this->qrCodeService->renderAcrylicFrontSvg($cat, $token->token, false),
                     'issued_at' => $token->issued_at?->timezone('Asia/Jakarta')->format('d M Y, H:i') . ' WIB',
                 ];
             }
@@ -256,6 +256,15 @@ class AdminCatWebController extends Controller
             return response($this->qrCodeService->renderQrSvg($token->token, 360, 4), 200, [
                 'Content-Type' => 'image/svg+xml; charset=UTF-8',
                 'Content-Disposition' => 'attachment; filename="qr-' . $safeCode . '.svg"',
+            ]);
+        }
+        if ($format === 'acrylic_pdf' || $format === 'pdf') {
+            $logoPath = app_path('Modules/FeedingSpot/resources/assets/meowtopia-logo.jpg');
+            $safeName = preg_replace('/[^A-Za-z0-9\-_]/', '-', strtolower($cat->name)) ?: $safeCode;
+
+            return response($this->qrCodeService->renderAcrylicPdf($cat, $token->token, $logoPath), 200, [
+                'Content-Type' => 'application/pdf',
+                'Content-Disposition' => 'attachment; filename="tag-akrilik-' . $safeName . '-' . $safeCode . '.pdf"',
             ]);
         }
         if ($format === 'acrylic_back') {

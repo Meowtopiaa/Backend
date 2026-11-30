@@ -60,14 +60,14 @@ class CatManagementService
 
         $search = trim((string) ($filters['search'] ?? $filters['q'] ?? ''));
         if ($search !== '') {
-            $like = "%{$search}%";
+            $like = '%' . mb_strtolower($search, 'UTF-8') . '%';
             $query->where(function ($q) use ($like) {
-                $q->where('name', 'like', $like)
-                    ->orWhere('unique_code', 'like', $like)
-                    ->orWhere('color_pattern', 'like', $like)
-                    ->orWhere('primary_color', 'like', $like)
-                    ->orWhere('fur_pattern', 'like', $like)
-                    ->orWhere('temperament', 'like', $like);
+                $q->whereRaw('LOWER(name) LIKE ?', [$like])
+                    ->orWhereRaw('LOWER(unique_code) LIKE ?', [$like])
+                    ->orWhereRaw("LOWER(COALESCE(color_pattern, '')) LIKE ?", [$like])
+                    ->orWhereRaw("LOWER(COALESCE(primary_color, '')) LIKE ?", [$like])
+                    ->orWhereRaw("LOWER(COALESCE(fur_pattern, '')) LIKE ?", [$like])
+                    ->orWhereRaw("LOWER(COALESCE(temperament, '')) LIKE ?", [$like]);
             });
         }
 

@@ -4,905 +4,207 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Meowtopia Admin — Feeding Spot</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+    @include('admin.partials.theme')
     <style>
-        :root {
-            /* Clean Neutral Surfaces */
-            --bg-page: #F4F6F9;
-            --surface: #FFFFFF;
-            --surface-subtle: #F8FAFC;
-            --border: #E2E8F0;
-            --border-strong: #CBD5E1;
-
-            /* Typography */
-            --text-primary: #0F172A;
-            --text-secondary: #475569;
-            --text-muted: #64748B;
-
-            /* Dark Navy Blue Collapsible Sidebar */
-            --sidebar-navy: #0B192C;
-            --sidebar-navy-hover: #152B4A;
-            --sidebar-navy-border: #1C3559;
-            --sidebar-text: #D5E2F2;
-            --sidebar-text-muted: #8AA4C8;
-            --sidebar-w: 248px;
-            --sidebar-collapsed-w: 76px;
-
-            /* Functional Action Colors */
-            --primary: #EA580C;
-            --primary-hover: #C2410C;
-            --edit: #1D4ED8;
-            --edit-bg: #EFF6FF;
-            --edit-border: #BFDBFE;
-            --success: #15803D;
-            --success-bg: #F0FDF4;
-            --success-border: #BBF7D0;
-            --warning: #B45309;
-            --warning-bg: #FFFBEB;
-            --warning-border: #FDE68A;
-            --danger: #DC2626;
-            --danger-bg: #FEF2F2;
-            --danger-border: #FECACA;
-        }
-
-        * {
-            box-sizing: border-box;
-            margin: 0;
-            padding: 0;
-        }
-
-            body {
-            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-            background: #EEF3F9;
-            color: var(--text-primary);
-            font-size: 14px;
-            line-height: 1.5;
-            min-height: 100vh;
+        .spot-cell {
             display: flex;
-            -webkit-font-smoothing: antialiased;
+            align-items: center;
+            gap: 11px;
+            min-width: 190px;
         }
 
-        /* ================= FLOATING ROUNDED BENTO SIDEBAR (SYNCED WITH /admin/cats) ================= */
-        .sidebar {
-            width: var(--sidebar-w);
-            background: linear-gradient(180deg, #132C52 0%, var(--sidebar-navy) 100%);
-            color: #FFFFFF;
-            display: flex;
-            flex-direction: column;
-            position: fixed;
-            top: 14px;
-            left: 14px;
-            bottom: 14px;
-            z-index: 60;
-            border-radius: 22px;
-            box-shadow: 0 14px 36px rgba(11, 25, 44, 0.18);
-            overflow: visible;
-            transition: width 0.26s cubic-bezier(0.4, 0, 0.2, 1), transform 0.26s cubic-bezier(0.4, 0, 0.2, 1);
-        }
-
-        .sidebar-edge-toggle {
-            position: fixed;
-            top: 34px;
-            left: calc(var(--sidebar-w) + 3px);
-            z-index: 65;
-            width: 24px;
-            height: 24px;
-            background: #FFFFFF;
-            color: var(--sidebar-navy);
+        .spot-thumb {
+            width: 44px;
+            height: 44px;
+            border-radius: 12px;
+            object-fit: cover;
             border: 1px solid var(--border);
+            flex-shrink: 0;
+            background: var(--primary-soft);
+        }
+
+        .spot-thumb-fallback {
+            width: 44px;
+            height: 44px;
+            border-radius: 12px;
+            background: var(--primary-soft);
+            border: 1px solid var(--primary-border);
+            color: var(--primary);
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+
+        .spot-thumb-fallback svg { width: 18px; height: 18px; }
+        .spot-name { font-weight: 700; color: var(--text-primary); font-size: 13.5px; }
+
+        .spot-cats-readonly {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 6px;
+            min-width: 190px;
+            max-width: 310px;
+        }
+        .spot-cats-empty {
+            font-size: 12.5px;
+            color: var(--text-muted);
+            font-style: italic;
+        }
+        .spot-cats-chips {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+        }
+        .cat-chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 3px 10px 3px 4px;
+            border-radius: 999px;
+            font-size: 12px;
+            font-weight: 600;
+            background: var(--surface-subtle);
+            color: var(--text-primary);
+            border: 1px solid var(--border);
+            line-height: 1.3;
+        }
+        .cat-chip-avatar {
+            width: 22px;
+            height: 22px;
+            border-radius: 50%;
+            object-fit: cover;
+            flex-shrink: 0;
+            border: 1px solid var(--border);
+            background: var(--primary-soft);
+        }
+        .cat-chip-initial {
+            width: 22px;
+            height: 22px;
+            border-radius: 50%;
+            flex-shrink: 0;
+            background: var(--primary-soft);
+            color: var(--primary-hover);
+            border: 1px solid var(--primary-border);
+            font-size: 10.5px;
+            font-weight: 800;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .cat-chip-code {
+            font-size: 10.5px;
+            color: var(--text-muted);
+            font-weight: 500;
+        }
+        .cat-chip-more {
+            display: inline-flex;
+            align-items: center;
+            padding: 4px 10px;
+            border-radius: 999px;
+            font-size: 11.5px;
+            font-weight: 700;
+            background: var(--primary-soft);
+            color: var(--primary-hover);
+            border: 1px solid var(--primary-border);
+        }
+        .cat-chip-remove {
+            border: none;
+            background: transparent;
+            color: var(--text-muted);
+            cursor: pointer;
+            padding: 0 2px;
+            font-size: 14px;
+            line-height: 1;
             border-radius: 50%;
             display: inline-flex;
             align-items: center;
             justify-content: center;
-            cursor: pointer;
-            font-size: 12px;
-            font-weight: 700;
-            line-height: 1;
-            box-shadow: 0 3px 10px rgba(15, 23, 42, 0.12);
-            transition: left 0.26s cubic-bezier(0.4, 0, 0.2, 1), background 0.15s ease;
-            user-select: none;
         }
-
-        .sidebar-edge-toggle:hover {
-            background: #F8FAFC;
-        }
-
-        .sidebar-brand {
-            position: relative;
-            padding: 18px 19px;
-            border-bottom: 1px solid var(--sidebar-navy-border);
-            display: flex;
-            align-items: center;
-            gap: 12px;
-            min-height: 75px;
-            transition: gap 0.26s cubic-bezier(0.4, 0, 0.2, 1);
-        }
-
-        .sidebar-logo {
-            width: 38px;
-            height: 38px;
-            border-radius: 8px;
-            object-fit: cover;
-            flex-shrink: 0;
-            background: #FFFFFF;
-            border: 1.5px solid rgba(255, 255, 255, 0.22);
-            transition: border-radius 0.26s cubic-bezier(0.4, 0, 0.2, 1), border-color 0.26s ease, box-shadow 0.26s ease;
-        }
-
-        .sidebar-brand-text {
-            overflow: hidden;
-            white-space: nowrap;
-            max-width: 170px;
-            opacity: 1;
-            transition: max-width 0.26s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.18s ease;
-        }
-
-        .sidebar-brand-title {
-            font-size: 15px;
-            font-weight: 800;
-            letter-spacing: 0.04em;
-            color: #FFFFFF;
-            line-height: 1.2;
-        }
-
-        .sidebar-brand-sub {
-            font-size: 12px;
-            color: var(--sidebar-text-muted);
-            margin-top: 2px;
-        }
-
-        .sidebar-nav {
-            padding: 14px 12px;
-            flex: 1;
-            display: flex;
-            flex-direction: column;
-            gap: 6px;
-        }
-
-        .nav-item {
-            position: relative;
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            padding: 10px 14px;
-            border-radius: 8px;
-            color: var(--sidebar-text);
-            text-decoration: none;
-            font-size: 13.5px;
-            font-weight: 500;
-            border: none;
-            background: transparent;
-            width: 100%;
-            text-align: left;
-            cursor: pointer;
-            font-family: inherit;
-            transition: background 0.18s ease, color 0.18s ease, padding 0.26s cubic-bezier(0.4, 0, 0.2, 1), box-shadow 0.18s ease;
-        }
-
-        .nav-item-label {
-            display: inline-flex;
-            align-items: center;
-            gap: 11px;
-            min-width: 0;
-            transition: gap 0.26s cubic-bezier(0.4, 0, 0.2, 1);
-        }
-
-        .nav-item-text {
-            white-space: nowrap;
-            overflow: hidden;
-            max-width: 150px;
-            opacity: 1;
-            transition: max-width 0.26s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.18s ease;
-        }
-
-        .nav-icon {
-            width: 18px;
-            height: 18px;
-            flex-shrink: 0;
-            stroke: currentColor;
-            opacity: 0.92;
-        }
-
-        .nav-item:hover {
-            background: var(--sidebar-navy-hover);
-            color: #FFFFFF;
-        }
-
-        .nav-item.active {
-            background: #FFFFFF;
-            color: #0F2442;
-            font-weight: 700;
-            border-radius: 12px;
-            box-shadow: 0 6px 16px rgba(0, 0, 0, 0.12);
-        }
-
-        .nav-count {
-            font-size: 11px;
-            font-weight: 700;
-            padding: 2px 8px;
-            border-radius: 999px;
-            background: rgba(255, 255, 255, 0.14);
-            color: #FFFFFF;
-            white-space: nowrap;
-            overflow: hidden;
-            max-width: 48px;
-            opacity: 1;
-            flex-shrink: 0;
-            transition: max-width 0.26s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.18s ease, padding 0.26s ease;
-        }
-
-        .nav-item.active .nav-count {
-            background: #FFF7ED;
-            color: var(--primary);
-        }
-
-        /* ================= MAIN WRAPPER & TOPBAR ================= */
-        .main-wrapper {
-            flex: 1;
-            margin-left: calc(var(--sidebar-w) + 28px);
-            min-width: 0;
-            display: flex;
-            flex-direction: column;
-            transition: margin-left 0.26s cubic-bezier(0.4, 0, 0.2, 1);
-        }
-
-        @media (min-width: 1025px) {
-            body.sidebar-collapsed .sidebar {
-                width: var(--sidebar-collapsed-w);
-            }
-
-            body.sidebar-collapsed .sidebar-edge-toggle {
-                left: calc(var(--sidebar-collapsed-w) + 3px);
-            }
-
-            body.sidebar-collapsed .main-wrapper {
-                margin-left: calc(var(--sidebar-collapsed-w) + 28px);
-            }
-
-            body.sidebar-collapsed .sidebar-brand {
-                gap: 0;
-            }
-
-            body.sidebar-collapsed .sidebar-logo {
-                border-radius: 50%;
-                border-color: rgba(255, 255, 255, 0.35);
-                box-shadow: 0 4px 12px rgba(0, 0, 0, 0.28);
-            }
-
-            body.sidebar-collapsed .sidebar-brand-text {
-                max-width: 0;
-                opacity: 0;
-                pointer-events: none;
-            }
-
-            body.sidebar-collapsed .nav-item {
-                padding: 10px 17px;
-            }
-
-            body.sidebar-collapsed .nav-item-label {
-                gap: 0;
-            }
-
-            body.sidebar-collapsed .nav-item-text {
-                max-width: 0;
-                opacity: 0;
-                pointer-events: none;
-            }
-
-            body.sidebar-collapsed .nav-count {
-                max-width: 0;
-                opacity: 0;
-                padding: 0;
-                margin: 0;
-                pointer-events: none;
-            }
-
-            /* Custom Tooltip on Collapsed Icons */
-            body.sidebar-collapsed .sidebar .nav-item[data-tooltip]::after,
-            body.sidebar-collapsed .sidebar .sidebar-brand[data-tooltip]::after {
-                content: attr(data-tooltip);
-                position: absolute;
-                left: calc(100% + 12px);
-                top: 50%;
-                transform: translateY(-50%) translateX(-4px);
-                background: #0F172A;
-                color: #F8FAFC;
-                border: 1px solid #334155;
-                padding: 6px 11px;
-                border-radius: 6px;
-                font-size: 12.5px;
-                font-weight: 600;
-                white-space: nowrap;
-                box-shadow: 0 10px 25px -5px rgba(2, 6, 23, 0.45);
-                opacity: 0;
-                visibility: hidden;
-                pointer-events: none;
-                z-index: 120;
-                transition: opacity 0.16s ease, transform 0.16s ease, visibility 0.16s ease;
-            }
-
-            body.sidebar-collapsed .sidebar .sidebar-brand[data-tooltip]::after {
-                left: calc(100% + 30px);
-            }
-
-            body.sidebar-collapsed .sidebar .nav-item[data-tooltip]:hover::after,
-            body.sidebar-collapsed .sidebar .nav-item[data-tooltip]:focus-visible::after,
-            body.sidebar-collapsed .sidebar .sidebar-brand[data-tooltip]:hover::after {
-                opacity: 1;
-                visibility: visible;
-                transform: translateY(-50%) translateX(0);
-            }
-        }
-
-        .topbar {
-            height: 58px;
-            background: var(--surface);
-            border-bottom: 1px solid var(--border);
-            padding: 0 28px 0 36px;
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            position: sticky;
-            top: 0;
-            z-index: 40;
-        }
-
-        .topbar-title {
-            font-size: 16px;
-            font-weight: 700;
-            color: var(--text-primary);
-        }
-
-        .page-content {
-            padding: 24px 28px 48px 36px;
-            max-width: 1360px;
-            width: 100%;
-            margin: 0 auto;
-        }
-
-        /* ================= BUTTONS ================= */
-        .btn {
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            gap: 6px;
-            padding: 8px 14px;
-            font-size: 13px;
-            font-weight: 600;
-            border-radius: 6px;
-            border: 1px solid transparent;
-            cursor: pointer;
-            text-decoration: none;
-            transition: background 0.15s ease, border-color 0.15s ease;
-            font-family: inherit;
-            line-height: 1.25;
-            white-space: nowrap;
-        }
-
-        .btn:disabled {
-            opacity: 0.55;
-            cursor: not-allowed;
-        }
-
-        .btn-sm {
-            padding: 5px 10px;
-            font-size: 12.5px;
-        }
-
-        .btn-primary {
-            background: var(--primary);
-            color: #FFFFFF;
-            border-color: var(--primary);
-        }
-        .btn-primary:hover:not(:disabled) {
-            background: var(--primary-hover);
-            border-color: var(--primary-hover);
-        }
-
-        .btn-edit {
-            background: var(--edit-bg);
-            color: var(--edit);
-            border-color: var(--edit-border);
-        }
-        .btn-edit:hover:not(:disabled) {
-            background: #DBEAFE;
-        }
-
-        .btn-danger {
-            background: var(--danger-bg);
-            color: var(--danger);
-            border-color: var(--danger-border);
-        }
-        .btn-danger:hover:not(:disabled) {
+        .cat-chip-remove:hover {
+            color: #B91C1C;
             background: #FEE2E2;
         }
-
-        .btn-success {
-            background: var(--success-bg);
-            color: var(--success);
-            border-color: var(--success-border);
-        }
-        .btn-success:hover:not(:disabled) {
-            background: #DCFCE7;
-        }
-
-        .btn-neutral {
-            background: var(--surface);
-            color: var(--text-secondary);
-            border-color: var(--border-strong);
-        }
-        .btn-neutral:hover:not(:disabled) {
+        .multi-cat-box {
+            border: 1px solid var(--border);
+            border-radius: 14px;
             background: var(--surface-subtle);
-            color: var(--text-primary);
-        }
-
-        /* ================= ALERTS ================= */
-        .alert {
-            padding: 12px 16px;
-            border-radius: 8px;
-            margin-bottom: 18px;
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 12px;
-            font-size: 13.5px;
-            font-weight: 500;
-        }
-
-        .alert-success {
-            background: var(--success-bg);
-            border: 1px solid var(--success-border);
-            color: var(--success);
-        }
-
-        .alert-danger {
-            background: var(--danger-bg);
-            border: 1px solid var(--danger-border);
-            color: var(--danger);
-        }
-
-        .alert-close {
-            background: none;
-            border: none;
-            color: inherit;
-            cursor: pointer;
-            font-size: 18px;
-            line-height: 1;
-            padding: 0 4px;
-        }
-
-        /* ================= MODERN BENTO SUMMARY METRICS (SHARED WITH /admin/cats) ================= */
-        .stats-grid {
-            display: grid;
-            grid-template-columns: repeat(4, minmax(0, 1fr));
-            gap: 14px;
-            margin-bottom: 20px;
-        }
-
-        .stat-item {
-            position: relative;
-            overflow: hidden;
-            background: linear-gradient(145deg, #FFFFFF 0%, #FFF7ED 100%);
-            border: 1px solid #FED7AA;
-            border-radius: 18px;
-            padding: 16px 18px 18px;
-            text-decoration: none;
-            color: inherit;
+            padding: 12px 14px;
             display: flex;
             flex-direction: column;
             gap: 10px;
-            box-shadow: 0 4px 20px rgba(15, 36, 66, 0.05);
-            transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
-            --card-accent: #EA580C;
-            --chip-bg: #FFEDD5;
         }
-
-        .stat-item.stat-card-green {
-            background: linear-gradient(145deg, #FFFFFF 0%, #E8FBF1 100%);
-            border-color: #A7F3D0;
-            --card-accent: #15803D;
-            --chip-bg: #DCFCE7;
-        }
-
-        .stat-item.stat-card-amber {
-            background: linear-gradient(145deg, #FFFFFF 0%, #FFFBEB 100%);
-            border-color: #FDE68A;
-            --card-accent: #B45309;
-            --chip-bg: #FEF3C7;
-        }
-
-        .stat-item.stat-card-slate {
-            background: linear-gradient(145deg, #FFFFFF 0%, #F1F5F9 100%);
-            border-color: #CBD5E1;
-            --card-accent: #475569;
-            --chip-bg: #E2E8F0;
-        }
-
-        .stat-item:hover {
-            transform: translateY(-2px);
-            box-shadow: 0 10px 24px rgba(15, 36, 66, 0.09);
-        }
-
-        .stat-item.active {
-            box-shadow: 0 0 0 2px var(--primary), 0 8px 20px rgba(234, 88, 12, 0.12);
-        }
-
-        .stat-icon-chip {
-            position: relative;
-            z-index: 2;
-            width: 34px;
-            height: 34px;
-            border-radius: 10px;
-            background: var(--chip-bg);
-            color: var(--card-accent);
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-        }
-
-        .stat-icon-chip svg {
-            width: 18px;
-            height: 18px;
-        }
-
-        .stat-body {
-            position: relative;
-            z-index: 2;
-        }
-
-        .stat-label {
-            font-size: 12.5px;
-            font-weight: 600;
-            color: var(--text-secondary);
-            margin-top: 3px;
-            display: block;
-        }
-
-        .stat-value {
-            font-size: 28px;
-            font-weight: 800;
-            letter-spacing: -0.03em;
-            color: var(--text-primary);
-            line-height: 1.1;
-            display: block;
-        }
-
-        .stat-watermark {
-            position: absolute;
-            right: -10px;
-            bottom: -14px;
-            width: 78px;
-            height: 78px;
-            color: var(--card-accent);
-            opacity: 0.32;
-            pointer-events: none;
-            transform: rotate(-16deg);
-            transition: transform 0.2s ease, opacity 0.2s ease;
-        }
-
-        .stat-item:hover .stat-watermark {
-            opacity: 0.45;
-            transform: rotate(-10deg) scale(1.05);
-        }
-
-        /* ================= MAIN PANEL & TOOLBAR ================= */
-        .panel {
-            background: var(--surface);
-            border: 1px solid var(--border);
-            border-radius: 18px;
-            overflow: hidden;
-            box-shadow: 0 4px 20px rgba(15, 36, 66, 0.05);
-        }
-
-        .toolbar {
-            padding: 14px 18px;
-            border-bottom: 1px solid var(--border);
+        .multi-cat-header {
             display: flex;
             align-items: center;
             justify-content: space-between;
-            gap: 12px;
+            gap: 8px;
             flex-wrap: wrap;
         }
-
-        .toolbar-filters {
+        .multi-cat-count {
+            font-size: 11.5px;
+            font-weight: 700;
+            color: var(--primary-hover);
+            background: var(--primary-soft);
+            border: 1px solid var(--primary-border);
+            padding: 2px 10px;
+            border-radius: 999px;
+        }
+        .multi-cat-search {
+            height: 36px;
+            font-size: 12.5px;
+            background: var(--surface);
+        }
+        .multi-cat-list {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(185px, 1fr));
+            gap: 7px;
+            max-height: 170px;
+            overflow-y: auto;
+            padding-right: 4px;
+        }
+        .multi-cat-option {
             display: flex;
             align-items: center;
             gap: 8px;
-            flex: 1;
-            min-width: 260px;
-        }
-
-        .input-control, .select-control {
-            padding: 8px 12px;
-            border: 1px solid var(--border-strong);
-            border-radius: 10px;
-            font-size: 13px;
-            font-family: inherit;
-            color: var(--text-primary);
-            background: var(--surface);
-            outline: none;
-        }
-
-        .select-control {
-            appearance: none;
-            -webkit-appearance: none;
-            padding-right: 36px;
-            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2364748B' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
-            background-repeat: no-repeat;
-            background-position: right 12px center;
-            background-size: 15px 15px;
-            cursor: pointer;
-        }
-
-        .input-control:focus, .select-control:focus {
-            border-color: var(--primary);
-        }
-
-        .input-search {
-            width: 280px;
-            max-width: 100%;
-        }
-
-        /* ================= TABLES ================= */
-        .table-scroll {
-            overflow-x: auto;
-        }
-
-        table.data-table {
-            width: 100%;
-            border-collapse: collapse;
-            text-align: left;
-        }
-
-        table.data-table th {
-            padding: 11px 16px;
-            font-size: 12px;
-            font-weight: 600;
-            color: var(--text-secondary);
-            background: var(--surface-subtle);
-            border-bottom: 1px solid var(--border);
-            white-space: nowrap;
-        }
-
-        table.data-table td {
-            padding: 12px 16px;
-            border-bottom: 1px solid var(--border);
-            vertical-align: middle;
-            font-size: 13.5px;
-        }
-
-        table.data-table tbody tr:last-child td {
-            border-bottom: none;
-        }
-
-        table.data-table tbody tr:hover {
-            background: #FAFBFD;
-        }
-
-        .spot-code {
-            font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-            font-size: 12.5px;
-            font-weight: 600;
-            color: var(--text-primary);
-        }
-
-        /* Simple Status Labels (No Decorative Dots) */
-        .status-label {
-            display: inline-block;
-            padding: 2px 8px;
-            border-radius: 4px;
-            font-size: 12px;
-            font-weight: 600;
-            white-space: nowrap;
-        }
-
-        .status-active {
-            background: var(--success-bg);
-            color: var(--success);
-        }
-
-        .status-temp {
-            background: var(--warning-bg);
-            color: var(--warning);
-        }
-
-        .status-inactive {
-            background: #F1F5F9;
-            color: #475569;
-        }
-
-        .status-rejected {
-            background: var(--danger-bg);
-            color: var(--danger);
-        }
-
-        .row-actions {
-            display: flex;
-            align-items: center;
-            gap: 6px;
-            flex-wrap: nowrap;
-        }
-
-        /* Cat Dropdown in Table (Point 4) */
-        .cat-dropdown {
-            min-width: 185px;
-            max-width: 220px;
-            padding: 5px 9px;
-            font-size: 12.5px;
-            border: 1px solid var(--border-strong);
-            border-radius: 6px;
-            background: var(--surface);
-            color: var(--text-primary);
-            cursor: pointer;
-        }
-
-        .cat-dropdown:focus {
-            border-color: var(--primary);
-            outline: none;
-        }
-
-        .table-footer {
-            padding: 12px 18px;
-            background: var(--surface-subtle);
-            border-top: 1px solid var(--border);
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            font-size: 12.5px;
-            color: var(--text-muted);
-        }
-
-        /* ================= MODALS ================= */
-        .modal-backdrop {
-            display: none;
-            position: fixed;
-            inset: 0;
-            background: rgba(15, 23, 42, 0.45);
-            z-index: 100;
-            align-items: center;
-            justify-content: center;
-            padding: 16px;
-        }
-
-        .modal-backdrop.open {
-            display: flex;
-        }
-
-        .modal-box {
-            background: var(--surface);
+            padding: 6px 10px;
             border-radius: 10px;
             border: 1px solid var(--border);
-            width: 100%;
-            max-width: 780px;
-            max-height: 90vh;
-            display: flex;
-            flex-direction: column;
-            box-shadow: 0 20px 40px -15px rgba(15, 23, 42, 0.2);
-            overflow: hidden;
-        }
-
-        .modal-box.modal-sm {
-            max-width: 540px;
-        }
-
-        .modal-form-flex {
-            display: flex;
-            flex-direction: column;
-            flex: 1;
-            min-height: 0;
-            overflow: hidden;
-        }
-
-        .modal-header {
-            padding: 15px 20px;
-            border-bottom: 1px solid var(--border);
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            flex-shrink: 0;
-        }
-
-        .modal-header h3 {
-            font-size: 15.5px;
-            font-weight: 700;
-            color: var(--text-primary);
-        }
-
-        .btn-icon-close {
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            width: 34px;
-            height: 34px;
-            border-radius: 6px;
-            border: 1px solid var(--border-strong);
             background: var(--surface);
-            color: var(--text-secondary);
             cursor: pointer;
-            padding: 0;
-            flex-shrink: 0;
-            transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
-        }
-
-        .btn-icon-close:hover {
-            background: var(--surface-subtle);
-            color: var(--text-primary);
-            border-color: var(--text-muted);
-        }
-
-        .btn-icon-only {
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            width: 32px;
-            height: 32px;
-            border-radius: 6px;
-            border: 1px solid var(--border-strong);
-            background: var(--surface);
-            color: var(--text-secondary);
-            cursor: pointer;
-            padding: 0;
-            flex-shrink: 0;
-            transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease, transform 0.15s ease;
-        }
-
-        .btn-icon-only:hover {
-            background: var(--surface-subtle);
-            color: var(--primary);
-            border-color: var(--primary);
-        }
-
-        .btn-icon-only:active {
-            transform: scale(0.96);
-        }
-
-        .modal-body {
-            padding: 18px 20px;
-            overflow-y: auto;
-            flex: 1;
-            min-height: 0;
-        }
-
-        .modal-footer {
-            padding: 13px 20px;
-            border-top: 1px solid var(--border);
-            background: var(--surface-subtle);
-            display: flex;
-            align-items: center;
-            justify-content: flex-end;
-            gap: 8px;
-            flex-shrink: 0;
-        }
-
-        .form-grid {
-            display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 14px;
-        }
-
-        .form-group {
-            display: flex;
-            flex-direction: column;
-            gap: 5px;
-        }
-
-        .form-group.full {
-            grid-column: 1 / -1;
-        }
-
-        .form-label {
             font-size: 12.5px;
-            font-weight: 600;
-            color: var(--text-secondary);
+            transition: border-color 0.14s ease, background-color 0.14s ease;
+            user-select: none;
+        }
+        .multi-cat-option:hover {
+            border-color: var(--primary-border);
+            background: #FFFBF5;
+        }
+        .multi-cat-option.is-checked {
+            border-color: var(--primary);
+            background: var(--primary-soft);
+        }
+        .multi-cat-option input[type="checkbox"] {
+            accent-color: var(--primary);
+            width: 15px;
+            height: 15px;
+            margin: 0;
+            cursor: pointer;
+            flex-shrink: 0;
+        }
+        .detail-cats-wrap {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            margin-top: 4px;
         }
 
         #spotPickerMap {
             width: 100%;
             height: 260px;
-            border-radius: 6px;
+            border-radius: 12px;
             border: 1px solid var(--border-strong);
         }
 
@@ -911,71 +213,123 @@
             align-items: center;
             justify-content: space-between;
             gap: 12px;
-            padding: 9px 12px;
+            flex-wrap: wrap;
+            padding: 10px 14px;
             background: var(--surface-subtle);
             border: 1px solid var(--border);
-            border-radius: 6px;
+            border-radius: 10px;
             font-size: 12.5px;
-            margin-top: 6px;
+            margin-top: 8px;
         }
 
-        .area-identified-tag {
-            font-weight: 600;
-            color: var(--sidebar-navy);
+        .area-identified-tag { font-weight: 700; color: var(--primary-hover); }
+
+        .tab-section { display: none; }
+        .tab-section.active { display: block; }
+
+        .audit-filter-form {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            align-items: center;
         }
 
-        .tab-section {
-            display: none;
+        .audit-filter-form .select-control,
+        .audit-filter-form .input-control {
+            height: 34px;
+            font-size: 12.5px;
+            padding-top: 0;
+            padding-bottom: 0;
+            width: auto;
         }
-        .tab-section.active {
+
+        .setting-card {
+            background: var(--surface-subtle);
+            border: 1px solid var(--border);
+            border-radius: 14px;
+            padding: 16px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .setting-card .input-control { background: var(--surface); }
+
+        /* ================= REVIEW QUEUE RISK HIGHLIGHT ================= */
+        .data-table tbody tr.row-flagged td {
+            background: #FEF2F2;
+        }
+        .data-table tbody tr.row-flagged td:first-child {
+            box-shadow: inset 4px 0 0 #DC2626;
+        }
+        .data-table tbody tr.row-flagged:hover td {
+            background: #FEE2E2;
+        }
+        .flag-badges-row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 5px;
+            margin-top: 5px;
+        }
+        .flag-pill-danger {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            padding: 2px 8px;
+            border-radius: 999px;
+            font-size: 11px;
+            font-weight: 700;
+            background: #FEE2E2;
+            color: #B91C1C;
+            border: 1px solid #FECACA;
+        }
+        .flag-pill-appeal {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            padding: 2px 8px;
+            border-radius: 999px;
+            font-size: 11px;
+            font-weight: 700;
+            background: #FEF3C7;
+            color: #B45309;
+            border: 1px solid #FDE68A;
+        }
+
+        .upload-dropcard {
+            border: 1px dashed var(--border-strong);
+            border-radius: 12px;
+            padding: 12px 14px;
+            background: var(--surface-subtle);
+        }
+
+        .detail-spot-photo {
+            width: 100%;
+            max-height: 210px;
+            object-fit: cover;
+            border-radius: 14px;
+            border: 1px solid var(--border);
             display: block;
         }
 
-        .detail-dl {
-            display: grid;
-            grid-template-columns: 145px 1fr;
-            row-gap: 10px;
-            column-gap: 12px;
-            font-size: 13.5px;
+        .detail-spot-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            flex-wrap: wrap;
+            padding: 14px 16px;
+            border-radius: 14px;
+            background: linear-gradient(135deg, #FFFFFF 0%, #FFF7ED 100%);
+            border: 1px solid var(--primary-border);
         }
 
-        .detail-dl dt {
-            color: var(--text-muted);
-        }
-
-        .detail-dl dd {
-            color: var(--text-primary);
-            font-weight: 500;
-        }
-
-        @media (max-width: 1024px) {
-            .sidebar {
-                transform: translateX(-100%);
-            }
-            .sidebar.mobile-open {
-                transform: translateX(0);
-            }
-            .sidebar-edge-toggle {
-                left: 0;
-            }
-            .sidebar.mobile-open + .sidebar-edge-toggle {
-                left: var(--sidebar-w);
-            }
-            .main-wrapper {
-                margin-left: 0 !important;
-            }
-        }
-
-        @media (max-width: 768px) {
-            .stats-grid {
-                grid-template-columns: repeat(2, minmax(0, 1fr));
-            }
-            .form-grid {
-                grid-template-columns: 1fr;
-            }
-            .page-content {
-                padding: 18px 16px 36px 28px;
-            }
+        .clamp-2 {
+            display: -webkit-box;
+            -webkit-line-clamp: 2;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+            max-width: 260px;
         }
     </style>
 </head>
@@ -986,137 +340,43 @@
     $inactiveCount = (int) ($statusCounts['INACTIVE'] ?? 0);
     $pendingCount = $pendingActivities->count();
 
-    $actionLabels = [
-        'CREATED' => 'Spot Ditambahkan',
-        'UPDATED' => 'Spot Diperbarui',
-        'DEACTIVATED' => 'Spot Dinonaktifkan',
-        'REACTIVATED' => 'Spot Diaktifkan Kembali',
-        'MARKED_UNAVAILABLE' => 'Spot Ditutup Sementara',
-        'QR_REGENERATED' => 'Token QR Diperbarui',
-        'SPOT_CREATED' => 'Spot Ditambahkan',
-        'SPOT_UPDATED' => 'Spot Diperbarui',
-        'SPOT_STATUS_CHANGED' => 'Status Spot Diubah',
-        'SPOT_LOCATION_CHANGED' => 'Lokasi Spot Diubah',
-        'SPOT_LOCATION_AND_STATUS_CHANGED' => 'Lokasi & Status Diubah',
-        'SPOT_QR_REGENERATED' => 'Token QR Diperbarui',
-        'FEEDING_REVIEW_APPROVED' => 'Review Disetujui',
-        'FEEDING_REVIEW_REJECTED' => 'Review Ditolak',
+    $statusLabels = [
+        'ACTIVE' => 'Aktif',
+        'TEMPORARILY_UNAVAILABLE' => 'Sementara Tutup',
+        'INACTIVE' => 'Nonaktif',
     ];
+    $selectedStatus = $filters['status'] ?? '';
+    $selectedStatusLabel = $selectedStatus !== '' ? ($statusLabels[$selectedStatus] ?? $selectedStatus) : 'Semua Status';
+    $hasSpotFilters = !empty($filters['search']) || $selectedStatus !== '';
+
+    $spotActionLabels = [
+        'CREATED' => 'Ditambah',
+        'UPDATED' => 'Diubah',
+        'DEACTIVATED' => 'Dinonaktifkan',
+        'REACTIVATED' => 'Diaktifkan kembali',
+        'MARKED_UNAVAILABLE' => 'Sementara tidak tersedia',
+        'QR_REGENERATED' => 'QR diganti',
+    ];
+    $sFilters = $spotHistoryFilters ?? [];
+    $rFilters = $reviewHistoryFilters ?? [];
 @endphp
 
-    <!-- DARK NAVY COLLAPSIBLE SIDEBAR (ICON-ONLY WHEN COLLAPSED) -->
-    <aside class="sidebar" id="appSidebar">
-        <div class="sidebar-brand" data-tooltip="MEOWTOPIA — Admin Portal">
-            <img src="/api/v1/feeding/assets/logo.jpg" alt="Meowtopia" class="sidebar-logo">
-            <div class="sidebar-brand-text">
-                <div class="sidebar-brand-title">MEOWTOPIA</div>
-                <div class="sidebar-brand-sub">Admin Portal</div>
-            </div>
-        </div>
+    @include('admin.partials.sidebar', [
+        'activeNav' => $activeTab,
+    ])
 
-        <nav class="sidebar-nav">
-            @if(auth()->user()?->can('cat.edit') || auth()->user()?->can('cat.curate'))
-            <a href="/admin/cats" class="nav-item" style="text-decoration: none;" data-tooltip="Katalog Kucing" aria-label="Katalog Kucing">
-                <span class="nav-item-label">
-                    <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                        <circle cx="11" cy="4" r="2"/>
-                        <circle cx="18" cy="8" r="2"/>
-                        <circle cx="20" cy="16" r="2"/>
-                        <path d="M9 10a5 5 0 0 1 5 5v3.5a3.5 3.5 0 0 1-6.84 1.045Q6.52 17.48 4.46 16.84A3.5 3.5 0 0 1 5.5 10Z"/>
-                    </svg>
-                    <span class="nav-item-text">Katalog Kucing</span>
-                </span>
-                <span class="nav-count">{{ \App\Modules\Cat\Models\Cat::count() }}</span>
-            </a>
-            @endif
-
-            @if($canManageSpots)
-            <button type="button" class="nav-item {{ $activeTab === 'spots' ? 'active' : '' }}" id="navBtn-spots" onclick="switchTab('spots')" data-tooltip="Lokasi Feeding Spot ({{ $allSpotsCount }})" aria-label="Lokasi Feeding Spot">
-                <span class="nav-item-label">
-                    <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                        <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/>
-                        <circle cx="12" cy="10" r="3"/>
-                    </svg>
-                    <span class="nav-item-text">Lokasi Feeding Spot</span>
-                </span>
-                <span class="nav-count">{{ $allSpotsCount }}</span>
-            </button>
-            @endif
-
-            @if($canReview)
-            <button type="button" class="nav-item {{ $activeTab === 'reviews' ? 'active' : '' }}" id="navBtn-reviews" onclick="switchTab('reviews')" data-tooltip="Antrean Review ({{ $pendingCount }})" aria-label="Antrean Review">
-                <span class="nav-item-label">
-                    <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                        <rect width="8" height="4" x="8" y="2" rx="1" ry="1"/>
-                        <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/>
-                        <path d="m9 14 2 2 4-4"/>
-                    </svg>
-                    <span class="nav-item-text">Antrean Review</span>
-                </span>
-                <span class="nav-count">{{ $pendingCount }}</span>
-            </button>
-            @endif
-
-            <button type="button" class="nav-item {{ $activeTab === 'audit' ? 'active' : '' }}" id="navBtn-audit" onclick="switchTab('audit')" data-tooltip="Riwayat Spot & Review" aria-label="Riwayat Spot dan Review">
-                <span class="nav-item-label">
-                    <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                        <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/>
-                        <path d="M3 3v5h5"/>
-                        <path d="M12 7v5l4 2"/>
-                    </svg>
-                    <span class="nav-item-text">Riwayat Spot &amp; Review</span>
-                </span>
-                <span class="nav-count">{{ $spotHistoryCount + $reviewHistoryCount }}</span>
-            </button>
-
-            @if($canManageSpots)
-            <button type="button" class="nav-item {{ $activeTab === 'settings' ? 'active' : '' }}" id="navBtn-settings" onclick="switchTab('settings')" data-tooltip="Pengaturan Feeding Spot" aria-label="Pengaturan Feeding Spot">
-                <span class="nav-item-label">
-                    <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                        <circle cx="12" cy="12" r="3"/>
-                        <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/>
-                    </svg>
-                    <span class="nav-item-text">Pengaturan</span>
-                </span>
-            </button>
-            @endif
-        </nav>
-    </aside>
-
-    <!-- SIDEBAR EDGE TOGGLE -->
-    <button type="button" class="sidebar-edge-toggle" id="sidebarToggleBtn" onclick="toggleSidebar()" title="Toggle Sidebar" aria-label="Toggle Sidebar">&lt;</button>
-
-    <!-- MAIN CONTENT (NO GREEN CIRCLE DOT OR DECORATIVE TOPBAR BADGES) -->
     <div class="main-wrapper">
-        <header class="topbar">
-            <h1 class="topbar-title" id="topbarActiveTitle">
-                @if($activeTab === 'reviews')
-                    Antrean Review
-                @elseif($activeTab === 'audit')
-                    Riwayat Spot &amp; Review
-                @elseif($activeTab === 'settings')
-                    Pengaturan Feeding Spot
-                @else
-                    Lokasi Feeding Spot
-                @endif
-            </h1>
-            <form method="POST" action="/admin/feeding/logout">
-                @csrf
-                <button type="submit" class="btn btn-neutral btn-sm">Keluar ({{ auth()->user()->name }})</button>
-            </form>
-        </header>
-
         <main class="page-content">
             @if(request()->filled('notice'))
                 <div class="alert alert-success" id="noticeBanner">
-                    <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap;">
+                    <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
                         <span>{{ request()->query('notice') }}</span>
                         @if(request()->filled('regenerated_spot'))
-                            <a href="/admin/feeding/spots/{{ request()->query('regenerated_spot') }}/qr-sheet" target="_blank" class="btn btn-neutral btn-sm">
-                                Lihat &amp; Cetak QR Baru
+                            <a href="/admin/feeding/spots/{{ request()->query('regenerated_spot') }}/qr-download?format=pdf" download class="btn btn-primary btn-sm">
+                                Unduh QR Baru (PDF)
                             </a>
-                            <a href="/admin/feeding/spots/{{ request()->query('regenerated_spot') }}/qr-download?format=png" class="btn btn-primary btn-sm">
-                                Unduh QR Baru (PNG)
+                            <a href="/admin/feeding/spots/{{ request()->query('regenerated_spot') }}/qr-download?format=png" download class="btn btn-neutral btn-sm">
+                                Unduh QR (PNG)
                             </a>
                         @endif
                     </div>
@@ -1132,15 +392,34 @@
                             {{ implode(' ', $errors->all()) }}
                         @endif
                     </span>
-                    <button type="button" class="alert-close" onclick="this.closest('.alert').remove()">&times;</button>
+                    <button type="button" class="alert-close" onclick="this.closest('.alert').remove()" aria-label="Tutup">&times;</button>
                 </div>
             @endif
 
-            <!-- ================= TAB 1: LOKASI FEEDING SPOT ================= -->
+            <!-- ================= TAB 1: LOKASI FEEDING SPOT (WARM EDITORIAL THEME) ================= -->
             @if($canManageSpots)
             <section id="tabSection-spots" class="tab-section {{ $activeTab === 'spots' ? 'active' : '' }}">
-                <div class="stats-grid">
-                    <a href="/admin/feeding?tab=spots" class="stat-item {{ empty($filters['status']) ? 'active' : '' }}">
+                <section class="bento-hero bento-hero--spots">
+                    <svg class="bento-hero-watermark" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                        <path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7Zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5Z"/>
+                    </svg>
+                    <div class="bento-hero-left">
+                        <h1 class="bento-hero-title">Lokasi Feeding Spot</h1>
+                        <p class="bento-hero-sub">Kelola titik pakan resmi kampus, daftar kucing terkait, dan lembar QR spot.</p>
+                    </div>
+                    <div class="bento-hero-actions">
+                        <a href="/admin/feeding/qr-sheet" target="_blank" class="btn btn-neutral">
+                            Cetak Semua QR
+                        </a>
+                        <button type="button" class="btn btn-emerald" onclick="openCreateSpotModal()">
+                            + Tambah Feeding Spot
+                        </button>
+                    </div>
+                </section>
+
+                <!-- CONTEXTUAL STAT CARDS -->
+                <div class="stats-grid stats-grid-4">
+                    <a href="/admin/feeding?tab=spots" class="stat-item stat-card-orange {{ empty($selectedStatus) ? 'active' : '' }}">
                         <span class="stat-icon-chip">
                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>
                         </span>
@@ -1149,10 +428,10 @@
                             <span class="stat-label">Total Spot</span>
                         </div>
                         <svg class="stat-watermark" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                            <circle cx="7" cy="9" r="2.2"/><circle cx="11.5" cy="6" r="2.2"/><circle cx="16.5" cy="8" r="2.2"/><circle cx="19" cy="12.5" r="2"/><path d="M12.2 11c-3.2 0-5.9 2.7-5.9 5.4 0 2 1.5 3.4 3.4 3.4 1 0 1.8-.3 2.5-.3s1.5.3 2.6.3c1.9 0 3.3-1.4 3.3-3.4 0-2.7-2.7-5.4-5.9-5.4Z"/>
+                            <path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7Zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5Z"/>
                         </svg>
                     </a>
-                    <a href="/admin/feeding?tab=spots&status=ACTIVE" class="stat-item stat-card-green {{ ($filters['status'] ?? '') === 'ACTIVE' ? 'active' : '' }}">
+                    <a href="/admin/feeding?tab=spots&status=ACTIVE" class="stat-item stat-card-green {{ $selectedStatus === 'ACTIVE' ? 'active' : '' }}">
                         <span class="stat-icon-chip">
                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
                         </span>
@@ -1160,11 +439,11 @@
                             <span class="stat-value">{{ $activeCount }}</span>
                             <span class="stat-label">Aktif</span>
                         </div>
-                        <svg class="stat-watermark" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                            <circle cx="7" cy="9" r="2.2"/><circle cx="11.5" cy="6" r="2.2"/><circle cx="16.5" cy="8" r="2.2"/><circle cx="19" cy="12.5" r="2"/><path d="M12.2 11c-3.2 0-5.9 2.7-5.9 5.4 0 2 1.5 3.4 3.4 3.4 1 0 1.8-.3 2.5-.3s1.5.3 2.6.3c1.9 0 3.3-1.4 3.3-3.4 0-2.7-2.7-5.4-5.9-5.4Z"/>
+                        <svg class="stat-watermark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/>
                         </svg>
                     </a>
-                    <a href="/admin/feeding?tab=spots&status=TEMPORARILY_UNAVAILABLE" class="stat-item stat-card-amber {{ ($filters['status'] ?? '') === 'TEMPORARILY_UNAVAILABLE' ? 'active' : '' }}">
+                    <a href="/admin/feeding?tab=spots&status=TEMPORARILY_UNAVAILABLE" class="stat-item stat-card-amber {{ $selectedStatus === 'TEMPORARILY_UNAVAILABLE' ? 'active' : '' }}">
                         <span class="stat-icon-chip">
                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="10" y1="15" x2="10" y2="9"/><line x1="14" y1="15" x2="14" y2="9"/></svg>
                         </span>
@@ -1172,11 +451,11 @@
                             <span class="stat-value">{{ $tempCount }}</span>
                             <span class="stat-label">Sementara Tutup</span>
                         </div>
-                        <svg class="stat-watermark" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                            <circle cx="7" cy="9" r="2.2"/><circle cx="11.5" cy="6" r="2.2"/><circle cx="16.5" cy="8" r="2.2"/><circle cx="19" cy="12.5" r="2"/><path d="M12.2 11c-3.2 0-5.9 2.7-5.9 5.4 0 2 1.5 3.4 3.4 3.4 1 0 1.8-.3 2.5-.3s1.5.3 2.6.3c1.9 0 3.3-1.4 3.3-3.4 0-2.7-2.7-5.4-5.9-5.4Z"/>
+                        <svg class="stat-watermark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <circle cx="12" cy="12" r="10"/><line x1="10" y1="15" x2="10" y2="9"/><line x1="14" y1="15" x2="14" y2="9"/>
                         </svg>
                     </a>
-                    <a href="/admin/feeding?tab=spots&status=INACTIVE" class="stat-item stat-card-slate {{ ($filters['status'] ?? '') === 'INACTIVE' ? 'active' : '' }}">
+                    <a href="/admin/feeding?tab=spots&status=INACTIVE" class="stat-item stat-card-slate {{ $selectedStatus === 'INACTIVE' ? 'active' : '' }}">
                         <span class="stat-icon-chip">
                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="4.93" y1="4.93" x2="19.07" y2="19.07"/></svg>
                         </span>
@@ -1184,214 +463,281 @@
                             <span class="stat-value">{{ $inactiveCount }}</span>
                             <span class="stat-label">Nonaktif</span>
                         </div>
-                        <svg class="stat-watermark" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                            <circle cx="7" cy="9" r="2.2"/><circle cx="11.5" cy="6" r="2.2"/><circle cx="16.5" cy="8" r="2.2"/><circle cx="19" cy="12.5" r="2"/><path d="M12.2 11c-3.2 0-5.9 2.7-5.9 5.4 0 2 1.5 3.4 3.4 3.4 1 0 1.8-.3 2.5-.3s1.5.3 2.6.3c1.9 0 3.3-1.4 3.3-3.4 0-2.7-2.7-5.4-5.9-5.4Z"/>
+                        <svg class="stat-watermark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <circle cx="12" cy="12" r="10"/><line x1="4.93" y1="4.93" x2="19.07" y2="19.07"/>
                         </svg>
                     </a>
                 </div>
 
                 <div class="panel">
-                    <div class="toolbar">
-                        <form method="GET" action="/admin/feeding" class="toolbar-filters">
-                            <input type="hidden" name="tab" value="spots">
-                            <input
-                                type="text"
-                                name="search"
-                                value="{{ $filters['search'] ?? '' }}"
-                                placeholder="Cari nama atau kode spot..."
-                                class="input-control input-search"
-                            >
-                            <select name="status" class="select-control">
-                                <option value="">Semua Status</option>
-                                <option value="ACTIVE" {{ ($filters['status'] ?? '') === 'ACTIVE' ? 'selected' : '' }}>Aktif</option>
-                                <option value="TEMPORARILY_UNAVAILABLE" {{ ($filters['status'] ?? '') === 'TEMPORARILY_UNAVAILABLE' ? 'selected' : '' }}>Sementara Tutup</option>
-                                <option value="INACTIVE" {{ ($filters['status'] ?? '') === 'INACTIVE' ? 'selected' : '' }}>Nonaktif</option>
-                            </select>
-                            <button type="submit" class="btn btn-neutral">Cari</button>
-                            @if(!empty($filters['search']) || !empty($filters['status']))
-                                <a href="/admin/feeding?tab=spots" class="btn btn-neutral">Reset</a>
-                            @endif
-                        </form>
+                    <form method="GET" action="/admin/feeding" id="spotFilterForm" class="toolbar">
+                        <input type="hidden" name="tab" value="spots">
+                        <div class="filter-row">
+                            <div class="search-wrap" id="spotSearchWrap">
+                                <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+                                <input
+                                    type="text"
+                                    name="search"
+                                    id="spotSearchInput"
+                                    value="{{ $filters['search'] ?? '' }}"
+                                    placeholder="Cari nama atau kode spot..."
+                                    class="input input-search"
+                                    autocomplete="off"
+                                >
+                            </div>
 
-                        <div class="row-actions">
-                            <a href="/admin/feeding/qr-sheet" target="_blank" class="btn btn-neutral">
-                                Cetak Semua QR
-                            </a>
-                            <button type="button" class="btn btn-primary" onclick="openCreateSpotModal()">
-                                + Tambah Feeding Spot
-                            </button>
+                            <div class="custom-dd {{ $selectedStatus !== '' ? 'has-value' : '' }}" data-dd="status">
+                                <input type="hidden" name="status" value="{{ $selectedStatus }}">
+                                <button type="button" class="custom-dd-trigger" aria-haspopup="listbox" aria-expanded="false">
+                                    <span class="custom-dd-label">{{ $selectedStatusLabel }}</span>
+                                    <svg class="custom-dd-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+                                </button>
+                                <div class="custom-dd-menu" role="listbox">
+                                    <button type="button" class="custom-dd-option {{ $selectedStatus === '' ? 'selected' : '' }}" data-value="">
+                                        <span>Semua Status</span>
+                                    </button>
+                                    @foreach($statusLabels as $sk => $sv)
+                                        <button type="button" class="custom-dd-option {{ $selectedStatus === $sk ? 'selected' : '' }}" data-value="{{ $sk }}">
+                                            <span>{{ $sv }}</span>
+                                        </button>
+                                    @endforeach
+                                </div>
+                            </div>
                         </div>
-                    </div>
 
-                    <div class="table-scroll">
-                        <table class="data-table">
-                            <thead>
-                                <tr>
-                                    <th>Kode</th>
-                                    <th>Nama Lokasi</th>
-                                    <th>Area Kampus</th>
-                                    <th>Informasi Kucing</th>
-                                    <th>Status</th>
-                                    <th>Aksi</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                @forelse($spots as $spot)
-                                    @php
-                                        $selectedCatId = !empty($spot['cats'][0]['id']) ? $spot['cats'][0]['id'] : '';
-                                    @endphp
+                        <div id="spotResetSlot">
+                            @if($hasSpotFilters)
+                                <a href="/admin/feeding?tab=spots" class="btn btn-neutral btn-sm">Reset</a>
+                            @endif
+                        </div>
+                    </form>
+
+                    <div id="spotTableRegion">
+                        <div class="table-scroll">
+                            <table class="data-table">
+                                <thead>
                                     <tr>
-                                        <td>
-                                            <span class="spot-code">{{ $spot['code'] }}</span>
-                                        </td>
-                                        <td>
-                                            <div style="display: flex; align-items: center; gap: 10px;">
-                                                @if(!empty($spot['image_url']))
-                                                    <img src="{{ $spot['image_url'] }}" alt="Foto {{ $spot['name'] }}" style="width: 40px; height: 40px; border-radius: 6px; object-fit: cover; border: 1px solid var(--border); flex-shrink: 0;">
-                                                @endif
-                                                <div>
-                                                    <div style="font-weight: 600; color: var(--text-primary);">{{ $spot['name'] }}</div>
-                                                    @if(!empty($spot['description']))
-                                                        <div style="font-size: 12px; color: var(--text-muted); margin-top: 1px;">{{ $spot['description'] }}</div>
+                                        <th>Spot</th>
+                                        <th>Kucing Terkait</th>
+                                        <th>Status</th>
+                                        <th style="width: 175px;">Aksi</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @forelse($spots as $spot)
+                                        @php
+                                            $linkedCats = is_array($spot['cats'] ?? null) ? $spot['cats'] : [];
+                                            $linkedCatIds = array_column($linkedCats, 'id');
+                                        @endphp
+                                        <tr>
+                                            <td>
+                                                <div class="spot-cell">
+                                                    @if(!empty($spot['image_url']))
+                                                        <img src="{{ $spot['image_url'] }}" alt="Foto {{ $spot['name'] }}" class="spot-thumb">
+                                                    @else
+                                                        <span class="spot-thumb-fallback" aria-hidden="true">
+                                                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>
+                                                        </span>
+                                                    @endif
+                                                    <div style="min-width: 0;">
+                                                        <div class="spot-name">{{ $spot['name'] }}</div>
+                                                        <div class="spot-code" style="color: var(--text-muted); margin-top: 2px;">{{ $spot['code'] }}</div>
+                                                    </div>
+                                                </div>
+                                            </td>
+                                            <td>
+                                                @php
+                                                    $visibleCats = array_slice($linkedCats, 0, 3);
+                                                    $overflowCount = max(0, count($linkedCats) - 3);
+                                                    $allCatNamesTooltip = implode(', ', array_map(fn ($c) => ($c['name'] ?? '') . ' (' . ($c['unique_code'] ?? '') . ')', $linkedCats));
+                                                @endphp
+                                                <div class="spot-cats-readonly" title="{{ $allCatNamesTooltip ?: 'Belum ada kucing terkait — tambahkan lewat tombol Edit' }}">
+                                                    @if(!empty($visibleCats))
+                                                        @foreach($visibleCats as $lc)
+                                                            <span class="cat-chip">
+                                                                @if(!empty($lc['photo_url']))
+                                                                    <img src="{{ $lc['photo_url'] }}" alt="{{ $lc['name'] }}" class="cat-chip-avatar">
+                                                                @else
+                                                                    <span class="cat-chip-initial">{{ strtoupper(substr((string) ($lc['name'] ?? 'K'), 0, 1)) }}</span>
+                                                                @endif
+                                                                <span>{{ $lc['name'] }}</span>
+                                                            </span>
+                                                        @endforeach
+                                                        @if($overflowCount > 0)
+                                                            <span class="cat-chip-more">+{{ $overflowCount }} lainnya</span>
+                                                        @endif
+                                                    @else
+                                                        <span class="spot-cats-empty">Belum ada kucing</span>
                                                     @endif
                                                 </div>
-                                            </div>
-                                        </td>
-                                        <td style="color: var(--text-secondary);">
-                                            {{ $spot['location_name'] ?? $spot['territory']['name'] ?? 'Area Kampus Telkom University' }}
-                                        </td>
-                                        <td>
-                                            <!-- STANDARD DROPDOWN FOR CAT INFORMATION (POINT 4) -->
-                                            <form method="POST" action="/admin/feeding/spots/{{ $spot['id'] }}/cats" style="margin: 0;">
-                                                @csrf
-                                                <select
-                                                    name="cat_id"
-                                                    class="cat-dropdown"
-                                                    aria-label="Pilih Kucing untuk {{ $spot['code'] }}"
-                                                    data-spot-id="{{ $spot['id'] }}"
-                                                    onchange="handleTableCatChange(this)"
-                                                >
-                                                    <option value="">Pilih kucing...</option>
-                                                    @foreach($availableCats as $cat)
-                                                        <option value="{{ $cat->id }}" {{ $selectedCatId === $cat->id ? 'selected' : '' }}>
-                                                            {{ $cat->name }} ({{ $cat->unique_code }})
-                                                        </option>
-                                                    @endforeach
-                                                </select>
-                                            </form>
-                                        </td>
-                                        <td>
-                                            @if($spot['status'] === 'ACTIVE')
-                                                <span class="status-label status-active">Aktif</span>
-                                            @elseif($spot['status'] === 'TEMPORARILY_UNAVAILABLE')
-                                                <span class="status-label status-temp">Sementara Tutup</span>
-                                            @else
-                                                <span class="status-label status-inactive">Nonaktif</span>
-                                            @endif
-                                        </td>
-                                        <td>
-                                            <div class="row-actions">
-                                                <button type="button" class="btn btn-neutral btn-sm" onclick='openDetailSpotModal(@json($spot))'>Detail</button>
-                                                <button type="button" class="btn btn-edit btn-sm" onclick='openEditSpotModal(@json($spot))'>Edit</button>
-                                                <a href="/admin/feeding/spots/{{ $spot['id'] }}/qr-sheet" target="_blank" class="btn btn-neutral btn-sm">Cetak QR</a>
-                                                <form method="POST" action="/admin/feeding/spots/{{ $spot['id'] }}/qr" onsubmit="return confirm('Apakah Anda yakin ingin mengganti QR Code spot ini? QR Code sebelumnya akan dinonaktifkan dan tidak dapat digunakan lagi.');" style="display:inline;">
-                                                    @csrf
-                                                    <button type="submit" class="btn btn-neutral btn-sm">Ganti QR</button>
-                                                </form>
-                                                @if($spot['status'] !== 'INACTIVE')
-                                                    <form method="POST" action="/admin/feeding/spots/{{ $spot['id'] }}/update" onsubmit="return confirm('Nonaktifkan spot {{ $spot['code'] }}?');" style="display:inline;">
-                                                        @csrf
-                                                        <input type="hidden" name="status" value="INACTIVE">
-                                                        <input type="hidden" name="status_reason" value="Dinonaktifkan oleh Admin">
-                                                        <button type="submit" class="btn btn-danger btn-sm">Nonaktifkan</button>
-                                                    </form>
+                                            </td>
+                                            <td>
+                                                @if($spot['status'] === 'ACTIVE')
+                                                    <span class="status-label status-active">Aktif</span>
+                                                @elseif($spot['status'] === 'TEMPORARILY_UNAVAILABLE')
+                                                    <span class="status-label status-temp">Sementara Tutup</span>
                                                 @else
-                                                    <form method="POST" action="/admin/feeding/spots/{{ $spot['id'] }}/update" style="display:inline;">
-                                                        @csrf
-                                                        <input type="hidden" name="status" value="ACTIVE">
-                                                        <button type="submit" class="btn btn-success btn-sm">Aktifkan</button>
-                                                    </form>
+                                                    <span class="status-label status-inactive">Nonaktif</span>
                                                 @endif
-                                            </div>
-                                        </td>
-                                    </tr>
-                                @empty
-                                    <tr>
-                                        <td colspan="6" style="text-align: center; padding: 36px 20px; color: var(--text-muted);">
-                                            Belum ada lokasi feeding spot yang sesuai.
-                                        </td>
-                                    </tr>
-                                @endforelse
-                            </tbody>
-                        </table>
-                    </div>
-
-                    <div class="table-footer">
-                        <div>
-                            Menampilkan {{ $spots->count() }} dari {{ $spotsPaginator->total() }} spot
+                                            </td>
+                                            <td>
+                                                <div class="actions-cell">
+                                                    <button type="button" class="icon-btn icon-btn-detail" title="Detail spot" aria-label="Detail {{ $spot['code'] }}" onclick='openDetailSpotModal(@json($spot))'>
+                                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
+                                                    </button>
+                                                    <button type="button" class="icon-btn icon-btn-edit" title="Edit spot" aria-label="Edit {{ $spot['code'] }}" onclick='openEditSpotModal(@json($spot))'>
+                                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/><path d="m15 5 4 4"/></svg>
+                                                    </button>
+                                                    <a href="/admin/feeding/spots/{{ $spot['id'] }}/qr-download?format=pdf" download class="icon-btn icon-btn-qr" title="Unduh QR Spot (PDF Landscape)" aria-label="Unduh PDF QR {{ $spot['code'] }}">
+                                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="5" height="5" x="3" y="3" rx="1"/><rect width="5" height="5" x="16" y="3" rx="1"/><rect width="5" height="5" x="3" y="16" rx="1"/><path d="M21 16h-3a2 2 0 0 0-2 2v3"/><path d="M21 21v.01"/><path d="M12 7v3a2 2 0 0 1-2 2H7"/><path d="M3 12h.01"/><path d="M12 3h.01"/><path d="M12 16v.01"/><path d="M16 12h1"/><path d="M21 12v.01"/><path d="M12 21v-1"/></svg>
+                                                    </a>
+                                                    @if($spot['status'] !== 'INACTIVE')
+                                                        <form method="POST" action="/admin/feeding/spots/{{ $spot['id'] }}/update" onsubmit="return confirm('Nonaktifkan spot {{ $spot['code'] }}?');" style="display:inline;">
+                                                            @csrf
+                                                            <input type="hidden" name="status" value="INACTIVE">
+                                                            <input type="hidden" name="status_reason" value="Dinonaktifkan oleh Admin">
+                                                            <button type="submit" class="icon-btn icon-btn-delete" title="Nonaktifkan spot" aria-label="Nonaktifkan {{ $spot['code'] }}">
+                                                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="4.93" y1="4.93" x2="19.07" y2="19.07"/></svg>
+                                                            </button>
+                                                        </form>
+                                                    @else
+                                                        <form method="POST" action="/admin/feeding/spots/{{ $spot['id'] }}/update" style="display:inline;">
+                                                            @csrf
+                                                            <input type="hidden" name="status" value="ACTIVE">
+                                                            <button type="submit" class="icon-btn icon-btn-restore" title="Aktifkan spot" aria-label="Aktifkan {{ $spot['code'] }}">
+                                                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+                                                            </button>
+                                                        </form>
+                                                    @endif
+                                                </div>
+                                            </td>
+                                        </tr>
+                                    @empty
+                                        <tr>
+                                            <td colspan="4">
+                                                <div class="empty-state">
+                                                    @if($hasSpotFilters)
+                                                        <div class="empty-state-title">Spot tidak ditemukan.</div>
+                                                        <p class="empty-state-desc">Tidak ada feeding spot yang cocok dengan pencarian atau filter status ini.</p>
+                                                        <div style="margin-top: 14px;">
+                                                            <a href="/admin/feeding?tab=spots" class="btn btn-neutral btn-sm">Reset Filter</a>
+                                                        </div>
+                                                    @else
+                                                        <div class="empty-state-title">Belum ada lokasi feeding spot.</div>
+                                                        <p class="empty-state-desc">Gunakan tombol + Tambah Feeding Spot di bagian atas untuk membuat spot pertama.</p>
+                                                    @endif
+                                                </div>
+                                            </td>
+                                        </tr>
+                                    @endforelse
+                                </tbody>
+                            </table>
                         </div>
-                        <div class="row-actions">
-                            @if($spotsPaginator->onFirstPage())
-                                <button class="btn btn-neutral btn-sm" disabled>Sebelumnya</button>
-                            @else
-                                <a href="{{ $spotsPaginator->previousPageUrl() }}" class="btn btn-neutral btn-sm">Sebelumnya</a>
-                            @endif
 
-                            @if($spotsPaginator->hasMorePages())
-                                <a href="{{ $spotsPaginator->nextPageUrl() }}" class="btn btn-neutral btn-sm">Berikutnya</a>
-                            @else
-                                <button class="btn btn-neutral btn-sm" disabled>Berikutnya</button>
+                        @if($spotsPaginator->total() > 0)
+                        <div class="pagination-bar">
+                            <div class="pagination-info">
+                                Menampilkan <strong>{{ $spotsPaginator->firstItem() }}&ndash;{{ $spotsPaginator->lastItem() }}</strong> dari <strong>{{ $spotsPaginator->total() }}</strong> spot
+                            </div>
+                            @if($spotsPaginator->hasPages())
+                            <div class="pagination-links">
+                                <a href="{{ $spotsPaginator->previousPageUrl() ?? '#' }}" class="page-btn {{ $spotsPaginator->onFirstPage() ? 'disabled' : '' }}">&larr; Sebelumnya</a>
+                                @for($page = 1; $page <= $spotsPaginator->lastPage(); $page++)
+                                    <a href="{{ $spotsPaginator->url($page) }}" class="page-btn {{ $spotsPaginator->currentPage() === $page ? 'active' : '' }}">{{ $page }}</a>
+                                @endfor
+                                <a href="{{ $spotsPaginator->nextPageUrl() ?? '#' }}" class="page-btn {{ !$spotsPaginator->hasMorePages() ? 'disabled' : '' }}">Berikutnya &rarr;</a>
+                            </div>
                             @endif
                         </div>
+                        @endif
                     </div>
                 </div>
             </section>
             @endif
 
-            <!-- ================= TAB 2: ANTREAN REVIEW ================= -->
+            <!-- ================= TAB 2: ANTREAN REVIEW (SOFT SKY BLUE THEME) ================= -->
             @if($canReview)
+            @php
+                $suspiciousFlagMap = [
+                    'PHOTO_REUSED' => 'Foto Duplikat',
+                    'PHOTO_SIMILAR' => 'Foto Mirip',
+                    'TIME_MISMATCH' => 'Selisih Jam Foto',
+                    'HIGH_DAILY_FREQUENCY' => 'Frekuensi Tinggi',
+                ];
+            @endphp
             <section id="tabSection-reviews" class="tab-section {{ $activeTab === 'reviews' ? 'active' : '' }}">
+                <section class="bento-hero bento-hero--reviews">
+                    <svg class="bento-hero-watermark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <rect width="8" height="4" x="8" y="2" rx="1" ry="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="m9 14 2 2 4-4"/>
+                    </svg>
+                    <div class="bento-hero-left">
+                        <div class="bento-hero-title-row">
+                            <h1 class="bento-hero-title">Antrean Review</h1>
+                            <span class="badge {{ $pendingCount > 0 ? 'badge-warning' : 'badge-success' }}">
+                                {{ $pendingCount }} menunggu validasi
+                            </span>
+                        </div>
+                        <p class="bento-hero-sub">Seluruh pengajuan wajib divalidasi manusia sebelum poin cair. Baris merah menandakan peringatan dini sistem.</p>
+                    </div>
+                </section>
+
                 <div class="panel">
+                    <div class="panel-header">
+                        <h2 class="panel-title">Antrean Menunggu Pemeriksaan (FIFO)</h2>
+                        <span class="badge badge-neutral">{{ $pendingCount }} antrean</span>
+                    </div>
+
                     <div class="table-scroll">
-                        <table class="data-table">
+                        <table class="data-table" id="reviewQueueTable">
                             <thead>
                                 <tr>
                                     <th>Referensi</th>
                                     <th>Relawan</th>
                                     <th>Lokasi Spot</th>
-                                    <th>Jenis &amp; Takaran Pakan</th>
                                     <th>Waktu Pengajuan</th>
-                                    <th>Aksi</th>
+                                    <th style="width: 145px;">Aksi</th>
                                 </tr>
                             </thead>
                             <tbody>
                                 @forelse($pendingActivities as $item)
-                                    <tr>
+                                    @php
+                                        $itemFlags = is_array($item->flags) ? $item->flags : [];
+                                        $matchedSuspicious = array_values(array_intersect($itemFlags, array_keys($suspiciousFlagMap)));
+                                        $isRowFlagged = !empty($matchedSuspicious);
+                                        $isAppeal = ($item->appeal_status ?? 'NONE') === 'PENDING' || in_array('USER_APPEAL', $itemFlags, true);
+                                    @endphp
+                                    <tr class="{{ $isRowFlagged ? 'row-flagged' : '' }}">
                                         <td>
                                             <span class="spot-code">{{ $item->feeding_record_ref }}</span>
+                                            @if($isRowFlagged || $isAppeal)
+                                                <div class="flag-badges-row">
+                                                    @foreach($matchedSuspicious as $sf)
+                                                        <span class="flag-pill-danger">{{ $suspiciousFlagMap[$sf] }}</span>
+                                                    @endforeach
+                                                    @if($isAppeal)
+                                                        <span class="flag-pill-appeal">Banding Relawan</span>
+                                                    @endif
+                                                </div>
+                                            @endif
                                         </td>
                                         <td>
                                             <div style="font-weight: 600;">{{ $item->user?->name ?? 'Relawan' }}</div>
                                         </td>
+                                        <td>{{ $item->spot?->name ?? '-' }}</td>
+                                        <td>{{ $item->finalized_at?->format('d M Y, H:i') ?? '-' }}</td>
                                         <td>
-                                            {{ $item->spot?->name ?? '-' }}
-                                        </td>
-                                        <td>
-                                            {{ strtoupper((string) $item->food_type) }} — {{ $item->food_amount }}
-                                        </td>
-                                        <td style="color: var(--text-secondary);">
-                                            {{ $item->finalized_at?->format('d M Y, H:i') ?? '-' }}
-                                        </td>
-                                        <td>
-                                            <a href="/admin/feeding/reviews/{{ $item->id }}" class="btn btn-primary btn-sm">
+                                            <a href="/admin/feeding/reviews/{{ $item->id }}" class="btn {{ $isRowFlagged ? 'btn-danger-solid' : 'btn-primary' }} btn-sm">
                                                 Periksa Detail
                                             </a>
                                         </td>
                                     </tr>
                                 @empty
                                     <tr>
-                                        <td colspan="6" style="text-align: center; padding: 40px 20px; color: var(--text-muted);">
-                                            Tidak ada antrean review yang menunggu pemeriksaan.
+                                        <td colspan="5">
+                                            <div class="empty-state">
+                                                <div class="empty-state-title">Semua antrean sudah diperiksa.</div>
+                                                <p class="empty-state-desc">Tidak ada antrean review yang menunggu pemeriksaan saat ini.</p>
+                                            </div>
                                         </td>
                                     </tr>
                                 @endforelse
@@ -1402,53 +748,60 @@
             </section>
             @endif
 
-            <!-- ================= TAB 3: RIWAYAT SPOT & REVIEW (READ-ONLY, MEOW-30) ================= -->
-            @php
-                $spotActionLabels = [
-                    'CREATED' => 'Ditambah',
-                    'UPDATED' => 'Diubah',
-                    'DEACTIVATED' => 'Dinonaktifkan',
-                    'REACTIVATED' => 'Diaktifkan kembali',
-                    'MARKED_UNAVAILABLE' => 'Sementara tidak tersedia',
-                    'QR_REGENERATED' => 'QR diganti',
-                ];
-                $sFilters = $spotHistoryFilters ?? [];
-                $rFilters = $reviewHistoryFilters ?? [];
-            @endphp
+            <!-- ================= TAB 3: RIWAYAT SPOT & REVIEW (SOFT LAVENDER THEME) ================= -->
             <section id="tabSection-audit" class="tab-section {{ $activeTab === 'audit' ? 'active' : '' }}">
+                <section class="bento-hero bento-hero--audit">
+                    <svg class="bento-hero-watermark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/>
+                    </svg>
+                    <div class="bento-hero-left">
+                        <h1 class="bento-hero-title">Riwayat Spot &amp; Review</h1>
+                        <p class="bento-hero-sub">Catatan perubahan lokasi feeding spot dan hasil verifikasi relawan bersifat read-only.</p>
+                    </div>
+                </section>
+
                 @if($canManageSpots)
                 <div class="panel">
-                    <div class="toolbar" style="flex-wrap: wrap; gap: 10px; justify-content: space-between;">
-                        <strong style="font-size: 14px;">Riwayat Lokasi Spot (Read-only)</strong>
-                        <form method="GET" action="/admin/feeding" style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center;">
+                    <div class="toolbar">
+                        <h2 class="panel-title">Riwayat Lokasi Spot (Read-only)</h2>
+                        <form method="GET" action="/admin/feeding" class="audit-filter-form">
                             <input type="hidden" name="tab" value="audit">
-                            <select name="history_spot_id" class="select-control" style="width: auto; min-width: 150px;">
+                            <select name="history_spot_id" class="select-control" style="min-width: 145px;">
                                 <option value="">Semua Spot</option>
                                 @foreach(($filterSpots ?? []) as $fs)
                                     <option value="{{ $fs->id }}" {{ ($sFilters['spot_id'] ?? '') === $fs->id ? 'selected' : '' }}>{{ $fs->code }} — {{ $fs->name }}</option>
                                 @endforeach
                             </select>
-                            <select name="history_action" class="select-control" style="width: auto; min-width: 150px;">
+                            <select name="history_action" class="select-control" style="min-width: 145px;">
                                 <option value="">Semua Aksi</option>
                                 @foreach($spotActionLabels as $actKey => $actLabel)
                                     <option value="{{ $actKey }}" {{ ($sFilters['action'] ?? '') === $actKey ? 'selected' : '' }}>{{ $actLabel }}</option>
                                 @endforeach
                             </select>
-                            <select name="history_actor_id" class="select-control" style="width: auto; min-width: 140px;">
+                            <select name="history_actor_id" class="select-control" style="min-width: 135px;">
                                 <option value="">Semua Admin</option>
                                 @foreach(($filterActors ?? []) as $fa)
                                     <option value="{{ $fa->id }}" {{ ($sFilters['actor_id'] ?? '') === $fa->id ? 'selected' : '' }}>{{ $fa->name }}</option>
                                 @endforeach
                             </select>
-                            <input type="date" name="history_date_from" class="input-control" style="width: auto;" value="{{ $sFilters['date_from'] ?? '' }}" title="Dari Tanggal">
-                            <input type="date" name="history_date_to" class="input-control" style="width: auto;" value="{{ $sFilters['date_to'] ?? '' }}" title="Sampai Tanggal">
+                            <input type="date" name="history_date_from" class="input-control" value="{{ $sFilters['date_from'] ?? '' }}" title="Dari Tanggal">
+                            <input type="date" name="history_date_to" class="input-control" value="{{ $sFilters['date_to'] ?? '' }}" title="Sampai Tanggal">
                             <button type="submit" class="btn btn-primary btn-sm">Filter</button>
                             <a href="/admin/feeding?tab=audit" class="btn btn-neutral btn-sm">Reset</a>
                         </form>
                     </div>
                     <div class="table-scroll">
                         <table class="data-table">
-                            <thead><tr><th>Waktu</th><th>Aksi</th><th>Spot</th><th>Admin Pelaku</th><th>Ringkasan Perubahan</th><th>Alasan</th></tr></thead>
+                            <thead>
+                                <tr>
+                                    <th>Waktu</th>
+                                    <th>Aksi</th>
+                                    <th>Spot</th>
+                                    <th>Admin Pelaku</th>
+                                    <th>Ringkasan Perubahan</th>
+                                    <th>Alasan</th>
+                                </tr>
+                            </thead>
                             <tbody>
                                 @forelse($spotHistory as $history)
                                     @php
@@ -1458,9 +811,12 @@
                                         $fieldLabels = ['name' => 'Nama', 'status' => 'Status', 'latitude' => 'Latitude', 'longitude' => 'Longitude', 'territory_id' => 'Zona', 'description' => 'Deskripsi', 'status_reason' => 'Alasan Status'];
                                     @endphp
                                     <tr>
-                                        <td style="white-space: nowrap;">{{ $history->created_at?->format('d M Y, H:i') }}</td>
+                                        <td style="white-space: nowrap; color: var(--text-secondary);">{{ $history->created_at?->format('d M Y, H:i') }}</td>
                                         <td><span class="status-label status-inactive">{{ $spotActionLabels[$history->action] ?? $history->action }}</span></td>
-                                        <td><strong>{{ $history->spot?->code ?? ($new['code'] ?? $old['code'] ?? '-') }}</strong><br><span style="color: var(--text-secondary);">{{ $history->spot?->name ?? ($new['name'] ?? $old['name'] ?? '-') }}</span></td>
+                                        <td>
+                                            <div class="spot-code">{{ $history->spot?->code ?? ($new['code'] ?? $old['code'] ?? '-') }}</div>
+                                            <div style="font-size:12.5px; color: var(--text-secondary);">{{ $history->spot?->name ?? ($new['name'] ?? $old['name'] ?? '-') }}</div>
+                                        </td>
                                         <td>{{ $history->actor?->name ?? 'Sistem / Admin' }}</td>
                                         <td>
                                             @if($history->action === 'QR_REGENERATED')
@@ -1473,7 +829,7 @@
                                                 @endforeach
                                             @endif
                                         </td>
-                                        <td>{{ $history->reason ?: '-' }}</td>
+                                        <td style="color: var(--text-secondary);">{{ $history->reason ?: '-' }}</td>
                                     </tr>
                                 @empty
                                     <tr><td colspan="6" style="text-align: center; padding: 36px; color: var(--text-muted);">Belum ada riwayat perubahan lokasi.</td></tr>
@@ -1485,30 +841,30 @@
                 @endif
 
                 @if($canReview)
-                <div class="panel" style="margin-top: 20px;">
-                    <div class="toolbar" style="flex-wrap: wrap; gap: 10px; justify-content: space-between;">
-                        <strong style="font-size: 14px;">Riwayat Keputusan Review (Read-only)</strong>
-                        <form method="GET" action="/admin/feeding" style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center;">
+                <div class="panel" style="margin-top: 18px;">
+                    <div class="toolbar">
+                        <h2 class="panel-title">Riwayat Keputusan Review (Read-only)</h2>
+                        <form method="GET" action="/admin/feeding" class="audit-filter-form">
                             <input type="hidden" name="tab" value="audit">
-                            <select name="review_decision" class="select-control" style="width: auto; min-width: 130px;">
+                            <select name="review_decision" class="select-control" style="min-width: 135px;">
                                 <option value="">Semua Keputusan</option>
                                 <option value="VERIFIED" {{ ($rFilters['decision'] ?? '') === 'VERIFIED' ? 'selected' : '' }}>Disetujui</option>
                                 <option value="REJECTED" {{ ($rFilters['decision'] ?? '') === 'REJECTED' ? 'selected' : '' }}>Ditolak</option>
                             </select>
-                            <select name="review_spot_id" class="select-control" style="width: auto; min-width: 150px;">
+                            <select name="review_spot_id" class="select-control" style="min-width: 145px;">
                                 <option value="">Semua Spot</option>
                                 @foreach(($filterSpots ?? []) as $fs)
                                     <option value="{{ $fs->id }}" {{ ($rFilters['spot_id'] ?? '') === $fs->id ? 'selected' : '' }}>{{ $fs->code }} — {{ $fs->name }}</option>
                                 @endforeach
                             </select>
-                            <select name="review_reviewer_id" class="select-control" style="width: auto; min-width: 140px;">
+                            <select name="review_reviewer_id" class="select-control" style="min-width: 140px;">
                                 <option value="">Semua Reviewer</option>
                                 @foreach(($filterReviewers ?? []) as $fr)
                                     <option value="{{ $fr->id }}" {{ ($rFilters['reviewer_id'] ?? '') === $fr->id ? 'selected' : '' }}>{{ $fr->name }}</option>
                                 @endforeach
                             </select>
-                            <input type="date" name="review_date_from" class="input-control" style="width: auto;" value="{{ $rFilters['date_from'] ?? '' }}" title="Dari Tanggal">
-                            <input type="date" name="review_date_to" class="input-control" style="width: auto;" value="{{ $rFilters['date_to'] ?? '' }}" title="Sampai Tanggal">
+                            <input type="date" name="review_date_from" class="input-control" value="{{ $rFilters['date_from'] ?? '' }}" title="Dari Tanggal">
+                            <input type="date" name="review_date_to" class="input-control" value="{{ $rFilters['date_to'] ?? '' }}" title="Sampai Tanggal">
                             <button type="submit" class="btn btn-primary btn-sm">Filter</button>
                             <a href="/admin/feeding?tab=audit" class="btn btn-neutral btn-sm">Reset</a>
                         </form>
@@ -1517,51 +873,44 @@
                         <table class="data-table">
                             <thead>
                                 <tr>
-                                    <th>Waktu Keputusan</th>
+                                    <th>Referensi &amp; Waktu</th>
                                     <th>Spot &amp; Relawan</th>
-                                    <th>Waktu Kejadian</th>
-                                    <th>Keputusan</th>
-                                    <th>Flags &amp; Reward</th>
-                                    <th>Reviewer &amp; Alasan</th>
-                                    <th>Bukti</th>
+                                    <th>Keputusan &amp; Info</th>
+                                    <th>Reviewer &amp; Catatan</th>
+                                    <th style="width: 120px;">Aksi</th>
                                 </tr>
                             </thead>
                             <tbody>
                                 @forelse($reviewHistory as $review)
                                     <tr>
                                         <td style="white-space: nowrap;">
-                                            {{ $review->created_at?->format('d M Y, H:i') }}
-                                            <div class="spot-code" style="margin-top: 4px;">{{ $review->activity?->feeding_record_ref ?? '-' }}</div>
+                                            <div class="spot-code">{{ $review->activity?->feeding_record_ref ?? '-' }}</div>
+                                            <div style="font-size:12px; color: var(--text-muted); margin-top: 2px;">{{ $review->created_at?->format('d M Y, H:i') }}</div>
                                         </td>
                                         <td>
-                                            <strong>{{ $review->activity?->spot?->name ?? '-' }}</strong>
-                                            <br><span style="color: var(--text-secondary);">{{ $review->activity?->user?->name ?? 'Relawan' }}</span>
-                                        </td>
-                                        <td style="white-space: nowrap; color: var(--text-secondary);">
-                                            {{ ($review->activity?->finalized_at ?? $review->activity?->scanned_at)?->format('d M Y, H:i') ?? '-' }}
+                                            <div style="font-weight: 600;">{{ $review->activity?->spot?->name ?? '-' }}</div>
+                                            <div style="font-size:12px; color: var(--text-muted); margin-top: 2px;">{{ $review->activity?->user?->name ?? 'Relawan' }}</div>
                                         </td>
                                         <td>
-                                            @if($review->decision === 'REJECTED')
-                                                <span class="status-label status-rejected">Ditolak</span>
-                                            @else
-                                                <span class="status-label status-active">Disetujui</span>
-                                            @endif
-                                        </td>
-                                        <td>
-                                            <div style="font-size: 12px; font-weight: 600;">Reward: {{ $review->activity?->reward_status ?? '-' }}</div>
+                                            <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+                                                @if($review->decision === 'REJECTED')
+                                                    <span class="status-label status-rejected">Ditolak</span>
+                                                @else
+                                                    <span class="status-label status-active">Disetujui</span>
+                                                @endif
+                                                <span style="font-size: 11.5px; color: var(--text-muted);">{{ $review->activity?->reward_status ?? '-' }}</span>
+                                            </div>
                                             @if(!empty($review->activity?->flags))
-                                                <div style="margin-top: 4px; display: flex; flex-wrap: wrap; gap: 4px;">
+                                                <div style="margin-top: 5px; display: flex; flex-wrap: wrap; gap: 4px;">
                                                     @foreach($review->activity->flags as $fl)
-                                                        <span class="status-label status-temp" style="font-size: 11px;">{{ $fl }}</span>
+                                                        <span class="status-label status-temp" style="font-size: 10.5px;">{{ $fl }}</span>
                                                     @endforeach
                                                 </div>
-                                            @else
-                                                <span style="color: var(--text-muted); font-size: 12px;">Tanpa flag</span>
                                             @endif
                                         </td>
                                         <td>
-                                            <strong>{{ $review->reviewer?->name ?? '-' }}</strong>
-                                            <div style="color: var(--text-secondary); margin-top: 2px;">{{ $review->reason ?: '-' }}</div>
+                                            <div style="font-weight: 600; font-size: 13px;">{{ $review->reviewer?->name ?? '-' }}</div>
+                                            <div class="clamp-2" style="color: var(--text-secondary); font-size: 12.5px; margin-top: 2px;" title="{{ $review->reason ?: '-' }}">{{ $review->reason ?: '-' }}</div>
                                         </td>
                                         <td>
                                             @if($review->activity_id)
@@ -1572,7 +921,7 @@
                                         </td>
                                     </tr>
                                 @empty
-                                    <tr><td colspan="7" style="text-align: center; padding: 36px; color: var(--text-muted);">Belum ada keputusan review.</td></tr>
+                                    <tr><td colspan="5" style="text-align: center; padding: 36px; color: var(--text-muted);">Belum ada keputusan review.</td></tr>
                                 @endforelse
                             </tbody>
                         </table>
@@ -1581,21 +930,28 @@
                 @endif
             </section>
 
-            <!-- ================= TAB 4: PENGATURAN FEEDING_SETTINGS (MEOW-21) ================= -->
+            <!-- ================= TAB 4: PENGATURAN FEEDING_SETTINGS (WARM SLATE THEME) ================= -->
             @if($canManageSpots)
             <section id="tabSection-settings" class="tab-section {{ $activeTab === 'settings' ? 'active' : '' }}">
-                <div class="panel">
-                    <div class="toolbar">
-                        <div>
-                            <strong style="font-size: 14px;">Pengaturan Parameter Feeding Spot (feeding_settings)</strong>
-                            <div style="font-size: 12px; color: var(--text-muted); margin-top: 2px;">Perubahan tersimpan ke database, tercatat di audit log, dan langsung berlaku tanpa rilis aplikasi.</div>
-                        </div>
+                <section class="bento-hero bento-hero--settings">
+                    <svg class="bento-hero-watermark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/>
+                    </svg>
+                    <div class="bento-hero-left">
+                        <h1 class="bento-hero-title">Pengaturan Feeding Spot</h1>
+                        <p class="bento-hero-sub">Atur parameter operasional feeding spot yang langsung berlaku dan tercatat di audit log.</p>
                     </div>
-                    <form method="POST" action="/admin/feeding/settings" style="padding: 20px;">
+                </section>
+
+                <div class="panel">
+                    <div class="panel-header">
+                        <h2 class="panel-title">Pengaturan Parameter Feeding Spot</h2>
+                    </div>
+                    <form method="POST" action="/admin/feeding/settings" id="feedingSettingsForm" class="panel-body">
                         @csrf
                         <div class="form-grid">
                             @foreach(($settings ?? []) as $settingKey => $meta)
-                                <div class="form-group">
+                                <div class="setting-card">
                                     <label class="form-label" for="setting_{{ $settingKey }}">{{ $meta['label'] }}</label>
                                     <input
                                         type="number"
@@ -1608,12 +964,12 @@
                                         step="{{ $meta['step'] }}"
                                         required
                                     >
-                                    <span style="font-size: 11.5px; color: var(--text-muted);">{{ $meta['description'] }}</span>
+                                    <span class="field-hint">{{ $meta['description'] }}</span>
                                 </div>
                             @endforeach
                         </div>
                         <div style="margin-top: 20px; display: flex; justify-content: flex-end;">
-                            <button type="submit" class="btn btn-primary">Simpan Pengaturan</button>
+                            <button type="submit" class="btn btn-primary" id="settingsSubmitBtn">Simpan Pengaturan</button>
                         </div>
                     </form>
                 </div>
@@ -1623,7 +979,7 @@
     </div>
 
     <!-- ================= MODAL 1: TAMBAH / EDIT FEEDING SPOT ================= -->
-    <div class="modal-backdrop" id="spotModal">
+    <div class="modal-backdrop" id="spotModal" role="dialog" aria-modal="true" aria-labelledby="spotModalTitle">
         <div class="modal-box">
             <div class="modal-header">
                 <h3 id="spotModalTitle">Tambah Feeding Spot</h3>
@@ -1650,8 +1006,8 @@
                     <div class="form-grid">
                         <div class="form-group">
                             <label class="form-label" for="inputCode">Kode Spot (Otomatis)</label>
-                            <input type="text" id="inputCode" name="code" class="input-control" placeholder="Otomatis dibuat sistem (mis. SPOT-GKU-01)" readonly style="background: var(--surface-subtle); cursor: not-allowed; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-weight: 600;" maxlength="64">
-                            <span style="font-size: 11px; color: var(--text-muted);">Kode unik dihasilkan otomatis oleh sistem saat spot dibuat dan tidak berubah saat diedit.</span>
+                            <input type="text" id="inputCode" name="code" class="input-control" placeholder="Otomatis dibuat sistem (mis. SPOT-GKU-01)" readonly style="cursor: not-allowed; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-weight: 600;" maxlength="64">
+                            <span class="field-hint">Kode unik dibuat otomatis saat spot disimpan.</span>
                         </div>
 
                         <div class="form-group">
@@ -1663,19 +1019,45 @@
                             </select>
                         </div>
 
-                        <div class="form-group">
+                        <div class="form-group full">
                             <label class="form-label" for="inputName">Nama Lokasi Spot *</label>
                             <input type="text" id="inputName" name="name" class="input-control" placeholder="Otomatis terisi saat klik peta atau ketik manual" required maxlength="255" oninput="markNameAsManual()">
                         </div>
 
-                        <div class="form-group">
-                            <label class="form-label" for="inputCatId">Informasi Kucing</label>
-                            <select id="inputCatId" name="cat_id" class="select-control">
-                                <option value="">Pilih kucing...</option>
-                                @foreach($availableCats as $cat)
-                                    <option value="{{ $cat->id }}">{{ $cat->name }} ({{ $cat->unique_code }})</option>
-                                @endforeach
-                            </select>
+                        <div class="form-group full">
+                            <input type="hidden" name="cats_submitted" value="1">
+                            <div class="multi-cat-box" id="inputCatId">
+                                <div class="multi-cat-header">
+                                    <label class="form-label" for="multiCatSearchInput" style="margin: 0;">Kucing Terkait di Spot Ini (Bisa Pilih Lebih dari 1)</label>
+                                    <span class="multi-cat-count" id="multiCatCountBadge">0 kucing dipilih</span>
+                                </div>
+                                <div class="spot-cats-chips" id="multiCatSelectedChips" style="display: none;"></div>
+                                <input type="text" id="multiCatSearchInput" class="input-control multi-cat-search" placeholder="Cari nama atau kode kucing (mis. Oyen atau CAT001)..." oninput="filterModalCatOptions(this.value)">
+                                <div class="multi-cat-list" id="multiCatCheckboxList">
+                                    @foreach($availableCats as $cat)
+                                        <label class="multi-cat-option" data-cat-search="{{ strtolower($cat->name . ' ' . $cat->unique_code) }}">
+                                            <input
+                                                type="checkbox"
+                                                name="cat_ids[]"
+                                                value="{{ $cat->id }}"
+                                                data-cat-name="{{ $cat->name }}"
+                                                data-cat-code="{{ $cat->unique_code }}"
+                                                data-cat-photo="{{ $cat->photo_url ?? '' }}"
+                                                onchange="syncModalMultiCatUi()"
+                                            >
+                                            @if(!empty($cat->photo_url))
+                                                <img src="{{ $cat->photo_url }}" alt="{{ $cat->name }}" class="cat-chip-avatar">
+                                            @else
+                                                <span class="cat-chip-initial">{{ strtoupper(substr((string) $cat->name, 0, 1)) }}</span>
+                                            @endif
+                                            <span style="min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">
+                                                <strong>{{ $cat->name }}</strong>
+                                                <span style="font-size: 11px; color: var(--text-muted);">({{ $cat->unique_code }})</span>
+                                            </span>
+                                        </label>
+                                    @endforeach
+                                </div>
+                            </div>
                         </div>
 
                         <div class="form-group full" id="statusReasonGroup" style="display: none;">
@@ -1688,7 +1070,7 @@
                             <input type="text" id="inputDescription" name="description" class="input-control" placeholder="Patokan posisi tempat makan (opsional)" maxlength="1000">
                         </div>
 
-                        <!-- SPOT PHOTO UPLOAD WITH PREVIEW, REPLACE, REMOVE & VALIDATION (MEOW-21) -->
+                        <!-- SPOT PHOTO UPLOAD -->
                         <div class="form-group full">
                             <label class="form-label" for="inputSpotPhoto">Foto Dokumentasi Lokasi Spot (Opsional)</label>
                             <input
@@ -1699,20 +1081,20 @@
                                 style="display: none;"
                                 onchange="handleSpotPhotoChange(this)"
                             >
-                            <div id="spotPhotoUploadCard" style="border: 1px dashed var(--border-strong); border-radius: 8px; padding: 12px 14px; background: var(--surface-subtle);">
+                            <div id="spotPhotoUploadCard" class="upload-dropcard">
                                 <div id="spotPhotoEmptyState" style="display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;">
                                     <div>
                                         <div style="font-size: 13px; font-weight: 600; color: var(--text-primary);">Unggah foto lokasi feeding spot</div>
                                         <div style="font-size: 11.5px; color: var(--text-muted);">Format JPG, PNG, atau WEBP &bull; Maksimal 5 MB</div>
                                     </div>
                                     <button type="button" class="btn btn-neutral btn-sm" id="btnChooseSpotPhoto" onclick="triggerSpotPhotoPicker()">
-                                        Pilih Foto dari Perangkat
+                                        Pilih Foto
                                     </button>
                                 </div>
 
                                 <div id="spotPhotoPreviewBox" style="display: none; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap;">
                                     <div style="display: flex; align-items: center; gap: 12px;">
-                                        <img id="spotPhotoPreviewImg" src="" alt="Preview Foto Spot" style="width: 76px; height: 76px; border-radius: 8px; object-fit: cover; border: 1px solid var(--border);">
+                                        <img id="spotPhotoPreviewImg" src="" alt="Preview Foto Spot" style="width: 68px; height: 68px; border-radius: 10px; object-fit: cover; border: 1px solid var(--border);">
                                         <div>
                                             <div id="spotPhotoFileName" style="font-size: 13px; font-weight: 600; color: var(--text-primary);">Foto terpilih</div>
                                             <div id="spotPhotoFileSize" style="font-size: 11.5px; color: var(--text-muted);">Siap disimpan</div>
@@ -1720,10 +1102,10 @@
                                     </div>
                                     <div class="row-actions">
                                         <button type="button" class="btn btn-edit btn-sm" id="btnReplaceSpotPhoto" onclick="triggerSpotPhotoPicker()">
-                                            Ganti Foto
+                                            Ganti
                                         </button>
                                         <button type="button" class="btn btn-danger btn-sm" id="btnRemoveSpotPhoto" onclick="clearSpotPhotoSelection()">
-                                            Hapus Foto
+                                            Hapus
                                         </button>
                                     </div>
                                 </div>
@@ -1732,7 +1114,7 @@
                             </div>
                         </div>
 
-                        <!-- MAP PICKER WITH AUTOMATIC AREA IDENTIFICATION (POINT 5) -->
+                        <!-- MAP PICKER -->
                         <div class="form-group full">
                             <div style="display: flex; align-items: center; justify-content: space-between;">
                                 <label class="form-label">Pilih Titik Lokasi pada Peta *</label>
@@ -1749,10 +1131,8 @@
                             </div>
                             <div id="spotPickerMap"></div>
                             <div class="map-info-bar">
-                                <div>
-                                    <span id="polygonCheckLabel" style="color: var(--text-secondary);">Klik pada area kampus untuk memilih lokasi.</span>
-                                </div>
-                                <div class="area-identified-tag" id="mapAreaBadge">Area Gedung Kuliah Umum (GKU)</div>
+                                <span id="polygonCheckLabel" style="color: var(--text-secondary);">Klik pada area kampus untuk memilih lokasi.</span>
+                                <span class="area-identified-tag" id="mapAreaBadge">Area Gedung Kuliah Umum (GKU)</span>
                             </div>
                         </div>
                     </div>
@@ -1768,9 +1148,9 @@
         </div>
     </div>
 
-    <!-- ================= MODAL 2: DETAIL SPOT ================= -->
-    <div class="modal-backdrop" id="detailModal">
-        <div class="modal-box modal-sm">
+    <!-- ================= MODAL 2: DETAIL SPOT (UX HEURISTIC — BREATHABLE SPEC GRID) ================= -->
+    <div class="modal-backdrop" id="detailModal" role="dialog" aria-modal="true" aria-labelledby="detailModalTitle">
+        <div class="modal-box modal-md">
             <div class="modal-header">
                 <h3 id="detailModalTitle">Detail Spot</h3>
                 <button type="button" class="btn-icon-close" onclick="closeDetailSpotModal()" title="Tutup" aria-label="Tutup">
@@ -1781,21 +1161,38 @@
                 </button>
             </div>
             <div class="modal-body">
-                <div id="detailSpotPhotoContainer" style="display: none; margin-bottom: 14px;">
-                    <img id="detailSpotPhotoImg" src="" alt="Foto Dokumentasi Spot" style="width: 100%; max-height: 210px; object-fit: cover; border-radius: 8px; border: 1px solid var(--border);">
-                </div>
-                <dl class="detail-dl" id="detailSpotList"></dl>
-
-                <div style="margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px;">
-                    <span style="font-size: 13px; color: var(--text-secondary); font-weight: 600;">Kode QR Spot</span>
-                    <div class="row-actions">
-                        <a href="#" id="detailDownloadQrBtn" class="btn btn-neutral btn-sm">Unduh QR (PNG)</a>
-                        <a href="#" id="detailPrintQrBtn" target="_blank" class="btn btn-neutral btn-sm">Cetak QR</a>
-                        <form method="POST" action="#" id="detailRegenQrForm" onsubmit="return confirm('Apakah Anda yakin ingin mengganti QR Code spot ini? QR Code sebelumnya akan dinonaktifkan dan tidak dapat digunakan lagi.');" style="display:inline;">
-                            @csrf
-                            <button type="submit" class="btn btn-edit btn-sm">Ganti QR</button>
-                        </form>
+                <div class="detail-stack">
+                    <div id="detailSpotPhotoContainer" style="display: none;">
+                        <img id="detailSpotPhotoImg" src="" alt="Foto Dokumentasi Spot" class="detail-spot-photo">
                     </div>
+
+                    <div class="detail-spot-head">
+                        <div>
+                            <div id="detailSpotName" style="font-size: 18px; font-weight: 800; color: var(--text-primary); letter-spacing: -0.02em;"></div>
+                            <div id="detailSpotCode" class="mono-code" style="color: var(--text-muted); margin-top: 2px;"></div>
+                        </div>
+                        <span id="detailSpotStatusPill" class="status-label status-active"></span>
+                    </div>
+
+                    <div class="detail-section">
+                        <div class="detail-section-title">Informasi Lokasi &amp; Kucing</div>
+                        <div class="spec-grid" id="detailSpotGrid"></div>
+                    </div>
+
+                    <div class="detail-section" id="detailSpotDescWrap" style="display: none;">
+                        <div class="detail-section-title">Deskripsi &amp; Patokan</div>
+                        <div class="note-callout" id="detailSpotDesc"></div>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer" style="justify-content: space-between;">
+                <form method="POST" action="#" id="detailRegenQrForm" onsubmit="return confirm('Ganti QR Code spot ini? QR Code sebelumnya akan dinonaktifkan.');" style="display:inline;">
+                    @csrf
+                    <button type="submit" class="btn btn-danger btn-sm">Ganti QR</button>
+                </form>
+                <div class="row-actions">
+                    <a href="#" id="detailDownloadQrBtn" download class="btn btn-neutral btn-sm">Unduh PNG</a>
+                    <a href="#" id="detailPrintQrBtn" download class="btn btn-primary btn-sm">Cetak QR (PDF)</a>
                 </div>
             </div>
         </div>
@@ -1881,84 +1278,181 @@
             };
         }
 
-        // ================= SIDEBAR TOGGLE =================
-        function syncSidebarToggleSymbol() {
-            const btn = document.getElementById('sidebarToggleBtn');
-            const sidebar = document.getElementById('appSidebar');
-            if (!btn || !sidebar) return;
+        // ================= ZERO-RELOAD LIVE SEARCH & CUSTOM DROPDOWN =================
+        let spotSearchAbort = null;
 
-            if (window.innerWidth <= 1024) {
-                const isOpen = sidebar.classList.contains('mobile-open');
-                btn.innerHTML = isOpen ? '&lt;' : '&gt;';
-                btn.title = isOpen ? 'Tutup Sidebar' : 'Buka Sidebar';
-            } else {
-                const isCollapsed = document.body.classList.contains('sidebar-collapsed');
-                btn.innerHTML = isCollapsed ? '&gt;' : '&lt;';
-                btn.title = isCollapsed ? 'Perluas Sidebar' : 'Kecilkan Sidebar';
+        function buildSpotUrl() {
+            const form = document.getElementById('spotFilterForm');
+            const params = new URLSearchParams();
+            const fd = new FormData(form);
+            fd.forEach(function (val, key) {
+                const trimmed = String(val || '').trim();
+                if (trimmed !== '') params.set(key, trimmed);
+            });
+            if (!params.has('tab')) params.set('tab', 'spots');
+            return '/admin/feeding?' + params.toString();
+        }
+
+        async function refreshSpotsTableInPlace() {
+            const url = buildSpotUrl();
+            const wrap = document.getElementById('spotSearchWrap');
+            if (spotSearchAbort) spotSearchAbort.abort();
+            spotSearchAbort = new AbortController();
+            if (wrap) wrap.classList.add('is-searching');
+
+            try {
+                const res = await fetch(url, {
+                    signal: spotSearchAbort.signal,
+                    headers: { 'X-Requested-With': 'XMLHttpRequest' }
+                });
+                if (!res.ok) throw new Error('HTTP ' + res.status);
+                const html = await res.text();
+                const doc = new DOMParser().parseFromString(html, 'text/html');
+                const nextTable = doc.getElementById('spotTableRegion');
+                const nextReset = doc.getElementById('spotResetSlot');
+                if (nextTable) document.getElementById('spotTableRegion').innerHTML = nextTable.innerHTML;
+                if (nextReset) document.getElementById('spotResetSlot').innerHTML = nextReset.innerHTML;
+                window.history.replaceState({}, '', url);
+            } catch (err) {
+                if (err && err.name === 'AbortError') return;
+                window.location.href = url;
+            } finally {
+                if (wrap) wrap.classList.remove('is-searching');
             }
         }
 
-        function toggleSidebar() {
-            const sidebar = document.getElementById('appSidebar');
-            if (window.innerWidth <= 1024) {
-                sidebar.classList.toggle('mobile-open');
-            } else {
-                document.body.classList.toggle('sidebar-collapsed');
-                localStorage.setItem('meowtopia_sidebar_collapsed', document.body.classList.contains('sidebar-collapsed') ? '1' : '0');
-            }
-            syncSidebarToggleSymbol();
-            if (pickerMap) {
-                setTimeout(() => pickerMap.invalidateSize(), 280);
-            }
+        function closeAllDropdowns() {
+            document.querySelectorAll('.custom-dd.open').forEach(function (dd) {
+                dd.classList.remove('open');
+                const btn = dd.querySelector('.custom-dd-trigger');
+                if (btn) btn.setAttribute('aria-expanded', 'false');
+            });
         }
 
-        (function restoreSidebarState() {
-            if (window.innerWidth > 1024 && localStorage.getItem('meowtopia_sidebar_collapsed') === '1') {
-                document.body.classList.add('sidebar-collapsed');
-            }
-            syncSidebarToggleSymbol();
-            window.addEventListener('resize', syncSidebarToggleSymbol);
+        document.querySelectorAll('.custom-dd').forEach(function (dd) {
+            const trigger = dd.querySelector('.custom-dd-trigger');
+            const hiddenInput = dd.querySelector('input[type="hidden"]');
+
+            trigger.addEventListener('click', function (e) {
+                e.stopPropagation();
+                const willOpen = !dd.classList.contains('open');
+                closeAllDropdowns();
+                if (willOpen) {
+                    dd.classList.add('open');
+                    trigger.setAttribute('aria-expanded', 'true');
+                }
+            });
+
+            dd.querySelectorAll('.custom-dd-option').forEach(function (opt) {
+                opt.addEventListener('click', function () {
+                    hiddenInput.value = opt.dataset.value || '';
+                    closeAllDropdowns();
+                    const form = document.getElementById('spotFilterForm');
+                    if (form) form.submit();
+                });
+            });
+        });
+
+        document.addEventListener('click', closeAllDropdowns);
+
+        (function initSpotLiveSearch() {
+            const form = document.getElementById('spotFilterForm');
+            const searchInput = document.getElementById('spotSearchInput');
+            if (!searchInput || !form) return;
+            let timer = null;
+            searchInput.addEventListener('input', function () {
+                clearTimeout(timer);
+                timer = setTimeout(function () {
+                    refreshSpotsTableInPlace();
+                }, 320);
+            });
+            form.addEventListener('submit', function (e) {
+                if (document.activeElement === searchInput) {
+                    e.preventDefault();
+                    clearTimeout(timer);
+                    refreshSpotsTableInPlace();
+                }
+            });
         })();
 
-        // ================= TAB NAVIGATION =================
-        const TAB_TITLES = {
-            spots: 'Lokasi Feeding Spot',
-            reviews: 'Antrean Review',
-            audit: 'Riwayat Spot & Review',
-            settings: 'Pengaturan Feeding Spot'
-        };
-
-        function switchTab(tabName) {
-            ['spots', 'reviews', 'audit', 'settings'].forEach((t) => {
-                const sec = document.getElementById('tabSection-' + t);
-                const btn = document.getElementById('navBtn-' + t);
-                if (sec) sec.classList.toggle('active', t === tabName);
-                if (btn) btn.classList.toggle('active', t === tabName);
+        // ================= SETTINGS SUBMIT LOADING =================
+        (function initSettingsFormLoading() {
+            const form = document.getElementById('feedingSettingsForm');
+            const btn = document.getElementById('settingsSubmitBtn');
+            if (!form || !btn) return;
+            form.addEventListener('submit', function () {
+                if (!form.checkValidity()) return;
+                btn.disabled = true;
+                btn.innerHTML = '<span class="btn-spinner"></span> Menyimpan...';
             });
-            const titleEl = document.getElementById('topbarActiveTitle');
-            if (titleEl && TAB_TITLES[tabName]) {
-                titleEl.textContent = TAB_TITLES[tabName];
+        })();
+
+        // ================= MULTI-CAT MODAL HANDLERS =================
+        function setModalSelectedCatIds(ids) {
+            const selectedSet = new Set((ids || []).map((x) => String(x)));
+            document.querySelectorAll('#multiCatCheckboxList input[type="checkbox"]').forEach(function (cb) {
+                cb.checked = selectedSet.has(String(cb.value));
+            });
+            const searchEl = document.getElementById('multiCatSearchInput');
+            if (searchEl) {
+                searchEl.value = '';
+                filterModalCatOptions('');
             }
-            const url = new URL(window.location.href);
-            url.searchParams.set('tab', tabName);
-            window.history.replaceState({}, '', url);
+            syncModalMultiCatUi();
         }
 
-        // ================= CAT DROPDOWN HANDLER (POINT 4) =================
-        function handleTableCatChange(selectEl) {
-            const form = selectEl.closest('form');
-            if (!form) return;
-
-            fetch(form.action, {
-                method: 'POST',
-                headers: {
-                    'Accept': 'application/json',
-                    'X-Requested-With': 'XMLHttpRequest'
-                },
-                body: new FormData(form)
-            }).catch(() => {
-                form.submit();
+        function filterModalCatOptions(query) {
+            const q = String(query || '').trim().toLowerCase();
+            document.querySelectorAll('#multiCatCheckboxList .multi-cat-option').forEach(function (label) {
+                const hay = label.dataset.catSearch || '';
+                label.style.display = (!q || hay.includes(q)) ? 'flex' : 'none';
             });
+        }
+
+        function uncheckModalCat(catId) {
+            const cb = document.querySelector(`#multiCatCheckboxList input[type="checkbox"][value="${catId}"]`);
+            if (cb) {
+                cb.checked = false;
+                syncModalMultiCatUi();
+            }
+        }
+
+        function syncModalMultiCatUi() {
+            const boxes = document.querySelectorAll('#multiCatCheckboxList input[type="checkbox"]');
+            const selected = [];
+            boxes.forEach(function (cb) {
+                const label = cb.closest('.multi-cat-option');
+                if (label) label.classList.toggle('is-checked', cb.checked);
+                if (cb.checked) {
+                    selected.push({
+                        id: cb.value,
+                        name: cb.dataset.catName || '',
+                        code: cb.dataset.catCode || '',
+                        photo: cb.dataset.catPhoto || ''
+                    });
+                }
+            });
+
+            const badge = document.getElementById('multiCatCountBadge');
+            if (badge) {
+                badge.textContent = `${selected.length} kucing dipilih`;
+            }
+
+            const chipsWrap = document.getElementById('multiCatSelectedChips');
+            if (chipsWrap) {
+                if (selected.length === 0) {
+                    chipsWrap.style.display = 'none';
+                    chipsWrap.innerHTML = '';
+                } else {
+                    chipsWrap.style.display = 'flex';
+                    chipsWrap.innerHTML = selected.map(function (c) {
+                        const avatar = c.photo
+                            ? `<img src="${escapeHtml(c.photo)}" alt="${escapeHtml(c.name)}" class="cat-chip-avatar">`
+                            : `<span class="cat-chip-initial">${escapeHtml((c.name || 'K').charAt(0).toUpperCase())}</span>`;
+                        return `<span class="cat-chip">${avatar}<span>${escapeHtml(c.name)}</span><span class="cat-chip-code">(${escapeHtml(c.code)})</span><button type="button" class="cat-chip-remove" onclick="uncheckModalCat('${escapeHtml(c.id)}')" aria-label="Hapus ${escapeHtml(c.name)}">&times;</button></span>`;
+                    }).join('');
+                }
+            }
         }
 
         // ================= RAY-CASTING POLYGON CHECK =================
@@ -1975,7 +1469,7 @@
             return inside;
         }
 
-        // ================= LEAFLET PICKER MAP & AUTO AREA IDENTIFICATION =================
+        // ================= LEAFLET PICKER MAP =================
         let pickerMap = null;
         let pickerMarker = null;
         let isCreateMode = true;
@@ -2011,26 +1505,25 @@
 
             L.polygon([outerWorld, TELKOM_POLYGON], {
                 color: 'transparent',
-                fillColor: '#0F172A',
-                fillOpacity: 0.25,
+                fillColor: '#1C1917',
+                fillOpacity: 0.22,
                 interactive: false
             }).addTo(pickerMap);
 
             L.polygon(TELKOM_POLYGON, {
-                color: '#1B365D',
+                color: '#EA580C',
                 weight: 2.2,
-                fillColor: '#EA580C',
+                fillColor: '#FB923C',
                 fillOpacity: 0.06,
                 interactive: false
             }).addTo(pickerMap);
 
-            // Tampilkan titik referensi 38 lokasi sesuai Denah Telkom University
             TELKOM_CAMPUS_AREAS.forEach((loc) => {
                 const pin = L.circleMarker([loc.lat, loc.lng], {
                     radius: 6,
-                    color: '#1B365D',
+                    color: '#C2410C',
                     weight: 1.5,
-                    fillColor: '#EA580C',
+                    fillColor: '#F97316',
                     fillOpacity: 0.85
                 }).addTo(pickerMap);
                 pin.bindTooltip(`${loc.number}. ${loc.name}`, { direction: 'top', offset: [0, -6] });
@@ -2084,7 +1577,7 @@
             areaBadge.textContent = detectedArea.number
                 ? `${detectedArea.number}. ${detectedArea.name}`
                 : detectedArea.name;
-            areaBadge.style.color = 'var(--sidebar-navy)';
+            areaBadge.style.color = '#C2410C';
             document.getElementById('inputTerritoryCode').value = detectedArea.territoryCode;
             submitBtn.disabled = false;
             if (banner) banner.style.display = 'none';
@@ -2150,9 +1643,7 @@
             errEl.textContent = '';
             hasPhotoValidationError = false;
 
-            if (!fileInput.files || fileInput.files.length === 0) {
-                return;
-            }
+            if (!fileInput.files || fileInput.files.length === 0) return;
 
             const file = fileInput.files[0];
             const allowedTypes = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'];
@@ -2167,8 +1658,7 @@
                 return;
             }
 
-            const maxBytes = 5 * 1024 * 1024;
-            if (file.size > maxBytes) {
+            if (file.size > 5 * 1024 * 1024) {
                 fileInput.value = '';
                 hasPhotoValidationError = true;
                 errEl.textContent = 'Ukuran file melebihi batas maksimal 5 MB. Pilih foto dengan ukuran lebih kecil.';
@@ -2202,16 +1692,12 @@
             errEl.textContent = '';
             hasPhotoValidationError = false;
 
-            if (removeFlag) {
-                removeFlag.value = isCreateMode ? '0' : '1';
-            }
-
+            if (removeFlag) removeFlag.value = isCreateMode ? '0' : '1';
             previewBox.style.display = 'none';
             emptyState.style.display = 'flex';
         }
 
         function handleSpotFormSubmit(e) {
-            const code = document.getElementById('inputCode').value.trim();
             const name = document.getElementById('inputName').value.trim();
             const status = document.getElementById('inputStatus').value;
             const reason = document.getElementById('inputStatusReason').value.trim();
@@ -2255,7 +1741,7 @@
             const submitText = document.getElementById('spotSubmitBtnText');
             submitBtn.disabled = true;
             const hasUploadingFile = fileInput && fileInput.files && fileInput.files.length > 0;
-            submitText.textContent = hasUploadingFile ? 'Mengunggah Foto & Menyimpan...' : 'Menyimpan...';
+            submitText.innerHTML = '<span class="btn-spinner"></span> ' + (hasUploadingFile ? 'Mengunggah & Menyimpan...' : 'Menyimpan...');
             return true;
         }
 
@@ -2277,12 +1763,13 @@
             document.getElementById('inputDescription').value = '';
             document.getElementById('inputStatus').value = 'ACTIVE';
             document.getElementById('inputStatusReason').value = '';
-            document.getElementById('inputCatId').value = '';
+            setModalSelectedCatIds([]);
             clearSpotPhotoSelection();
             document.getElementById('inputRemovePhoto').value = '0';
             handleStatusReasonRequirement();
 
             document.getElementById('spotModal').classList.add('open');
+            document.body.style.overflow = 'hidden';
             ensurePickerMapInitialized();
             resetMapToCampusCenter();
         }
@@ -2304,20 +1791,21 @@
             document.getElementById('inputDescription').value = spot.description || '';
             document.getElementById('inputStatus').value = spot.status || 'ACTIVE';
             document.getElementById('inputStatusReason').value = spot.status_reason || '';
-            document.getElementById('inputCatId').value = (spot.cats && spot.cats[0]) ? spot.cats[0].id : '';
+            setModalSelectedCatIds((spot.cats || []).map((c) => c.id));
             clearSpotPhotoSelection();
             document.getElementById('inputRemovePhoto').value = '0';
 
             if (spot.image_url) {
                 document.getElementById('spotPhotoPreviewImg').src = spot.image_url;
                 document.getElementById('spotPhotoFileName').textContent = 'Foto dokumentasi spot tersimpan';
-                document.getElementById('spotPhotoFileSize').textContent = 'Klik Ganti Foto untuk memperbarui atau Hapus Foto';
+                document.getElementById('spotPhotoFileSize').textContent = 'Klik Ganti untuk memperbarui atau Hapus';
                 document.getElementById('spotPhotoEmptyState').style.display = 'none';
                 document.getElementById('spotPhotoPreviewBox').style.display = 'flex';
             }
             handleStatusReasonRequirement();
 
             document.getElementById('spotModal').classList.add('open');
+            document.body.style.overflow = 'hidden';
             ensurePickerMapInitialized();
 
             const lat = parseFloat(spot.latitude) || CAMPUS_CENTER[0];
@@ -2330,13 +1818,38 @@
 
         function closeSpotModal() {
             document.getElementById('spotModal').classList.remove('open');
+            if (!document.querySelector('.modal-backdrop.open')) {
+                document.body.style.overflow = '';
+            }
+        }
+
+        function escapeHtml(str) {
+            return String(str ?? '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;');
         }
 
         function openDetailSpotModal(spot) {
-            document.getElementById('detailModalTitle').textContent = `${spot.name} (${spot.code})`;
+            document.getElementById('detailModalTitle').textContent = 'Detail Feeding Spot';
+            document.getElementById('detailSpotName').textContent = spot.name || '-';
+            document.getElementById('detailSpotCode').textContent = spot.code || '-';
             document.getElementById('detailDownloadQrBtn').href = `/admin/feeding/spots/${spot.id}/qr-download?format=png`;
-            document.getElementById('detailPrintQrBtn').href = `/admin/feeding/spots/${spot.id}/qr-sheet`;
+            document.getElementById('detailPrintQrBtn').href = `/admin/feeding/spots/${spot.id}/qr-download?format=pdf`;
             document.getElementById('detailRegenQrForm').action = `/admin/feeding/spots/${spot.id}/qr`;
+
+            const pill = document.getElementById('detailSpotStatusPill');
+            if (spot.status === 'ACTIVE') {
+                pill.textContent = 'Aktif';
+                pill.className = 'status-label status-active';
+            } else if (spot.status === 'TEMPORARILY_UNAVAILABLE') {
+                pill.textContent = 'Sementara Tutup';
+                pill.className = 'status-label status-temp';
+            } else {
+                pill.textContent = 'Nonaktif';
+                pill.className = 'status-label status-inactive';
+            }
 
             const photoContainer = document.getElementById('detailSpotPhotoContainer');
             const photoImg = document.getElementById('detailSpotPhotoImg');
@@ -2350,32 +1863,65 @@
 
             const areaInfo = identifyCampusArea(parseFloat(spot.latitude), parseFloat(spot.longitude), spot.code);
             const resolvedAreaName = spot.location_name || areaInfo.name;
-            const catName = (spot.cats && spot.cats[0]) ? `${spot.cats[0].name} (${spot.cats[0].unique_code})` : 'Belum dipilih';
+            const linkedCats = Array.isArray(spot.cats) ? spot.cats : [];
+            const catsHtml = linkedCats.length > 0
+                ? `<div class="detail-cats-wrap">${linkedCats.map((c) => {
+                    const av = c.photo_url
+                        ? `<img src="${escapeHtml(c.photo_url)}" alt="${escapeHtml(c.name)}" class="cat-chip-avatar">`
+                        : `<span class="cat-chip-initial">${escapeHtml((c.name || 'K').charAt(0).toUpperCase())}</span>`;
+                    return `<span class="cat-chip">${av}<span>${escapeHtml(c.name)}</span><span class="cat-chip-code">(${escapeHtml(c.unique_code)})</span></span>`;
+                }).join('')}</div>`
+                : 'Belum ada kucing terkait';
 
-            const dl = document.getElementById('detailSpotList');
-            dl.innerHTML = `
-                <dt>Kode Spot</dt>
-                <dd><span class="spot-code">${spot.code}</span></dd>
-                <dt>Nama Lokasi</dt>
-                <dd>${spot.name}</dd>
-                <dt>Area Kampus</dt>
-                <dd>${resolvedAreaName}</dd>
-                <dt>Informasi Kucing</dt>
-                <dd>${catName}</dd>
-                <dt>Status</dt>
-                <dd>${spot.status}${spot.status_reason ? ' — ' + spot.status_reason : ''}</dd>
-                <dt>Koordinat</dt>
-                <dd>${spot.latitude}, ${spot.longitude}</dd>
-                <dt>Deskripsi</dt>
-                <dd>${spot.description || '-'}</dd>
+            const gridEl = document.getElementById('detailSpotGrid');
+            let gridHtml = `
+                <div class="spec-item"><span class="spec-label">Area Kampus</span><span class="spec-value">${escapeHtml(resolvedAreaName)}</span></div>
+                <div class="spec-item"><span class="spec-label">Jumlah Kucing</span><span class="spec-value">${linkedCats.length} kucing</span></div>
+                <div class="spec-item span-full"><span class="spec-label">Kucing Terkait</span><span class="spec-value">${catsHtml}</span></div>
+                <div class="spec-item span-full"><span class="spec-label">Koordinat Lokasi</span><span class="spec-value mono-code">${escapeHtml(spot.latitude)}, ${escapeHtml(spot.longitude)}</span></div>
             `;
+            if (spot.status_reason) {
+                gridHtml += `<div class="spec-item span-full"><span class="spec-label">Alasan Status</span><span class="spec-value">${escapeHtml(spot.status_reason)}</span></div>`;
+            }
+            gridEl.innerHTML = gridHtml;
+
+            const descWrap = document.getElementById('detailSpotDescWrap');
+            const descEl = document.getElementById('detailSpotDesc');
+            if (spot.description) {
+                descEl.textContent = spot.description;
+                descWrap.style.display = 'block';
+            } else {
+                descEl.textContent = '';
+                descWrap.style.display = 'none';
+            }
 
             document.getElementById('detailModal').classList.add('open');
+            document.body.style.overflow = 'hidden';
         }
 
         function closeDetailSpotModal() {
             document.getElementById('detailModal').classList.remove('open');
+            if (!document.querySelector('.modal-backdrop.open')) {
+                document.body.style.overflow = '';
+            }
         }
+
+        document.addEventListener('keydown', function (e) {
+            if (e.key === 'Escape') {
+                closeAllDropdowns();
+                closeSpotModal();
+                closeDetailSpotModal();
+            }
+        });
+
+        document.querySelectorAll('.modal-backdrop').forEach(function (backdrop) {
+            backdrop.addEventListener('click', function (e) {
+                if (e.target === backdrop) {
+                    closeSpotModal();
+                    closeDetailSpotModal();
+                }
+            });
+        });
     </script>
 </body>
 </html>

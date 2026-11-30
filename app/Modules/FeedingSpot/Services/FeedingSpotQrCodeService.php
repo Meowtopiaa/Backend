@@ -612,4 +612,158 @@ class FeedingSpotQrCodeService
 
         return $chars;
     }
+
+    /**
+     * Render Lembar QR Feeding Spot siap cetak dalam format PDF Landscape A4 (841.89 x 595.28 pt)
+     * agar ukuran QR besar, jelas, dan memiliki banyak ruang.
+     */
+    public function renderSpotPdf(
+        string $payload,
+        string $spotName,
+        string $spotCode,
+        string $locationName,
+        ?string $logoPath = null
+    ): string {
+        $fullPayload = $this->formatSpotPayload($payload);
+        $matrix = $this->generateMatrix($fullPayload);
+        $moduleCount = count($matrix);
+
+        $pageW = 841.89;
+        $pageH = 595.28;
+
+        $logoBytes = null;
+        $logoW = 0;
+        $logoH = 0;
+        if ($logoPath && is_file($logoPath)) {
+            $raw = @file_get_contents($logoPath);
+            if ($raw !== false) {
+                $info = @getimagesizefromstring($raw);
+                if ($info && ($info[2] ?? null) === IMAGETYPE_JPEG) {
+                    $logoBytes = $raw;
+                    $logoW = (int) $info[0];
+                    $logoH = (int) $info[1];
+                }
+            }
+        }
+
+        $ascii = static function (string $s): string {
+            $s = str_replace(['—', '–', '…', '•'], ['-', '-', '...', '*'], $s);
+
+            return preg_replace('/[^\x20-\x7E]/', '', $s) ?? '';
+        };
+        $esc = static fn (string $s): string => str_replace(['\\', '(', ')'], ['\\\\', '\\(', '\\)'], $s);
+        $fmt = static fn (float $v): string => number_format($v, 2, '.', '');
+
+        $ops = [];
+        // Warm ivory card frame on crisp white landscape page
+        $ops[] = '1 1 1 rg 0 0 841.89 595.28 re f';
+        $ops[] = '0.965 0.949 0.925 rg 24 24 793.89 547.28 re f';
+        $ops[] = '1 1 1 rg 0.918 0.886 0.843 RG 1.5 w 42 42 757.89 511.28 re B';
+
+        // Left decorative orange stripe inside card
+        $ops[] = '0.918 0.345 0.047 rg 42 42 14 511.28 re f';
+
+        // Left side: Branding & Spot Information
+        if ($logoBytes !== null) {
+            $ops[] = 'q 62 0 0 62 84 456 cm /ImLogo Do Q';
+        }
+        $ops[] = 'BT /F1 22 Tf 0.110 0.098 0.090 rg 1 0 0 1 160 494 Tm (MEOWTOPIA) Tj ET';
+        $ops[] = 'BT /F2 11 Tf 0.471 0.443 0.424 rg 1 0 0 1 160 474 Tm (TITIK PAKAN RESMI KAMPUS) Tj ET';
+
+        // Orange pill for Spot Code
+        $codeText = $esc($ascii($spotCode));
+        $ops[] = '1.000 0.953 0.902 rg 0.996 0.843 0.667 RG 1 w 84 388 180 34 re B';
+        $ops[] = 'BT /F1 14 Tf 0.604 0.204 0.071 rg 1 0 0 1 98 400 Tm (' . $codeText . ') Tj ET';
+
+        // Spot Name (wrapped up to 2 lines cleanly)
+        $cleanName = $ascii($spotName);
+        $nameLines = explode("\n", wordwrap($cleanName, 24, "\n", true));
+        $ny = 342.0;
+        foreach (array_slice($nameLines, 0, 2) as $line) {
+            $ops[] = 'BT /F1 24 Tf 0.110 0.098 0.090 rg 1 0 0 1 84 ' . $fmt($ny) . ' Tm (' . $esc($line) . ') Tj ET';
+            $ny -= 30.0;
+        }
+
+        // Campus Area
+        $cleanLoc = $ascii($locationName);
+        $locLines = explode("\n", wordwrap($cleanLoc, 38, "\n", true));
+        $ly = $ny - 10.0;
+        foreach (array_slice($locLines, 0, 2) as $line) {
+            $ops[] = 'BT /F2 12.5 Tf 0.341 0.325 0.306 rg 1 0 0 1 84 ' . $fmt($ly) . ' Tm (' . $esc($line) . ') Tj ET';
+            $ly -= 18.0;
+        }
+
+        // Scan instructions box
+        $ops[] = '0.980 0.969 0.949 rg 0.918 0.886 0.843 RG 1 w 84 96 310 112 re B';
+        $ops[] = 'BT /F1 11 Tf 0.918 0.345 0.047 rg 1 0 0 1 100 184 Tm (CARA MEMBERI PAKAN:) Tj ET';
+        $ops[] = 'BT /F2 10.5 Tf 0.267 0.251 0.235 rg 1 0 0 1 100 164 Tm (1. Buka aplikasi Meowtopia di ponsel Anda.) Tj ET';
+        $ops[] = 'BT /F2 10.5 Tf 0.267 0.251 0.235 rg 1 0 0 1 100 144 Tm (2. Pindai kode QR ini untuk memulai sesi 15 menit.) Tj ET';
+        $ops[] = 'BT /F2 10.5 Tf 0.267 0.251 0.235 rg 1 0 0 1 100 124 Tm (3. Unggah foto bukti pakan untuk verifikasi.) Tj ET';
+
+        // Right side: Huge crisp QR Plate
+        $plateSize = 356.0;
+        $plateX = 420.0;
+        $plateY = 128.0;
+        $ops[] = '1 1 1 rg 0.918 0.886 0.843 RG 1.5 w ' . $fmt($plateX) . ' ' . $fmt($plateY) . ' ' . $fmt($plateSize) . ' ' . $fmt($plateSize) . ' re B';
+
+        $qrMargin = 28.0;
+        $qrDraw = $plateSize - ($qrMargin * 2);
+        $cell = $qrDraw / $moduleCount;
+        $qx = $plateX + $qrMargin;
+        $qyTop = $plateY + $plateSize - $qrMargin;
+
+        $ops[] = 'q 0.110 0.098 0.090 rg';
+        for ($r = 0; $r < $moduleCount; $r++) {
+            $runStart = null;
+            for ($c = 0; $c <= $moduleCount; $c++) {
+                $dark = ($c < $moduleCount) && $matrix[$r][$c];
+                if ($dark && $runStart === null) {
+                    $runStart = $c;
+                } elseif (!$dark && $runStart !== null) {
+                    $rx = $qx + $runStart * $cell;
+                    $ry = $qyTop - ($r + 1) * $cell;
+                    $rw = ($c - $runStart) * $cell;
+                    $ops[] = $fmt($rx) . ' ' . $fmt($ry) . ' ' . $fmt($rw) . ' ' . $fmt($cell + 0.05) . ' re f';
+                    $runStart = null;
+                }
+            }
+        }
+        $ops[] = 'Q';
+
+        // Payload caption under QR
+        $ops[] = 'BT /F2 9 Tf 0.471 0.443 0.424 rg 1 0 0 1 424 102 Tm (Payload: ' . $esc($ascii($fullPayload)) . ') Tj ET';
+
+        $stream = implode("\n", $ops) . "\n";
+
+        $objects = [];
+        $objects[1] = '<< /Type /Catalog /Pages 2 0 R >>';
+        $objects[2] = '<< /Type /Pages /Kids [3 0 R] /Count 1 >>';
+        $xObj = $logoBytes !== null ? ' /XObject << /ImLogo 7 0 R >>' : '';
+        $objects[3] = '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ' . $fmt($pageW) . ' ' . $fmt($pageH) . '] /Resources << /Font << /F1 4 0 R /F2 5 0 R >>' . $xObj . ' >> /Contents 6 0 R >>';
+        $objects[4] = '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>';
+        $objects[5] = '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>';
+        $compressed = gzcompress($stream, 6);
+        $objects[6] = $compressed !== false
+            ? '<< /Length ' . strlen($compressed) . " /Filter /FlateDecode >>\nstream\n" . $compressed . "\nendstream"
+            : '<< /Length ' . strlen($stream) . " >>\nstream\n" . $stream . "\nendstream";
+        if ($logoBytes !== null) {
+            $objects[7] = '<< /Type /XObject /Subtype /Image /Width ' . $logoW . ' /Height ' . $logoH . ' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ' . strlen($logoBytes) . " >>\nstream\n" . $logoBytes . "\nendstream";
+        }
+
+        $pdf = "%PDF-1.4\n%\xE2\xE3\xCF\xD3\n";
+        $offsets = [0];
+        foreach ($objects as $id => $body) {
+            $offsets[$id] = strlen($pdf);
+            $pdf .= "{$id} 0 obj\n{$body}\nendobj\n";
+        }
+        $xrefOffset = strlen($pdf);
+        $count = count($objects) + 1;
+        $pdf .= "xref\n0 {$count}\n0000000000 65535 f \n";
+        for ($i = 1; $i < $count; $i++) {
+            $pdf .= sprintf("%010d 00000 n \n", $offsets[$i]);
+        }
+        $pdf .= "trailer\n<< /Size {$count} /Root 1 0 R >>\nstartxref\n{$xrefOffset}\n%%EOF\n";
+
+        return $pdf;
+    }
 }
