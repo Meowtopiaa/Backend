@@ -307,16 +307,10 @@ paths:
   /feeding/heatmap:
     get:
       tags: [Feeding Public]
-      summary: Agregat coverage 14 hari terakhir per spot dan zona
-      parameters:
-        - name: days
-          in: query
-          schema:
-            type: integer
-            default: 14
+      summary: Agregat coverage harian 24 jam (reset 00:00 WIB) per spot dan ringkasan per zona (meta.zones)
       responses:
         '200':
-          description: Data heatmap 14 hari
+          description: Data heatmap harian 24 jam dan ringkasan zona
 
   /feeding/activities/mine:
     get:
@@ -353,7 +347,7 @@ paths:
         '409':
           description: Konflik idempotensi
         '422':
-          description: QR_INVALID, QR_REVOKED, QR_WRONG_TYPE, SPOT_UNAVAILABLE, atau COOLDOWN_ACTIVE
+          description: QR_INVALID, QR_REVOKED, QR_WRONG_TYPE, atau SPOT_UNAVAILABLE
 
   /feeding/activities/{id}/intent:
     post:
@@ -377,7 +371,7 @@ paths:
       tags: [Feeding User]
       security:
         - bearerAuth: []
-      summary: Finalisasi sesi pemberian makan dengan 1-3 foto bukti (†)
+      summary: Finalisasi sesi pemberian makan dengan 1-3 foto bukti — selalu UNDER_REVIEW wajib validasi manusia (†)
       parameters:
         - $ref: '#/components/parameters/ActivityId'
         - $ref: '#/components/parameters/IdempotencyKey'
@@ -409,11 +403,42 @@ paths:
                   nullable: true
       responses:
         '200':
-          description: Aktivitas selesai diproses (VERIFIED, UNDER_REVIEW, atau REJECTED) dengan reward_status terpisah
+          description: Aktivitas masuk UNDER_REVIEW (wajib validasi manusia) atau REJECTED bila gagal keras, dengan flag peringatan dini (PHOTO_REUSED, PHOTO_SIMILAR, TIME_MISMATCH, HIGH_DAILY_FREQUENCY)
         '403':
           description: Bukan pemilik sesi atau media bukan milik pengguna
         '422':
           description: Validasi gagal atau SESSION_EXPIRED
+
+  /feeding/activities/{id}/appeal:
+    post:
+      tags: [Feeding User]
+      security:
+        - bearerAuth: []
+      summary: Ajukan banding atas aktivitas pemberian pakan yang berstatus REJECTED (†)
+      parameters:
+        - $ref: '#/components/parameters/ActivityId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason:
+                  type: string
+                  minLength: 10
+                  maxLength: 500
+      responses:
+        '200':
+          description: Banding berhasil diajukan dan dikembalikan ke antrean UNDER_REVIEW
+        '403':
+          description: Bukan pemilik aktivitas
+        '409':
+          description: Banding sedang diproses (APPEAL_ALREADY_PENDING)
+        '422':
+          description: Status aktivitas bukan REJECTED atau alasan kurang dari 10 karakter
 
   /admin/feeding/spots:
     get:
@@ -720,6 +745,12 @@ paths:
                 reason:
                   type: string
                   maxLength: 1000
+                points:
+                  type: integer
+                  nullable: true
+                  minimum: 0
+                  maximum: 20
+                  description: Poin manual dari reviewer saat decision=VERIFIED (0..max_points, tanpa batas minimum). Jika kosong, memakai saran sistem; tetap 0 jika kuota 3x/hari user sudah habis.
       responses:
         '200':
           description: Keputusan tersimpan (atau replay idempoten dari reviewer yang sama)

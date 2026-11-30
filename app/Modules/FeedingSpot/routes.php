@@ -32,11 +32,12 @@ Route::prefix('feeding')->group(function () {
     Route::middleware('auth:sanctum')->group(function () {
         Route::get('/activities/mine', [FeedingSpotController::class, 'myActivities']);
 
-        // Idempotent Write Endpoints (†) (MEOW-8, MEOW-9, MEOW-11)
+        // Idempotent Write Endpoints (†) (MEOW-8, MEOW-9, MEOW-11, AFS-12)
         Route::middleware(RequireIdempotencyKey::class)->group(function () {
             Route::post('/activities', [FeedingSpotController::class, 'startSession']);
             Route::post('/activities/{id}/intent', [FeedingSpotController::class, 'confirmIntent']);
             Route::post('/activities/{id}/finalize', [FeedingSpotController::class, 'finalizeSession']);
+            Route::post('/activities/{id}/appeal', [FeedingSpotController::class, 'appealActivity']);
         });
     });
 });

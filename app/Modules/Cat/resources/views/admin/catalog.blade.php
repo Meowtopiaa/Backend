@@ -4,724 +4,9 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Meowtopia Admin — Katalog Kucing</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    @include('admin.partials.theme')
     <style>
-        :root {
-            --bg-page: #EEF3F9;
-            --surface: #FFFFFF;
-            --surface-subtle: #F8FAFC;
-            --border: #E2E8F0;
-            --border-strong: #CBD5E1;
-
-            --text-primary: #0F172A;
-            --text-secondary: #475569;
-            --text-muted: #64748B;
-
-            --sidebar-navy: #0F2442;
-            --sidebar-navy-deep: #0B192C;
-            --sidebar-navy-hover: rgba(255, 255, 255, 0.10);
-            --sidebar-border: rgba(255, 255, 255, 0.12);
-            --sidebar-text: #D7E4F5;
-            --sidebar-text-muted: #8FA8C8;
-            --sidebar-w: 256px;
-            --sidebar-collapsed-w: 84px;
-            --sidebar-gap: 14px;
-
-            --primary: #EA580C;
-            --primary-hover: #C2410C;
-            --edit: #1D4ED8;
-            --edit-bg: #EFF6FF;
-            --edit-border: #BFDBFE;
-            --success: #15803D;
-            --success-bg: #ECFDF5;
-            --success-border: #A7F3D0;
-            --warning: #B45309;
-            --warning-bg: #FFFBEB;
-            --warning-border: #FDE68A;
-            --danger: #DC2626;
-            --danger-bg: #FEF2F2;
-            --danger-border: #FECACA;
-
-            --radius-bento: 20px;
-            --shadow-bento: 0 4px 24px rgba(15, 36, 66, 0.05);
-        }
-
-        * { box-sizing: border-box; margin: 0; padding: 0; }
-
-        body {
-            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-            background: var(--bg-page);
-            color: var(--text-primary);
-            font-size: 14px;
-            line-height: 1.5;
-            min-height: 100vh;
-            display: flex;
-            -webkit-font-smoothing: antialiased;
-        }
-
-        /* ================= FLOATING ROUNDED BENTO SIDEBAR ================= */
-        .sidebar {
-            width: var(--sidebar-w);
-            background: linear-gradient(180deg, #132C52 0%, var(--sidebar-navy-deep) 100%);
-            color: #FFFFFF;
-            display: flex;
-            flex-direction: column;
-            position: fixed;
-            top: var(--sidebar-gap);
-            left: var(--sidebar-gap);
-            bottom: var(--sidebar-gap);
-            z-index: 60;
-            border-radius: 22px;
-            box-shadow: 0 14px 36px rgba(11, 25, 44, 0.18);
-            transition: width 0.24s cubic-bezier(0.4, 0, 0.2, 1), transform 0.24s cubic-bezier(0.4, 0, 0.2, 1);
-            overflow: visible;
-        }
-
-        .sidebar-edge-toggle {
-            position: fixed;
-            top: 34px;
-            left: calc(var(--sidebar-w) + var(--sidebar-gap) - 11px);
-            z-index: 65;
-            width: 24px;
-            height: 24px;
-            background: #FFFFFF;
-            color: var(--sidebar-navy);
-            border: 1px solid var(--border);
-            border-radius: 50%;
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            cursor: pointer;
-            font-size: 12px;
-            font-weight: 700;
-            box-shadow: 0 3px 10px rgba(15, 23, 42, 0.12);
-            transition: left 0.24s cubic-bezier(0.4, 0, 0.2, 1), background 0.15s ease;
-            user-select: none;
-        }
-        .sidebar-edge-toggle:hover { background: #F8FAFC; }
-
-        .sidebar-brand {
-            padding: 20px 18px 16px;
-            border-bottom: 1px solid var(--sidebar-border);
-            display: flex;
-            align-items: center;
-            gap: 12px;
-        }
-        .sidebar-logo {
-            width: 40px;
-            height: 40px;
-            border-radius: 12px;
-            object-fit: cover;
-            flex-shrink: 0;
-            background: #FFFFFF;
-            border: 2px solid rgba(255, 255, 255, 0.25);
-        }
-        .sidebar-brand-text {
-            display: flex;
-            flex-direction: column;
-            min-width: 0;
-            overflow: hidden;
-            white-space: nowrap;
-        }
-        .sidebar-brand-title {
-            font-size: 15px;
-            font-weight: 800;
-            letter-spacing: 0.03em;
-            color: #FFFFFF;
-            line-height: 1.2;
-        }
-        .sidebar-brand-sub {
-            font-size: 11px;
-            color: var(--sidebar-text-muted);
-            font-weight: 500;
-            margin-top: 2px;
-        }
-
-        .sidebar-nav {
-            padding: 14px 12px;
-            display: flex;
-            flex-direction: column;
-            gap: 4px;
-            flex: 1;
-            overflow-y: auto;
-        }
-
-        .nav-section-label {
-            font-size: 10px;
-            font-weight: 700;
-            text-transform: uppercase;
-            letter-spacing: 0.08em;
-            color: var(--sidebar-text-muted);
-            padding: 12px 12px 4px;
-            white-space: nowrap;
-            overflow: hidden;
-        }
-
-        .nav-item {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 10px;
-            width: 100%;
-            min-height: 42px;
-            padding: 9px 13px;
-            border: none;
-            border-radius: 12px;
-            background: transparent;
-            color: var(--sidebar-text);
-            font-family: inherit;
-            font-size: 13.5px;
-            font-weight: 500;
-            text-decoration: none;
-            cursor: pointer;
-            transition: background 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
-        }
-        .nav-item:hover { background: var(--sidebar-navy-hover); color: #FFFFFF; }
-        .nav-item.active {
-            background: #FFFFFF;
-            color: var(--sidebar-navy);
-            font-weight: 700;
-            box-shadow: 0 6px 16px rgba(0, 0, 0, 0.12);
-        }
-
-        .nav-item-label {
-            display: flex;
-            align-items: center;
-            gap: 11px;
-            min-width: 0;
-            overflow: hidden;
-            white-space: nowrap;
-        }
-        .nav-icon {
-            width: 18px;
-            height: 18px;
-            flex-shrink: 0;
-            stroke: currentColor;
-        }
-        .nav-count {
-            font-size: 11px;
-            font-weight: 700;
-            padding: 2px 8px;
-            border-radius: 999px;
-            background: rgba(255, 255, 255, 0.14);
-            color: #FFFFFF;
-            flex-shrink: 0;
-        }
-        .nav-item.active .nav-count {
-            background: #FFF7ED;
-            color: var(--primary);
-        }
-
-        .sidebar-footer {
-            padding: 14px 12px 16px;
-            border-top: 1px solid var(--sidebar-border);
-            display: flex;
-            flex-direction: column;
-            gap: 8px;
-        }
-        .sidebar-user {
-            display: flex;
-            align-items: center;
-            gap: 10px;
-            padding: 8px 10px;
-            border-radius: 12px;
-            background: rgba(255, 255, 255, 0.08);
-            min-width: 0;
-        }
-        .sidebar-user-avatar {
-            width: 34px;
-            height: 34px;
-            border-radius: 10px;
-            background: var(--primary);
-            color: #FFFFFF;
-            font-weight: 700;
-            font-size: 13px;
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            flex-shrink: 0;
-        }
-        .sidebar-user-info { min-width: 0; overflow: hidden; }
-        .sidebar-user-name {
-            font-size: 12.5px;
-            font-weight: 600;
-            color: #FFFFFF;
-            white-space: nowrap;
-            overflow: hidden;
-            text-overflow: ellipsis;
-        }
-        .sidebar-user-role { font-size: 11px; color: var(--sidebar-text-muted); }
-        .sidebar-logout-btn {
-            width: 100%;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            gap: 8px;
-            padding: 8px 12px;
-            border-radius: 10px;
-            border: 1px solid rgba(255, 255, 255, 0.16);
-            background: transparent;
-            color: var(--sidebar-text);
-            font-family: inherit;
-            font-size: 12.5px;
-            font-weight: 600;
-            cursor: pointer;
-            transition: background 0.15s ease, color 0.15s ease;
-        }
-        .sidebar-logout-btn:hover { background: rgba(255, 255, 255, 0.12); color: #FFFFFF; }
-
-        body.sidebar-collapsed .sidebar { width: var(--sidebar-collapsed-w); }
-        body.sidebar-collapsed .sidebar-edge-toggle { left: calc(var(--sidebar-collapsed-w) + var(--sidebar-gap) - 11px); }
-        body.sidebar-collapsed .sidebar-brand-text,
-        body.sidebar-collapsed .nav-item-text,
-        body.sidebar-collapsed .nav-count,
-        body.sidebar-collapsed .nav-section-label,
-        body.sidebar-collapsed .sidebar-user-info,
-        body.sidebar-collapsed .logout-text { display: none; }
-        body.sidebar-collapsed .sidebar-brand,
-        body.sidebar-collapsed .sidebar-user { justify-content: center; padding-left: 0; padding-right: 0; }
-        body.sidebar-collapsed .nav-item { justify-content: center; padding: 10px 0; }
-
-        /* ================= CENTERED MAIN AREA ================= */
-        .main-wrapper {
-            margin-left: calc(var(--sidebar-w) + (var(--sidebar-gap) * 2));
-            flex: 1;
-            min-width: 0;
-            display: flex;
-            flex-direction: column;
-            transition: margin-left 0.24s cubic-bezier(0.4, 0, 0.2, 1);
-        }
-        body.sidebar-collapsed .main-wrapper {
-            margin-left: calc(var(--sidebar-collapsed-w) + (var(--sidebar-gap) * 2));
-        }
-
-        .page-content {
-            max-width: 1200px;
-            width: 100%;
-            margin: 0 auto;
-            padding: 20px 24px 48px;
-        }
-
-        /* ================= BENTO HERO HEADER CARD ================= */
-        .bento-hero {
-            position: relative;
-            overflow: hidden;
-            background: linear-gradient(135deg, #FFFFFF 0%, #FFF7ED 60%, #FFEDD5 100%);
-            border: 1px solid #FED7AA;
-            border-radius: var(--radius-bento);
-            padding: 22px 26px;
-            margin-bottom: 18px;
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 16px;
-            flex-wrap: wrap;
-            box-shadow: var(--shadow-bento);
-        }
-        .bento-hero-watermark {
-            position: absolute;
-            right: 22%;
-            bottom: -24px;
-            width: 140px;
-            height: 140px;
-            color: #FB923C;
-            opacity: 0.14;
-            pointer-events: none;
-            transform: rotate(-14deg);
-        }
-        .bento-hero-left { position: relative; z-index: 2; }
-        .bento-hero-title {
-            font-size: 22px;
-            font-weight: 800;
-            letter-spacing: -0.025em;
-            color: var(--text-primary);
-            line-height: 1.25;
-        }
-        .bento-hero-sub {
-            font-size: 13.5px;
-            color: var(--text-secondary);
-            margin-top: 4px;
-        }
-        .bento-hero-actions {
-            position: relative;
-            z-index: 2;
-            display: flex;
-            align-items: center;
-            gap: 10px;
-        }
-
-        /* ================= ALERTS ================= */
-        .alert {
-            padding: 13px 18px;
-            border-radius: 14px;
-            border: 1px solid var(--border);
-            margin-bottom: 16px;
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 12px;
-            font-size: 13.5px;
-            box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
-        }
-        .alert-success { background: var(--success-bg); border-color: var(--success-border); color: var(--success); }
-        .alert-danger { background: var(--danger-bg); border-color: var(--danger-border); color: var(--danger); }
-        .alert-close {
-            background: none;
-            border: none;
-            font-size: 19px;
-            line-height: 1;
-            color: inherit;
-            cursor: pointer;
-            opacity: 0.7;
-            padding: 2px 6px;
-        }
-        .alert-close:hover { opacity: 1; }
-
-        /* ================= BENTO STAT CARDS WITH TRANSLUCENT PAW WATERMARKS ================= */
-        .stats-grid {
-            display: grid;
-            grid-template-columns: repeat(5, minmax(0, 1fr));
-            gap: 14px;
-            margin-bottom: 18px;
-        }
-
-        .stat-item {
-            position: relative;
-            overflow: hidden;
-            border-radius: 18px;
-            padding: 16px 18px 18px;
-            text-decoration: none;
-            color: inherit;
-            display: flex;
-            flex-direction: column;
-            gap: 10px;
-            border: 1px solid transparent;
-            box-shadow: var(--shadow-bento);
-            transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
-        }
-        .stat-item:hover {
-            transform: translateY(-2px);
-            box-shadow: 0 10px 24px rgba(15, 36, 66, 0.09);
-        }
-        .stat-item.active {
-            box-shadow: 0 0 0 2px var(--primary), 0 8px 20px rgba(234, 88, 12, 0.12);
-        }
-
-        .stat-card-orange { background: linear-gradient(145deg, #FFFFFF 0%, #FFF3E6 100%); border-color: #FED7AA; --card-accent: #EA580C; --chip-bg: #FFEDD5; }
-        .stat-card-green  { background: linear-gradient(145deg, #FFFFFF 0%, #E8FBF1 100%); border-color: #A7F3D0; --card-accent: #15803D; --chip-bg: #DCFCE7; }
-        .stat-card-rose   { background: linear-gradient(145deg, #FFFFFF 0%, #FFF0F1 100%); border-color: #FECDD3; --card-accent: #E11D48; --chip-bg: #FFE4E6; }
-        .stat-card-blue   { background: linear-gradient(145deg, #FFFFFF 0%, #EAF3FF 100%); border-color: #BFDBFE; --card-accent: #1D4ED8; --chip-bg: #DBEAFE; }
-        .stat-card-violet { background: linear-gradient(145deg, #FFFFFF 0%, #F3EEFF 100%); border-color: #DDD6FE; --card-accent: #6D28D9; --chip-bg: #EDE9FE; }
-
-        .stat-top {
-            position: relative;
-            z-index: 2;
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-        }
-        .stat-icon-chip {
-            width: 36px;
-            height: 36px;
-            border-radius: 11px;
-            background: var(--chip-bg);
-            color: var(--card-accent);
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-        }
-        .stat-icon-chip svg { width: 20px; height: 20px; }
-
-        .stat-body { position: relative; z-index: 2; }
-        .stat-value {
-            font-size: 28px;
-            font-weight: 800;
-            letter-spacing: -0.03em;
-            color: var(--text-primary);
-            line-height: 1.1;
-            font-variant-numeric: tabular-nums;
-        }
-        .stat-label {
-            font-size: 12.5px;
-            font-weight: 600;
-            color: var(--text-secondary);
-            margin-top: 4px;
-        }
-
-        .stat-watermark {
-            position: absolute;
-            right: -10px;
-            bottom: -14px;
-            width: 78px;
-            height: 78px;
-            color: var(--card-accent);
-            opacity: 0.34;
-            pointer-events: none;
-            transform: rotate(-16deg);
-            transition: transform 0.2s ease, opacity 0.2s ease;
-        }
-        .stat-item:hover .stat-watermark {
-            opacity: 0.46;
-            transform: rotate(-10deg) scale(1.05);
-        }
-
-        /* ================= MAIN BENTO TABLE PANEL ================= */
-        .panel {
-            background: var(--surface);
-            border: 1px solid var(--border);
-            border-radius: var(--radius-bento);
-            overflow: visible;
-            box-shadow: var(--shadow-bento);
-        }
-        .toolbar {
-            padding: 16px 20px;
-            border-bottom: 1px solid var(--border);
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 10px;
-            flex-wrap: wrap;
-        }
-        .filter-row {
-            display: flex;
-            align-items: center;
-            gap: 10px;
-            flex-wrap: wrap;
-            flex: 1;
-        }
-
-        /* Search Input with Icon */
-        .search-wrap {
-            position: relative;
-            flex: 1;
-            min-width: 200px;
-            max-width: 280px;
-        }
-        .search-icon {
-            position: absolute;
-            left: 12px;
-            top: 50%;
-            transform: translateY(-50%);
-            width: 15px;
-            height: 15px;
-            color: var(--text-muted);
-            pointer-events: none;
-        }
-
-        .input, .select, .textarea {
-            font-family: inherit;
-            font-size: 13px;
-            color: var(--text-primary);
-            background: var(--surface-subtle);
-            border: 1px solid var(--border);
-            border-radius: 11px;
-            padding: 8px 12px;
-            height: 38px;
-            transition: border-color 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
-        }
-        .input-search {
-            width: 100%;
-            padding-left: 36px;
-        }
-        .textarea { height: auto; min-height: 76px; resize: vertical; line-height: 1.5; }
-        .input:focus, .select:focus, .textarea:focus {
-            outline: none;
-            background: var(--surface);
-            border-color: var(--primary);
-            box-shadow: 0 0 0 3px rgba(234, 88, 12, 0.12);
-        }
-
-        /* Native modal select styled cleanly with proper right chevron spacing */
-        .select {
-            appearance: none;
-            -webkit-appearance: none;
-            padding-right: 36px;
-            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2364748B' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
-            background-repeat: no-repeat;
-            background-position: right 12px center;
-            background-size: 15px 15px;
-            cursor: pointer;
-        }
-
-        /* ================= CUSTOM DROPDOWN (TOOLBAR FILTERS) ================= */
-        .custom-dd {
-            position: relative;
-            min-width: 156px;
-        }
-        .custom-dd-trigger {
-            width: 100%;
-            height: 38px;
-            padding: 0 14px;
-            border-radius: 11px;
-            border: 1px solid var(--border);
-            background: var(--surface-subtle);
-            color: var(--text-primary);
-            font-family: inherit;
-            font-size: 13px;
-            font-weight: 500;
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 12px;
-            cursor: pointer;
-            transition: border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
-            white-space: nowrap;
-        }
-        .custom-dd-trigger:hover {
-            background: var(--surface);
-            border-color: var(--border-strong);
-        }
-        .custom-dd.open .custom-dd-trigger {
-            background: var(--surface);
-            border-color: var(--primary);
-            box-shadow: 0 0 0 3px rgba(234, 88, 12, 0.12);
-        }
-        .custom-dd.has-value .custom-dd-trigger {
-            background: #FFF7ED;
-            border-color: #FDBA74;
-            color: #9A3412;
-            font-weight: 600;
-        }
-        .custom-dd-label {
-            overflow: hidden;
-            text-overflow: ellipsis;
-            max-width: 170px;
-        }
-        .custom-dd-chevron {
-            width: 15px;
-            height: 15px;
-            flex-shrink: 0;
-            color: var(--text-muted);
-            transition: transform 0.18s ease;
-        }
-        .custom-dd.open .custom-dd-chevron {
-            transform: rotate(180deg);
-            color: var(--primary);
-        }
-        .custom-dd-menu {
-            position: absolute;
-            top: calc(100% + 6px);
-            left: 0;
-            min-width: 100%;
-            width: max-content;
-            max-width: 280px;
-            max-height: 260px;
-            overflow-y: auto;
-            background: var(--surface);
-            border: 1px solid var(--border);
-            border-radius: 13px;
-            padding: 6px;
-            box-shadow: 0 14px 32px rgba(15, 36, 66, 0.14);
-            z-index: 90;
-            display: none;
-        }
-        .custom-dd.open .custom-dd-menu { display: block; }
-        .custom-dd-option {
-            width: 100%;
-            border: none;
-            background: transparent;
-            color: var(--text-primary);
-            font-family: inherit;
-            font-size: 13px;
-            font-weight: 500;
-            padding: 8px 11px;
-            border-radius: 8px;
-            text-align: left;
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 10px;
-            cursor: pointer;
-            transition: background 0.12s ease;
-        }
-        .custom-dd-option:hover { background: var(--surface-subtle); }
-        .custom-dd-option.selected {
-            background: #FFF7ED;
-            color: var(--primary);
-            font-weight: 600;
-        }
-
-        /* ================= BUTTONS & ICON ACTIONS ================= */
-        .btn {
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            gap: 6px;
-            height: 38px;
-            padding: 0 16px;
-            border-radius: 10px;
-            border: 1px solid transparent;
-            font-family: inherit;
-            font-size: 13px;
-            font-weight: 600;
-            text-decoration: none;
-            cursor: pointer;
-            white-space: nowrap;
-            transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
-        }
-        .btn-sm { height: 32px; padding: 0 11px; font-size: 12px; border-radius: 8px; }
-        .btn-primary { background: var(--primary); color: #FFFFFF; box-shadow: 0 4px 12px rgba(234, 88, 12, 0.22); }
-        .btn-primary:hover { background: var(--primary-hover); }
-        .btn-neutral { background: var(--surface); color: var(--text-primary); border-color: var(--border-strong); }
-        .btn-neutral:hover { background: var(--surface-subtle); }
-        .btn-danger { background: var(--danger-bg); color: var(--danger); border-color: var(--danger-border); }
-        .btn-danger:hover { background: #FEE2E2; }
-
-        /* Compact Icon-only Table Action Buttons */
-        .actions-cell { display: flex; align-items: center; gap: 6px; }
-        .icon-btn {
-            width: 34px;
-            height: 34px;
-            border-radius: 9px;
-            border: 1px solid transparent;
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            cursor: pointer;
-            transition: background 0.14s ease, border-color 0.14s ease, transform 0.12s ease;
-        }
-        .icon-btn:hover { transform: translateY(-1px); }
-        .icon-btn svg { width: 16px; height: 16px; }
-
-        .icon-btn-detail { background: #F1F5F9; color: #334155; border-color: #E2E8F0; }
-        .icon-btn-detail:hover { background: #E2E8F0; color: #0F172A; }
-
-        .icon-btn-edit { background: var(--edit-bg); color: var(--edit); border-color: var(--edit-border); }
-        .icon-btn-edit:hover { background: #DBEAFE; }
-
-        .icon-btn-qr { background: #FFF7ED; color: var(--primary); border-color: #FED7AA; }
-        .icon-btn-qr:hover { background: #FFEDD5; }
-
-        .icon-btn-delete { background: var(--danger-bg); color: var(--danger); border-color: var(--danger-border); }
-        .icon-btn-delete:hover { background: #FEE2E2; }
-
-        .icon-btn-restore { background: var(--success-bg); color: var(--success); border-color: var(--success-border); }
-        .icon-btn-restore:hover { background: #DCFCE7; }
-
-        /* ================= COMPACT SCANNABLE TABLE ================= */
-        .table-wrap { width: 100%; overflow-x: auto; border-radius: 0 0 var(--radius-bento) var(--radius-bento); }
-        table { width: 100%; border-collapse: collapse; text-align: left; }
-        th {
-            font-size: 11px;
-            font-weight: 700;
-            text-transform: uppercase;
-            letter-spacing: 0.05em;
-            color: var(--text-muted);
-            background: var(--surface-subtle);
-            padding: 12px 18px;
-            border-bottom: 1px solid var(--border);
-            white-space: nowrap;
-        }
-        td {
-            padding: 13px 18px;
-            border-bottom: 1px solid var(--border);
-            vertical-align: middle;
-        }
-        tbody tr:last-child td { border-bottom: none; }
-        tbody tr:hover { background: #F9FBFD; }
-        tbody tr.is-deleted { opacity: 0.6; background: #F8FAFC; }
+        tbody tr.is-deleted { opacity: 0.6; background: var(--surface-subtle); }
 
         .cat-cell { display: flex; align-items: center; gap: 12px; min-width: 190px; }
         .cat-thumb {
@@ -731,15 +16,15 @@
             object-fit: cover;
             border: 1px solid var(--border);
             flex-shrink: 0;
-            background: #FFF7ED;
+            background: var(--primary-soft);
         }
         .cat-avatar-fallback {
             width: 42px;
             height: 42px;
             border-radius: 12px;
-            background: #FFF7ED;
-            border: 1px solid #FED7AA;
-            color: #C2410C;
+            background: var(--primary-soft);
+            border: 1px solid var(--primary-border);
+            color: var(--primary-hover);
             font-weight: 800;
             font-size: 15px;
             display: inline-flex;
@@ -750,133 +35,17 @@
         .cat-name { font-weight: 700; color: var(--text-primary); font-size: 14px; }
         .cat-meta { font-size: 12px; color: var(--text-muted); margin-top: 2px; }
 
-        /* ================= BADGES ================= */
-        .badge-group { display: flex; flex-wrap: wrap; gap: 5px; }
-        .badge {
-            display: inline-flex;
-            align-items: center;
-            padding: 3px 9px;
-            border-radius: 999px;
-            font-size: 11.5px;
-            font-weight: 600;
-            border: 1px solid transparent;
-            white-space: nowrap;
-        }
-        .badge-success { background: var(--success-bg); color: var(--success); border-color: var(--success-border); }
-        .badge-warning { background: var(--warning-bg); color: var(--warning); border-color: var(--warning-border); }
-        .badge-danger { background: var(--danger-bg); color: var(--danger); border-color: var(--danger-border); }
-        .badge-info { background: var(--edit-bg); color: var(--edit); border-color: var(--edit-border); }
-        .badge-neutral { background: var(--surface-subtle); color: var(--text-secondary); border-color: var(--border); }
-
-        /* ================= PAGINATION FOOTER ================= */
-        .pagination-bar {
-            padding: 14px 20px;
-            border-top: 1px solid var(--border);
-            background: var(--surface-subtle);
-            border-radius: 0 0 var(--radius-bento) var(--radius-bento);
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 12px;
-            flex-wrap: wrap;
-        }
-        .pagination-info { font-size: 12.5px; color: var(--text-muted); font-weight: 500; }
-        .pagination-links { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-        .page-btn {
-            min-width: 34px;
-            height: 34px;
-            padding: 0 11px;
-            border-radius: 9px;
-            border: 1px solid var(--border);
-            background: var(--surface);
-            color: var(--text-primary);
-            font-size: 12.5px;
-            font-weight: 600;
-            text-decoration: none;
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            transition: background 0.15s ease, border-color 0.15s ease;
-        }
-        .page-btn:hover:not(.disabled):not(.active) { background: #F1F5F9; border-color: var(--border-strong); }
-        .page-btn.active { background: var(--sidebar-navy); color: #FFFFFF; border-color: var(--sidebar-navy); }
-        .page-btn.disabled { opacity: 0.45; pointer-events: none; }
-
-        .empty-state { padding: 56px 24px; text-align: center; color: var(--text-muted); }
-        .empty-state-title { font-size: 15px; font-weight: 700; color: var(--text-primary); margin-bottom: 6px; }
-
-        /* ================= MODALS (PROPER FLEX SCROLLING!) ================= */
-        .modal-backdrop {
-            position: fixed;
-            inset: 0;
-            background: rgba(15, 23, 42, 0.52);
-            backdrop-filter: blur(2px);
-            z-index: 120;
-            display: none;
-            align-items: center;
-            justify-content: center;
-            padding: 20px;
-        }
-        .modal-backdrop.open { display: flex; }
-        .modal-box {
-            background: var(--surface);
-            border-radius: 20px;
-            border: 1px solid var(--border);
-            width: 100%;
-            max-width: 780px;
-            max-height: 90vh;
-            display: flex;
-            flex-direction: column;
-            overflow: hidden;
-            box-shadow: 0 28px 56px rgba(15, 23, 42, 0.24);
-        }
         .modal-box.modal-qr { max-width: 820px; }
         #catFormModal .modal-box { height: min(88vh, 860px); }
-        .modal-form {
-            display: flex;
-            flex-direction: column;
-            flex: 1 1 auto;
-            min-height: 0;
-            overflow: hidden;
-        }
-        .modal-header {
-            padding: 18px 24px;
-            border-bottom: 1px solid var(--border);
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 12px;
-            flex-shrink: 0;
-        }
-        .modal-title { font-size: 16.5px; font-weight: 700; color: var(--text-primary); }
-        .modal-body {
-            padding: 20px 24px;
-            overflow-y: auto;
-            flex: 1 1 auto;
-            min-height: 0;
-            -webkit-overflow-scrolling: touch;
-        }
-        .modal-footer {
-            padding: 14px 24px;
-            border-top: 1px solid var(--border);
-            background: var(--surface-subtle);
-            display: flex;
-            align-items: center;
-            justify-content: flex-end;
-            gap: 8px;
-            flex-wrap: wrap;
-            flex-shrink: 0;
-        }
 
-        /* ================= DETAIL MODAL BENTO LAYOUT ================= */
         .detail-hero {
             display: flex;
             align-items: center;
             gap: 16px;
             padding: 16px 18px;
             border-radius: 16px;
-            background: linear-gradient(135deg, #F8FAFC 0%, #FFF7ED 100%);
-            border: 1px solid #FED7AA;
+            background: linear-gradient(135deg, #FAF7F2 0%, #FFF7ED 100%);
+            border: 1px solid var(--primary-border);
             margin-bottom: 16px;
             flex-wrap: wrap;
         }
@@ -886,7 +55,7 @@
             border-radius: 16px;
             object-fit: cover;
             border: 2px solid #FFFFFF;
-            box-shadow: 0 4px 12px rgba(15, 23, 42, 0.08);
+            box-shadow: 0 4px 12px rgba(28, 25, 23, 0.08);
             display: none;
         }
         .detail-avatar {
@@ -894,7 +63,7 @@
             height: 68px;
             border-radius: 16px;
             background: #FFEDD5;
-            color: #C2410C;
+            color: var(--primary-hover);
             font-size: 26px;
             font-weight: 800;
             display: inline-flex;
@@ -918,51 +87,6 @@
             padding: 3px 9px;
             border-radius: 7px;
         }
-        .detail-bento-grid {
-            display: grid;
-            grid-template-columns: repeat(2, minmax(0, 1fr));
-            gap: 12px;
-        }
-        .detail-card {
-            background: var(--surface-subtle);
-            border: 1px solid var(--border);
-            border-radius: 14px;
-            padding: 14px 16px;
-        }
-        .detail-card-title {
-            font-size: 11px;
-            font-weight: 700;
-            text-transform: uppercase;
-            letter-spacing: 0.06em;
-            color: var(--text-muted);
-            margin-bottom: 10px;
-        }
-        .kv-list { display: flex; flex-direction: column; gap: 7px; }
-        .kv-row { display: flex; justify-content: space-between; gap: 12px; font-size: 13px; }
-        .kv-key { color: var(--text-muted); flex-shrink: 0; }
-        .kv-val { color: var(--text-primary); font-weight: 600; text-align: right; }
-
-        /* ================= FORM SECTIONS ================= */
-        .form-section {
-            margin-bottom: 20px;
-            padding-bottom: 18px;
-            border-bottom: 1px solid var(--border);
-        }
-        .form-section:last-child { margin-bottom: 0; padding-bottom: 0; border-bottom: none; }
-        .form-section-title {
-            font-size: 11.5px;
-            font-weight: 700;
-            text-transform: uppercase;
-            letter-spacing: 0.06em;
-            color: var(--text-muted);
-            margin-bottom: 12px;
-        }
-        .form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 14px; }
-        .form-grid-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-        .field { display: flex; flex-direction: column; gap: 5px; }
-        .field.span-2 { grid-column: span 2; }
-        .field label { font-size: 12.5px; font-weight: 600; color: var(--text-secondary); }
-        .field-hint { font-size: 11px; color: var(--text-muted); }
 
         .photo-upload-row {
             display: flex;
@@ -982,13 +106,12 @@
             display: none;
         }
 
-        /* ================= ACRYLIC TAG PREVIEW STUDIO ================= */
         .acrylic-stage {
             display: grid;
             grid-template-columns: repeat(2, minmax(0, 1fr));
             gap: 18px;
             padding: 20px;
-            background: #F8FAFC;
+            background: var(--surface-subtle);
             border: 1px solid var(--border);
             border-radius: 14px;
             margin-bottom: 16px;
@@ -1001,7 +124,7 @@
             display: flex;
             align-items: center;
             justify-content: center;
-            filter: drop-shadow(0 10px 18px rgba(15, 23, 42, 0.10));
+            filter: drop-shadow(0 10px 18px rgba(28, 25, 23, 0.10));
         }
         .acrylic-svg-frame svg { width: 100%; height: 100%; display: block; }
         .acrylic-caption { font-size: 12px; font-weight: 600; color: var(--text-secondary); }
@@ -1019,19 +142,8 @@
             font-size: 12.5px;
         }
 
-        @media (max-width: 1120px) {
-            .stats-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-        }
-        @media (max-width: 860px) {
-            .sidebar { top: 0; left: 0; bottom: 0; border-radius: 0 20px 20px 0; transform: translateX(-100%); }
-            .sidebar.mobile-open { transform: translateX(0); }
-            .sidebar-edge-toggle { left: 10px; top: 18px; }
-            .sidebar.mobile-open + .sidebar-edge-toggle { left: calc(var(--sidebar-w) - 12px); }
-            .main-wrapper { margin-left: 0 !important; }
-            .stats-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-            .form-grid, .form-grid-3, .acrylic-stage, .detail-bento-grid { grid-template-columns: 1fr; }
-            .field.span-2 { grid-column: span 1; }
-            .page-content { padding: 16px 14px 36px; }
+        @media (max-width: 768px) {
+            .acrylic-stage { grid-template-columns: 1fr; }
         }
     </style>
 </head>
@@ -1064,96 +176,14 @@
         || $filters['is_vaccinated'] !== '';
 @endphp
 
-    <!-- FLOATING ROUNDED BENTO SIDEBAR -->
-    <aside class="sidebar" id="appSidebar">
-        <div class="sidebar-brand" title="MEOWTOPIA — Admin Portal">
-            <img src="/api/v1/feeding/assets/logo.jpg" alt="Meowtopia" class="sidebar-logo">
-            <div class="sidebar-brand-text">
-                <div class="sidebar-brand-title">MEOWTOPIA</div>
-                <div class="sidebar-brand-sub">Admin Portal</div>
-            </div>
-        </div>
-
-        <nav class="sidebar-nav">
-            <div class="nav-section-label">Master Data</div>
-            <a href="/admin/cats" class="nav-item active" aria-current="page">
-                <span class="nav-item-label">
-                    <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                        <circle cx="11" cy="4" r="2"/>
-                        <circle cx="18" cy="8" r="2"/>
-                        <circle cx="20" cy="16" r="2"/>
-                        <path d="M9 10a5 5 0 0 1 5 5v3.5a3.5 3.5 0 0 1-6.84 1.045Q6.52 17.48 4.46 16.84A3.5 3.5 0 0 1 5.5 10Z"/>
-                    </svg>
-                    <span class="nav-item-text">Katalog Kucing</span>
-                </span>
-                <span class="nav-count">{{ $stats['total'] }}</span>
-            </a>
-
-            @if($canManageSpots || $canReviewFeeding)
-            <div class="nav-section-label">Operasional Spot</div>
-            @if($canManageSpots)
-            <a href="/admin/feeding?tab=spots" class="nav-item">
-                <span class="nav-item-label">
-                    <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                        <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/>
-                        <circle cx="12" cy="10" r="3"/>
-                    </svg>
-                    <span class="nav-item-text">Lokasi Feeding Spot</span>
-                </span>
-                <span class="nav-count">{{ $allSpotsCount }}</span>
-            </a>
-            @endif
-
-            @if($canReviewFeeding)
-            <a href="/admin/feeding?tab=reviews" class="nav-item">
-                <span class="nav-item-label">
-                    <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                        <rect width="8" height="4" x="8" y="2" rx="1" ry="1"/>
-                        <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/>
-                        <path d="m9 14 2 2 4-4"/>
-                    </svg>
-                    <span class="nav-item-text">Antrean Review</span>
-                </span>
-            </a>
-            @endif
-
-            <a href="/admin/feeding?tab=audit" class="nav-item">
-                <span class="nav-item-label">
-                    <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                        <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/>
-                        <path d="M3 3v5h5"/>
-                        <path d="M12 7v5l4 2"/>
-                    </svg>
-                    <span class="nav-item-text">Riwayat Spot &amp; Review</span>
-                </span>
-            </a>
-            @endif
-        </nav>
-
-        <div class="sidebar-footer">
-            <div class="sidebar-user">
-                <span class="sidebar-user-avatar">{{ $userInitial }}</span>
-                <div class="sidebar-user-info">
-                    <div class="sidebar-user-name">{{ auth()->user()->name }}</div>
-                    <div class="sidebar-user-role">Administrator</div>
-                </div>
-            </div>
-            <form method="POST" action="/admin/feeding/logout">
-                @csrf
-                <button type="submit" class="sidebar-logout-btn" title="Keluar">
-                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
-                    <span class="logout-text">Keluar</span>
-                </button>
-            </form>
-        </div>
-    </aside>
-
-    <button type="button" class="sidebar-edge-toggle" id="sidebarToggleBtn" onclick="toggleSidebar()" title="Toggle Sidebar" aria-label="Toggle Sidebar">&lt;</button>
+    @include('admin.partials.sidebar', [
+        'activeNav' => 'cats',
+    ])
 
     <div class="main-wrapper">
         <main class="page-content">
-            <!-- BENTO HERO HEADER -->
-            <section class="bento-hero">
+            <!-- BENTO HERO HEADER (WARM APRICOT — KATALOG KUCING) -->
+            <section class="bento-hero bento-hero--cats">
                 <svg class="bento-hero-watermark" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
                     <circle cx="7" cy="8.5" r="2.2"/>
                     <circle cx="11.5" cy="5.5" r="2.2"/>
@@ -1163,7 +193,7 @@
                 </svg>
                 <div class="bento-hero-left">
                     <h1 class="bento-hero-title">Katalog Kucing</h1>
-                    <p class="bento-hero-sub">Kelola profil kucing kampus dan cetak tag QR akrilik kalung secara otomatis.</p>
+                    <p class="bento-hero-sub">Kelola profil kucing kampus dan unduh desain tag QR akrilik kalung siap cetak.</p>
                 </div>
                 <div class="bento-hero-actions">
                     <button type="button" class="btn btn-primary" onclick="openCreateModal()">+ Tambah Kucing</button>
@@ -1176,8 +206,8 @@
                         <span>{{ request()->query('notice') }}</span>
                         @php $highlightCatId = request()->query('created_cat') ?? request()->query('regenerated_cat'); @endphp
                         @if($highlightCatId)
-                            <a href="/admin/cats/{{ $highlightCatId }}/qr-sheet" target="_blank" class="btn btn-neutral btn-sm">Cetak Tag Akrilik</a>
-                            <a href="/admin/cats/{{ $highlightCatId }}/qr-download?format=acrylic_front" class="btn btn-primary btn-sm">Unduh SVG Depan</a>
+                            <a href="/admin/cats/{{ $highlightCatId }}/qr-download?format=acrylic_pdf" download class="btn btn-primary btn-sm">Unduh PDF Tag Akrilik</a>
+                            <a href="/admin/cats/{{ $highlightCatId }}/qr-download?format=acrylic_front" download class="btn btn-neutral btn-sm">Unduh SVG Depan</a>
                         @endif
                     </div>
                     <button type="button" class="alert-close" onclick="this.closest('.alert').remove()" aria-label="Tutup">&times;</button>
@@ -1196,7 +226,7 @@
                 </div>
             @endif
 
-            <!-- BENTO STAT CARDS WITH TRANSLUCENT PAW WATERMARKS -->
+            <!-- BENTO STAT CARDS (CONTEXTUAL WATERMARK PER CARD) -->
             <div class="stats-grid">
                 <a href="/admin/cats" class="stat-item stat-card-orange {{ empty($filters['adoption_status']) && empty($filters['health_status']) && $filters['is_sterilized'] === '' && $filters['is_vaccinated'] === '' ? 'active' : '' }}">
                     <div class="stat-top">
@@ -1224,14 +254,13 @@
                         <div class="stat-label">Siap Adopsi</div>
                     </div>
                     <svg class="stat-watermark" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                        <circle cx="7" cy="9" r="2.2"/><circle cx="11.5" cy="6" r="2.2"/><circle cx="16.5" cy="8" r="2.2"/><circle cx="19" cy="12.5" r="2"/><path d="M12.2 11c-3.2 0-5.9 2.7-5.9 5.4 0 2 1.5 3.4 3.4 3.4 1 0 1.8-.3 2.5-.3s1.5.3 2.6.3c1.9 0 3.3-1.4 3.3-3.4 0-2.7-2.7-5.4-5.9-5.4Z"/>
+                        <path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/>
                     </svg>
                 </a>
 
                 <a href="/admin/cats?health_status=NEEDS_CARE" class="stat-item stat-card-rose {{ in_array($filters['health_status'], ['NEEDS_CARE', 'SICK', 'INJURED', 'UNDER_CARE'], true) ? 'active' : '' }}">
                     <div class="stat-top">
                         <span class="stat-icon-chip">
-                            <!-- Bold solid medical cross (unmistakably medical care, not add) -->
                             <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
                                 <path d="M9.5 3a1.5 1.5 0 0 0-1.5 1.5V8H4.5A1.5 1.5 0 0 0 3 9.5v5A1.5 1.5 0 0 0 4.5 16H8v3.5A1.5 1.5 0 0 0 9.5 21h5a1.5 1.5 0 0 0 1.5-1.5V16h3.5a1.5 1.5 0 0 0 1.5-1.5v-5A1.5 1.5 0 0 0 19.5 8H16V4.5A1.5 1.5 0 0 0 14.5 3h-5Z"/>
                             </svg>
@@ -1242,7 +271,7 @@
                         <div class="stat-label">Perlu Perawatan</div>
                     </div>
                     <svg class="stat-watermark" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                        <circle cx="7" cy="9" r="2.2"/><circle cx="11.5" cy="6" r="2.2"/><circle cx="16.5" cy="8" r="2.2"/><circle cx="19" cy="12.5" r="2"/><path d="M12.2 11c-3.2 0-5.9 2.7-5.9 5.4 0 2 1.5 3.4 3.4 3.4 1 0 1.8-.3 2.5-.3s1.5.3 2.6.3c1.9 0 3.3-1.4 3.3-3.4 0-2.7-2.7-5.4-5.9-5.4Z"/>
+                        <path d="M9.5 3a1.5 1.5 0 0 0-1.5 1.5V8H4.5A1.5 1.5 0 0 0 3 9.5v5A1.5 1.5 0 0 0 4.5 16H8v3.5A1.5 1.5 0 0 0 9.5 21h5a1.5 1.5 0 0 0 1.5-1.5V16h3.5a1.5 1.5 0 0 0 1.5-1.5v-5A1.5 1.5 0 0 0 19.5 8H16V4.5A1.5 1.5 0 0 0 14.5 3h-5Z"/>
                     </svg>
                 </a>
 
@@ -1257,7 +286,7 @@
                         <div class="stat-label">Sudah Steril</div>
                     </div>
                     <svg class="stat-watermark" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                        <circle cx="7" cy="9" r="2.2"/><circle cx="11.5" cy="6" r="2.2"/><circle cx="16.5" cy="8" r="2.2"/><circle cx="19" cy="12.5" r="2"/><path d="M12.2 11c-3.2 0-5.9 2.7-5.9 5.4 0 2 1.5 3.4 3.4 3.4 1 0 1.8-.3 2.5-.3s1.5.3 2.6.3c1.9 0 3.3-1.4 3.3-3.4 0-2.7-2.7-5.4-5.9-5.4Z"/>
+                        <path d="M12 2 4 5v6.09c0 5.05 3.41 9.76 8 10.91 4.59-1.15 8-5.86 8-10.91V5l-8-3Z"/>
                     </svg>
                 </a>
 
@@ -1271,8 +300,8 @@
                         <div class="stat-value">{{ $stats['vaccinated'] }}</div>
                         <div class="stat-label">Sudah Vaksin</div>
                     </div>
-                    <svg class="stat-watermark" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                        <circle cx="7" cy="9" r="2.2"/><circle cx="11.5" cy="6" r="2.2"/><circle cx="16.5" cy="8" r="2.2"/><circle cx="19" cy="12.5" r="2"/><path d="M12.2 11c-3.2 0-5.9 2.7-5.9 5.4 0 2 1.5 3.4 3.4 3.4 1 0 1.8-.3 2.5-.3s1.5.3 2.6.3c1.9 0 3.3-1.4 3.3-3.4 0-2.7-2.7-5.4-5.9-5.4Z"/>
+                    <svg class="stat-watermark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="m18 2 4 4"/><path d="m17 7 3-3"/><path d="M19 9 8.7 19.3c-1 1-2.5 1-3.4 0l-.6-.6c-1-1-1-2.5 0-3.4L15 5"/><path d="m9 11 4 4"/><path d="m5 19-3 3"/>
                     </svg>
                 </a>
             </div>
@@ -1281,7 +310,7 @@
             <div class="panel">
                 <form method="GET" action="/admin/cats" id="catalogFilterForm" class="toolbar">
                     <div class="filter-row">
-                        <div class="search-wrap">
+                        <div class="search-wrap" id="catSearchWrap">
                             <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
                             <input type="text" name="search" id="searchInput" value="{{ $filters['search'] }}" placeholder="Cari kucing atau ID..." class="input input-search" autocomplete="off">
                         </div>
@@ -1351,245 +380,241 @@
                         @endif
                     </div>
 
-                    @if($hasActiveFilter)
-                        <a href="/admin/cats" class="btn btn-neutral btn-sm">Reset</a>
-                    @endif
+                    <div id="catResetSlot">
+                        @if($hasActiveFilter)
+                            <a href="/admin/cats" class="btn btn-neutral btn-sm">Reset</a>
+                        @endif
+                    </div>
                 </form>
 
-                <div class="table-wrap">
-                    @if($cats->isEmpty())
-                        <div class="empty-state">
-                            <div class="empty-state-title">Belum ada data kucing yang sesuai filter.</div>
-                            <div style="font-size:13px; margin-bottom:16px;">Coba reset filter atau tambahkan kucing baru.</div>
-                            <button type="button" class="btn btn-primary btn-sm" onclick="openCreateModal()">+ Tambah Kucing</button>
-                        </div>
-                    @else
-                        <table>
-                            <thead>
-                                <tr>
-                                    <th>Kucing</th>
-                                    <th>Zona</th>
-                                    <th>Kesehatan</th>
-                                    <th>Adopsi</th>
-                                    <th style="width:170px;">Aksi</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                @foreach($cats as $cat)
-                                    @php
-                                        $photoUrl = $cat->primary_photo_media_id
-                                            ? route('cats.photo', ['id' => $cat->id, 'mediaId' => $cat->primary_photo_media_id], false)
-                                            : null;
-                                        $gameRarity = $rarities[$cat->id] ?? null;
-                                        $healthBadge = match($cat->health_status) {
-                                            'HEALTHY' => 'badge-success',
-                                            'UNDER_CARE' => 'badge-warning',
-                                            default => 'badge-danger',
-                                        };
-                                        $adoptionBadge = match($cat->adoption_status) {
-                                            'READY' => 'badge-success',
-                                            'ADOPTED' => 'badge-info',
-                                            'UNREVIEWED' => 'badge-neutral',
-                                            default => 'badge-warning',
-                                        };
-                                        $catJson = [
-                                            'id' => $cat->id,
-                                            'unique_code' => $cat->unique_code,
-                                            'name' => $cat->name,
-                                            'gender' => $cat->gender,
-                                            'gender_label' => $genderLabels[$cat->gender] ?? $cat->gender,
-                                            'age_group' => $cat->age_group,
-                                            'age_label' => $ageLabels[$cat->age_group] ?? $cat->age_group,
-                                            'primary_color' => $cat->primary_color ?? '',
-                                            'fur_pattern' => $cat->fur_pattern ?? '',
-                                            'color_pattern' => $cat->color_pattern ?? '',
-                                            'is_sterilized' => $cat->is_sterilized === null ? '' : ($cat->is_sterilized ? '1' : '0'),
-                                            'is_vaccinated' => $cat->is_vaccinated === null ? '' : ($cat->is_vaccinated ? '1' : '0'),
-                                            'vaccinated_at' => $cat->vaccinated_at?->toDateString() ?? '',
-                                            'vaccination_notes' => $cat->vaccination_notes ?? '',
-                                            'temperament' => $cat->temperament ?? '',
-                                            'special_needs' => $cat->special_needs ?? '',
-                                            'description' => $cat->description ?? '',
-                                            'territory_id' => $cat->territory_id ?? '',
-                                            'territory_name' => $cat->territory ? ($cat->territory->code . ' — ' . $cat->territory->name) : 'Belum ditentukan',
-                                            'game_rarity' => $gameRarity ?? '—',
-                                            'presence_status' => $cat->presence_status,
-                                            'presence_label' => $presenceLabels[$cat->presence_status] ?? $cat->presence_status,
-                                            'health_status' => $cat->health_status,
-                                            'health_label' => $healthLabels[$cat->health_status] ?? $cat->health_status,
-                                            'adoption_status' => $cat->adoption_status,
-                                            'adoption_label' => $adoptionLabels[$cat->adoption_status] ?? $cat->adoption_status,
-                                            'traits' => $cat->traits ?? [],
-                                            'photo_url' => $photoUrl,
-                                            'has_qr' => isset($qrPreviewMap[$cat->id]),
-                                            'trashed' => $cat->trashed(),
-                                        ];
-                                    @endphp
-                                    <tr class="{{ $cat->trashed() ? 'is-deleted' : '' }}">
-                                        <td>
-                                            <div class="cat-cell">
-                                                @if($photoUrl)
-                                                    <img src="{{ $photoUrl }}" alt="{{ $cat->name }}" class="cat-thumb">
-                                                @else
-                                                    <span class="cat-avatar-fallback">{{ strtoupper(mb_substr($cat->name, 0, 1)) }}</span>
-                                                @endif
-                                                <div>
-                                                    <div class="cat-name">{{ $cat->name }}</div>
-                                                    <div class="cat-meta">{{ $genderLabels[$cat->gender] ?? $cat->gender }} &middot; {{ $ageLabels[$cat->age_group] ?? $cat->age_group }}</div>
-                                                </div>
-                                            </div>
-                                        </td>
-                                        <td>
-                                            <span style="font-weight:600; color:var(--text-primary);">{{ $cat->territory?->code ?? '—' }}</span>
-                                            @if($cat->territory)
-                                                <div style="font-size:11.5px; color:var(--text-muted); max-width:210px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">{{ $cat->territory->name }}</div>
-                                            @endif
-                                        </td>
-                                        <td>
-                                            <div class="badge-group">
-                                                <span class="badge {{ $healthBadge }}">{{ $healthLabels[$cat->health_status] ?? $cat->health_status }}</span>
-                                                @if($cat->is_sterilized === true)
-                                                    <span class="badge badge-info">Steril</span>
-                                                @endif
-                                                @if($cat->is_vaccinated === true)
-                                                    <span class="badge badge-neutral">Vaksin</span>
-                                                @endif
-                                            </div>
-                                        </td>
-                                        <td>
-                                            <span class="badge {{ $adoptionBadge }}">{{ $adoptionLabels[$cat->adoption_status] ?? $cat->adoption_status }}</span>
-                                        </td>
-                                        <td>
-                                            <div class="actions-cell">
-                                                <button type="button" class="icon-btn icon-btn-detail" title="Detail kucing" aria-label="Detail {{ $cat->name }}" onclick='openDetailModal(@json($catJson))'>
-                                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
-                                                </button>
-                                                @if(!$cat->trashed())
-                                                    <button type="button" class="icon-btn icon-btn-edit" title="Edit profil" aria-label="Edit {{ $cat->name }}" onclick='openEditModal(@json($catJson))'>
-                                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/><path d="m15 5 4 4"/></svg>
-                                                    </button>
-                                                    @if(isset($qrPreviewMap[$cat->id]))
-                                                        <button type="button" class="icon-btn icon-btn-qr" title="Tag QR Akrilik" aria-label="Tag QR {{ $cat->name }}" onclick="openQrModal('{{ $cat->id }}', '{{ e($cat->name) }}', '{{ e($cat->unique_code) }}')">
-                                                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="5" height="5" x="3" y="3" rx="1"/><rect width="5" height="5" x="16" y="3" rx="1"/><rect width="5" height="5" x="3" y="16" rx="1"/><path d="M21 16h-3a2 2 0 0 0-2 2v3"/><path d="M21 21v.01"/><path d="M12 7v3a2 2 0 0 1-2 2H7"/><path d="M3 12h.01"/><path d="M12 3h.01"/><path d="M12 16v.01"/><path d="M16 12h1"/><path d="M21 12v.01"/><path d="M12 21v-1"/></svg>
-                                                        </button>
-                                                    @endif
-                                                    <form method="POST" action="/admin/cats/{{ $cat->id }}/delete" onsubmit="return confirm('Hapus {{ e($cat->name) }} dari katalog aktif? Riwayat tetap tersimpan.');" style="display:inline;">
-                                                        @csrf
-                                                        <button type="submit" class="icon-btn icon-btn-delete" title="Hapus dari katalog aktif" aria-label="Hapus {{ $cat->name }}">
-                                                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>
-                                                        </button>
-                                                    </form>
-                                                @else
-                                                    <form method="POST" action="/admin/cats/{{ $cat->id }}/restore" style="display:inline;">
-                                                        @csrf
-                                                        <button type="submit" class="icon-btn icon-btn-restore" title="Pulihkan kucing" aria-label="Pulihkan {{ $cat->name }}">
-                                                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
-                                                        </button>
-                                                    </form>
-                                                @endif
-                                            </div>
-                                        </td>
+                <div id="catTableRegion">
+                    <div class="table-wrap">
+                        @if($cats->isEmpty())
+                            <div class="empty-state">
+                                @if($hasActiveFilter)
+                                    <div class="empty-state-title">Kucing tidak ditemukan.</div>
+                                    <p class="empty-state-desc">Tidak ada kucing yang cocok dengan kata kunci atau filter saat ini.</p>
+                                    <div style="margin-top: 14px;">
+                                        <a href="/admin/cats" class="btn btn-neutral btn-sm">Reset Filter</a>
+                                    </div>
+                                @else
+                                    <div class="empty-state-title">Belum ada data kucing di katalog.</div>
+                                    <p class="empty-state-desc">Gunakan tombol + Tambah Kucing di bagian atas untuk menambahkan data pertama.</p>
+                                @endif
+                            </div>
+                        @else
+                            <table class="clean-table">
+                                <thead>
+                                    <tr>
+                                        <th>Kucing</th>
+                                        <th>Zona</th>
+                                        <th>Status</th>
+                                        <th style="width:170px;">Aksi</th>
                                     </tr>
-                                @endforeach
-                            </tbody>
-                        </table>
-                    @endif
-                </div>
+                                </thead>
+                                <tbody>
+                                    @foreach($cats as $cat)
+                                        @php
+                                            $photoUrl = $cat->primary_photo_media_id
+                                                ? route('cats.photo', ['id' => $cat->id, 'mediaId' => $cat->primary_photo_media_id], false)
+                                                : null;
+                                            $gameRarity = $rarities[$cat->id] ?? null;
+                                            $healthBadge = match($cat->health_status) {
+                                                'HEALTHY' => 'badge-success',
+                                                'UNDER_CARE' => 'badge-warning',
+                                                default => 'badge-danger',
+                                            };
+                                            $adoptionBadge = match($cat->adoption_status) {
+                                                'READY' => 'badge-success',
+                                                'ADOPTED' => 'badge-info',
+                                                'UNREVIEWED' => 'badge-neutral',
+                                                default => 'badge-warning',
+                                            };
+                                            $catJson = [
+                                                'id' => $cat->id,
+                                                'unique_code' => $cat->unique_code,
+                                                'name' => $cat->name,
+                                                'gender' => $cat->gender,
+                                                'gender_label' => $genderLabels[$cat->gender] ?? $cat->gender,
+                                                'age_group' => $cat->age_group,
+                                                'age_label' => $ageLabels[$cat->age_group] ?? $cat->age_group,
+                                                'primary_color' => $cat->primary_color ?? '',
+                                                'fur_pattern' => $cat->fur_pattern ?? '',
+                                                'color_pattern' => $cat->color_pattern ?? '',
+                                                'is_sterilized' => $cat->is_sterilized === null ? '' : ($cat->is_sterilized ? '1' : '0'),
+                                                'is_vaccinated' => $cat->is_vaccinated === null ? '' : ($cat->is_vaccinated ? '1' : '0'),
+                                                'vaccinated_at' => $cat->vaccinated_at?->toDateString() ?? '',
+                                                'vaccination_notes' => $cat->vaccination_notes ?? '',
+                                                'temperament' => $cat->temperament ?? '',
+                                                'special_needs' => $cat->special_needs ?? '',
+                                                'description' => $cat->description ?? '',
+                                                'territory_id' => $cat->territory_id ?? '',
+                                                'territory_name' => $cat->territory ? ($cat->territory->code . ' — ' . $cat->territory->name) : 'Belum ditentukan',
+                                                'game_rarity' => $gameRarity ?? '—',
+                                                'presence_status' => $cat->presence_status,
+                                                'presence_label' => $presenceLabels[$cat->presence_status] ?? $cat->presence_status,
+                                                'health_status' => $cat->health_status,
+                                                'health_label' => $healthLabels[$cat->health_status] ?? $cat->health_status,
+                                                'adoption_status' => $cat->adoption_status,
+                                                'adoption_label' => $adoptionLabels[$cat->adoption_status] ?? $cat->adoption_status,
+                                                'traits' => $cat->traits ?? [],
+                                                'photo_url' => $photoUrl,
+                                                'has_qr' => isset($qrPreviewMap[$cat->id]),
+                                                'trashed' => $cat->trashed(),
+                                            ];
+                                        @endphp
+                                        <tr class="{{ $cat->trashed() ? 'is-deleted' : '' }}">
+                                            <td>
+                                                <div class="cat-cell">
+                                                    @if($photoUrl)
+                                                        <img src="{{ $photoUrl }}" alt="{{ $cat->name }}" class="cat-thumb">
+                                                    @else
+                                                        <span class="cat-avatar-fallback">{{ strtoupper(mb_substr($cat->name, 0, 1)) }}</span>
+                                                    @endif
+                                                    <div>
+                                                        <div class="cat-name">{{ $cat->name }}</div>
+                                                        <div class="cat-meta">{{ $genderLabels[$cat->gender] ?? $cat->gender }}</div>
+                                                    </div>
+                                                </div>
+                                            </td>
+                                            <td>
+                                                <span class="mono-code" style="color: var(--text-secondary);">{{ $cat->territory?->code ?? '—' }}</span>
+                                            </td>
+                                            <td>
+                                                <div class="badge-group">
+                                                    <span class="badge {{ $healthBadge }}">{{ $healthLabels[$cat->health_status] ?? $cat->health_status }}</span>
+                                                    <span class="badge {{ $adoptionBadge }}">{{ $adoptionLabels[$cat->adoption_status] ?? $cat->adoption_status }}</span>
+                                                </div>
+                                            </td>
+                                            <td>
+                                                <div class="actions-cell">
+                                                    <button type="button" class="icon-btn icon-btn-detail" title="Detail kucing" aria-label="Detail {{ $cat->name }}" onclick='openDetailModal(@json($catJson))'>
+                                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
+                                                    </button>
+                                                    @if(!$cat->trashed())
+                                                        <button type="button" class="icon-btn icon-btn-edit" title="Edit profil" aria-label="Edit {{ $cat->name }}" onclick='openEditModal(@json($catJson))'>
+                                                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/><path d="m15 5 4 4"/></svg>
+                                                        </button>
+                                                        @if(isset($qrPreviewMap[$cat->id]))
+                                                            <button type="button" class="icon-btn icon-btn-qr" title="Tag QR Akrilik" aria-label="Tag QR {{ $cat->name }}" onclick="openQrModal('{{ $cat->id }}', '{{ e($cat->name) }}', '{{ e($cat->unique_code) }}')">
+                                                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="5" height="5" x="3" y="3" rx="1"/><rect width="5" height="5" x="16" y="3" rx="1"/><rect width="5" height="5" x="3" y="16" rx="1"/><path d="M21 16h-3a2 2 0 0 0-2 2v3"/><path d="M21 21v.01"/><path d="M12 7v3a2 2 0 0 1-2 2H7"/><path d="M3 12h.01"/><path d="M12 3h.01"/><path d="M12 16v.01"/><path d="M16 12h1"/><path d="M21 12v.01"/><path d="M12 21v-1"/></svg>
+                                                            </button>
+                                                        @endif
+                                                        <form method="POST" action="/admin/cats/{{ $cat->id }}/delete" onsubmit="return confirm('Hapus {{ e($cat->name) }} dari katalog aktif? Riwayat tetap tersimpan.');" style="display:inline;">
+                                                            @csrf
+                                                            <button type="submit" class="icon-btn icon-btn-delete" title="Hapus dari katalog aktif" aria-label="Hapus {{ $cat->name }}">
+                                                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>
+                                                            </button>
+                                                        </form>
+                                                    @else
+                                                        <form method="POST" action="/admin/cats/{{ $cat->id }}/restore" style="display:inline;">
+                                                            @csrf
+                                                            <button type="submit" class="icon-btn icon-btn-restore" title="Pulihkan kucing" aria-label="Pulihkan {{ $cat->name }}">
+                                                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
+                                                            </button>
+                                                        </form>
+                                                    @endif
+                                                </div>
+                                            </td>
+                                        </tr>
+                                    @endforeach
+                                </tbody>
+                            </table>
+                        @endif
+                    </div>
 
-                @if($cats->total() > 0)
-                <div class="pagination-bar">
-                    <div class="pagination-info">
-                        Menampilkan <strong>{{ $cats->firstItem() }}&ndash;{{ $cats->lastItem() }}</strong> dari <strong>{{ $cats->total() }}</strong> kucing (10 per halaman)
-                    </div>
-                    @if($cats->hasPages())
-                    <div class="pagination-links">
-                        <a href="{{ $cats->previousPageUrl() ?? '#' }}" class="page-btn {{ $cats->onFirstPage() ? 'disabled' : '' }}">&larr; Sebelumnya</a>
-                        @for($page = 1; $page <= $cats->lastPage(); $page++)
-                            <a href="{{ $cats->url($page) }}" class="page-btn {{ $cats->currentPage() === $page ? 'active' : '' }}">{{ $page }}</a>
-                        @endfor
-                        <a href="{{ $cats->nextPageUrl() ?? '#' }}" class="page-btn {{ !$cats->hasMorePages() ? 'disabled' : '' }}">Berikutnya &rarr;</a>
+                    @if($cats->total() > 0)
+                    <div class="pagination-bar">
+                        <div class="pagination-info">
+                            Menampilkan <strong>{{ $cats->firstItem() }}&ndash;{{ $cats->lastItem() }}</strong> dari <strong>{{ $cats->total() }}</strong> kucing (10 per halaman)
+                        </div>
+                        @if($cats->hasPages())
+                        <div class="pagination-links">
+                            <a href="{{ $cats->previousPageUrl() ?? '#' }}" class="page-btn {{ $cats->onFirstPage() ? 'disabled' : '' }}">&larr; Sebelumnya</a>
+                            @for($page = 1; $page <= $cats->lastPage(); $page++)
+                                <a href="{{ $cats->url($page) }}" class="page-btn {{ $cats->currentPage() === $page ? 'active' : '' }}">{{ $page }}</a>
+                            @endfor
+                            <a href="{{ $cats->nextPageUrl() ?? '#' }}" class="page-btn {{ !$cats->hasMorePages() ? 'disabled' : '' }}">Berikutnya &rarr;</a>
+                        </div>
+                        @endif
                     </div>
                     @endif
+
+                    <!-- HIDDEN QR SVG TEMPLATES (SWAPPED ALONG WITH LIVE SEARCH) -->
+                    @foreach($qrPreviewMap as $catId => $qrData)
+                        <template id="qr-front-{{ $catId }}">{!! $qrData['front_svg'] !!}</template>
+                        <div id="qr-meta-{{ $catId }}" data-payload="{{ $qrData['payload'] }}" data-issued="{{ $qrData['issued_at'] }}" style="display:none;"></div>
+                    @endforeach
                 </div>
-                @endif
             </div>
         </main>
     </div>
 
-    <!-- HIDDEN QR SVG TEMPLATES PER CAT ON CURRENT PAGE -->
-    @foreach($qrPreviewMap as $catId => $qrData)
-        <template id="qr-front-{{ $catId }}">{!! $qrData['front_svg'] !!}</template>
-        <div id="qr-meta-{{ $catId }}" data-payload="{{ $qrData['payload'] }}" data-issued="{{ $qrData['issued_at'] }}" style="display:none;"></div>
-    @endforeach
     <template id="qr-back-shared">{!! $backAcrylicSvg !!}</template>
 
-    <!-- MODAL DETAIL LENGKAP KUCING -->
+    <!-- MODAL DETAIL LENGKAP KUCING (UX HEURISTIC — BREATHABLE SPEC GRID) -->
     <div class="modal-backdrop" id="catDetailModal" role="dialog" aria-modal="true" aria-labelledby="detailCatTitle">
         <div class="modal-box">
             <div class="modal-header">
                 <h2 class="modal-title" id="detailCatTitle">Detail Lengkap Kucing</h2>
-                <button type="button" class="alert-close" onclick="closeModal('catDetailModal')" aria-label="Tutup">&times;</button>
+                <button type="button" class="btn-icon-close" onclick="closeModal('catDetailModal')" aria-label="Tutup">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+                </button>
             </div>
             <div class="modal-body">
-                <div class="detail-hero">
-                    <img id="d_photo" class="detail-photo" alt="Foto kucing">
-                    <span id="d_avatar" class="detail-avatar">M</span>
-                    <div style="flex:1; min-width:200px;">
-                        <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-                            <h3 id="d_name" style="font-size:20px; font-weight:800; color:var(--text-primary);"></h3>
-                            <span id="d_health_pill" class="badge badge-success"></span>
-                            <span id="d_adoption_pill" class="badge badge-neutral"></span>
-                            <span id="d_presence_pill" class="badge badge-neutral"></span>
-                        </div>
-                        <div class="detail-id-row">
-                            <span class="id-pill" id="d_ulid">ID: —</span>
-                            <span class="id-pill" id="d_code">Kode Kalung: —</span>
-                            <button type="button" class="btn btn-neutral btn-sm" onclick="copyDetailId()" id="d_copy_btn">Salin ID</button>
-                        </div>
-                    </div>
-                </div>
-
-                <div class="detail-bento-grid">
-                    <div class="detail-card">
-                        <div class="detail-card-title">Identitas &amp; Tampilan</div>
-                        <div class="kv-list">
-                            <div class="kv-row"><span class="kv-key">Jenis Kelamin</span><span class="kv-val" id="d_gender">—</span></div>
-                            <div class="kv-row"><span class="kv-key">Kelompok Umur</span><span class="kv-val" id="d_age">—</span></div>
-                            <div class="kv-row"><span class="kv-key">Warna Utama</span><span class="kv-val" id="d_primary_color">—</span></div>
-                            <div class="kv-row"><span class="kv-key">Pola Bulu</span><span class="kv-val" id="d_fur_pattern">—</span></div>
-                            <div class="kv-row"><span class="kv-key">Zona Kampus</span><span class="kv-val" id="d_territory">—</span></div>
-                            <div class="kv-row"><span class="kv-key">Rarity (Game)</span><span class="kv-val" id="d_rarity">—</span></div>
+                <div class="detail-stack">
+                    <div class="detail-hero" style="margin-bottom: 0;">
+                        <img id="d_photo" class="detail-photo" alt="Foto kucing">
+                        <span id="d_avatar" class="detail-avatar">M</span>
+                        <div style="flex:1; min-width:200px;">
+                            <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                                <h3 id="d_name" style="font-size:21px; font-weight:800; color:var(--text-primary); letter-spacing:-0.02em;"></h3>
+                                <span id="d_health_pill" class="badge badge-success"></span>
+                                <span id="d_adoption_pill" class="badge badge-neutral"></span>
+                                <span id="d_presence_pill" class="badge badge-neutral"></span>
+                            </div>
+                            <div class="detail-id-row">
+                                <span class="id-pill" id="d_code">Kode: —</span>
+                                <span class="id-pill" id="d_ulid" style="color:var(--text-muted);">ID: —</span>
+                                <button type="button" class="btn btn-neutral btn-sm" onclick="copyDetailId()" id="d_copy_btn">Salin ID</button>
+                            </div>
                         </div>
                     </div>
 
-                    <div class="detail-card">
-                        <div class="detail-card-title">Kesehatan, Steril &amp; Vaksin</div>
-                        <div class="kv-list">
-                            <div class="kv-row"><span class="kv-key">Kondisi</span><span class="kv-val" id="d_health">—</span></div>
-                            <div class="kv-row"><span class="kv-key">Sterilisasi</span><span class="kv-val" id="d_steril">—</span></div>
-                            <div class="kv-row"><span class="kv-key">Vaksinasi</span><span class="kv-val" id="d_vaksin">—</span></div>
-                            <div class="kv-row"><span class="kv-key">Tgl Vaksin</span><span class="kv-val" id="d_vaksin_date">—</span></div>
-                            <div class="kv-row"><span class="kv-key">Catatan Vaksin</span><span class="kv-val" id="d_vaksin_notes">—</span></div>
-                            <div class="kv-row"><span class="kv-key">Kebutuhan Khusus</span><span class="kv-val" id="d_special_needs">—</span></div>
+                    <div class="detail-section">
+                        <div class="detail-section-title">Profil &amp; Lokasi</div>
+                        <div class="spec-grid spec-grid-3">
+                            <div class="spec-item"><span class="spec-label">Jenis Kelamin</span><span class="spec-value" id="d_gender">—</span></div>
+                            <div class="spec-item"><span class="spec-label">Kelompok Umur</span><span class="spec-value" id="d_age">—</span></div>
+                            <div class="spec-item"><span class="spec-label">Rarity (Game)</span><span class="spec-value" id="d_rarity">—</span></div>
+                            <div class="spec-item"><span class="spec-label">Warna Utama</span><span class="spec-value" id="d_primary_color">—</span></div>
+                            <div class="spec-item"><span class="spec-label">Pola Bulu</span><span class="spec-value" id="d_fur_pattern">—</span></div>
+                            <div class="spec-item"><span class="spec-label">Zona Kampus</span><span class="spec-value" id="d_territory">—</span></div>
                         </div>
                     </div>
 
-                    <div class="detail-card">
-                        <div class="detail-card-title">Ciri Fisik Terstruktur</div>
-                        <div class="kv-list">
-                            <div class="kv-row"><span class="kv-key">Tanda Fisik</span><span class="kv-val" id="d_trait_marks">—</span></div>
-                            <div class="kv-row"><span class="kv-key">Telinga / Ear-tip</span><span class="kv-val" id="d_trait_ear">—</span></div>
-                            <div class="kv-row"><span class="kv-key">Bentuk Ekor</span><span class="kv-val" id="d_trait_tail">—</span></div>
-                            <div class="kv-row"><span class="kv-key">Warna Mata</span><span class="kv-val" id="d_trait_eye">—</span></div>
+                    <div class="detail-section">
+                        <div class="detail-section-title">Kesehatan, Steril &amp; Vaksin</div>
+                        <div class="spec-grid spec-grid-3">
+                            <div class="spec-item"><span class="spec-label">Kondisi Kesehatan</span><span class="spec-value" id="d_health">—</span></div>
+                            <div class="spec-item"><span class="spec-label">Sterilisasi</span><span class="spec-value" id="d_steril">—</span></div>
+                            <div class="spec-item"><span class="spec-label">Vaksinasi</span><span class="spec-value" id="d_vaksin">—</span></div>
+                            <div class="spec-item"><span class="spec-label">Tanggal Vaksin</span><span class="spec-value" id="d_vaksin_date">—</span></div>
+                            <div class="spec-item"><span class="spec-label">Catatan Vaksin</span><span class="spec-value" id="d_vaksin_notes">—</span></div>
+                            <div class="spec-item"><span class="spec-label">Kebutuhan Khusus</span><span class="spec-value" id="d_special_needs">—</span></div>
                         </div>
                     </div>
 
-                    <div class="detail-card">
-                        <div class="detail-card-title">Sifat &amp; Deskripsi</div>
-                        <div class="kv-list">
-                            <div class="kv-row"><span class="kv-key">Sifat</span><span class="kv-val" id="d_temperament">—</span></div>
+                    <div class="detail-section">
+                        <div class="detail-section-title">Ciri Fisik &amp; Karakter</div>
+                        <div class="spec-grid">
+                            <div class="spec-item"><span class="spec-label">Tanda Fisik Khas</span><span class="spec-value" id="d_trait_marks">—</span></div>
+                            <div class="spec-item"><span class="spec-label">Telinga / Ear-tip</span><span class="spec-value" id="d_trait_ear">—</span></div>
+                            <div class="spec-item"><span class="spec-label">Bentuk Ekor</span><span class="spec-value" id="d_trait_tail">—</span></div>
+                            <div class="spec-item"><span class="spec-label">Warna Mata</span><span class="spec-value" id="d_trait_eye">—</span></div>
+                            <div class="spec-item span-full"><span class="spec-label">Sifat / Temperamen</span><span class="spec-value" id="d_temperament">—</span></div>
                         </div>
-                        <p id="d_description" style="margin-top:10px; font-size:13px; color:var(--text-secondary); line-height:1.6;">—</p>
+                        <div class="note-callout" id="d_description" style="margin-top: 14px;">—</div>
                     </div>
                 </div>
             </div>
@@ -1817,10 +842,10 @@
                     @endif
                 </div>
                 <div style="display:flex; gap:8px; flex-wrap:wrap;">
-                    <a id="qrDownloadPng" href="#" class="btn btn-neutral btn-sm">Unduh QR (PNG)</a>
-                    <a id="qrDownloadFront" href="#" class="btn btn-neutral btn-sm">Unduh SVG Depan</a>
-                    <a id="qrDownloadBack" href="#" class="btn btn-neutral btn-sm">Unduh SVG Belakang</a>
-                    <a id="qrOpenSheet" href="#" target="_blank" class="btn btn-primary btn-sm">Cetak Tag Akrilik</a>
+                    <a id="qrDownloadPng" href="#" download class="btn btn-neutral btn-sm">Unduh QR (PNG)</a>
+                    <a id="qrDownloadFront" href="#" download class="btn btn-neutral btn-sm">Unduh SVG Depan</a>
+                    <a id="qrDownloadBack" href="#" download class="btn btn-neutral btn-sm">Unduh SVG Belakang</a>
+                    <a id="qrOpenSheet" href="#" download class="btn btn-primary btn-sm">Cetak Tag Akrilik (PDF)</a>
                 </div>
             </div>
         </div>
@@ -1828,29 +853,53 @@
 
     <script>
         let currentDetailCat = null;
+        let catSearchAbort = null;
 
-        (function initSidebar() {
-            const collapsed = localStorage.getItem('meow_admin_sidebar_collapsed') === '1';
-            if (collapsed && window.innerWidth > 860) {
-                document.body.classList.add('sidebar-collapsed');
-                const btn = document.getElementById('sidebarToggleBtn');
-                if (btn) btn.textContent = '>';
-            }
-        })();
-
-        function toggleSidebar() {
-            const sidebar = document.getElementById('appSidebar');
-            const btn = document.getElementById('sidebarToggleBtn');
-            if (window.innerWidth <= 860) {
-                sidebar.classList.toggle('mobile-open');
-                return;
-            }
-            const isCollapsed = document.body.classList.toggle('sidebar-collapsed');
-            localStorage.setItem('meow_admin_sidebar_collapsed', isCollapsed ? '1' : '0');
-            btn.textContent = isCollapsed ? '>' : '<';
+        /* ================= ZERO-RELOAD LIVE SEARCH & CUSTOM DROPDOWNS ================= */
+        function buildCatalogUrl() {
+            const form = document.getElementById('catalogFilterForm');
+            const params = new URLSearchParams();
+            const fd = new FormData(form);
+            fd.forEach(function (val, key) {
+                const trimmed = String(val || '').trim();
+                if (trimmed !== '') params.set(key, trimmed);
+            });
+            const qs = params.toString();
+            return '/admin/cats' + (qs ? ('?' + qs) : '');
         }
 
-        /* ================= CUSTOM DROPDOWNS & LIVE AUTO-SEARCH ================= */
+        async function refreshCatalogTableInPlace() {
+            const url = buildCatalogUrl();
+            const wrap = document.getElementById('catSearchWrap');
+            if (catSearchAbort) catSearchAbort.abort();
+            catSearchAbort = new AbortController();
+            if (wrap) wrap.classList.add('is-searching');
+
+            try {
+                const res = await fetch(url, {
+                    signal: catSearchAbort.signal,
+                    headers: { 'X-Requested-With': 'XMLHttpRequest' }
+                });
+                if (!res.ok) throw new Error('HTTP ' + res.status);
+                const html = await res.text();
+                const doc = new DOMParser().parseFromString(html, 'text/html');
+                const nextTable = doc.getElementById('catTableRegion');
+                const nextReset = doc.getElementById('catResetSlot');
+                if (nextTable) {
+                    document.getElementById('catTableRegion').innerHTML = nextTable.innerHTML;
+                }
+                if (nextReset) {
+                    document.getElementById('catResetSlot').innerHTML = nextReset.innerHTML;
+                }
+                window.history.replaceState({}, '', url);
+            } catch (err) {
+                if (err && err.name === 'AbortError') return;
+                window.location.href = url;
+            } finally {
+                if (wrap) wrap.classList.remove('is-searching');
+            }
+        }
+
         function closeAllDropdowns() {
             document.querySelectorAll('.custom-dd.open').forEach(function (dd) {
                 dd.classList.remove('open');
@@ -1884,16 +933,26 @@
 
         document.addEventListener('click', closeAllDropdowns);
 
-        // Live debounced search without needing a Cari button
+        // Live debounced search without page reload so input NEVER loses focus or cursor
         (function initLiveSearch() {
+            const form = document.getElementById('catalogFilterForm');
             const searchInput = document.getElementById('searchInput');
-            if (!searchInput) return;
+            if (!searchInput || !form) return;
             let debounceTimer = null;
+
             searchInput.addEventListener('input', function () {
                 clearTimeout(debounceTimer);
                 debounceTimer = setTimeout(function () {
-                    document.getElementById('catalogFilterForm').submit();
-                }, 420);
+                    refreshCatalogTableInPlace();
+                }, 320);
+            });
+
+            form.addEventListener('submit', function (e) {
+                if (document.activeElement === searchInput) {
+                    e.preventDefault();
+                    clearTimeout(debounceTimer);
+                    refreshCatalogTableInPlace();
+                }
             });
         })();
 
@@ -2093,7 +1152,7 @@
             document.getElementById('qrDownloadPng').href = '/admin/cats/' + catId + '/qr-download?format=png';
             document.getElementById('qrDownloadFront').href = '/admin/cats/' + catId + '/qr-download?format=acrylic_front';
             document.getElementById('qrDownloadBack').href = '/admin/cats/' + catId + '/qr-download?format=acrylic_back';
-            document.getElementById('qrOpenSheet').href = '/admin/cats/' + catId + '/qr-sheet';
+            document.getElementById('qrOpenSheet').href = '/admin/cats/' + catId + '/qr-download?format=acrylic_pdf';
 
             const regenForm = document.getElementById('qrRegenerateForm');
             if (regenForm) regenForm.action = '/admin/cats/' + catId + '/qr';
