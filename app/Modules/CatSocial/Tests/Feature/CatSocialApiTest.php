@@ -257,18 +257,20 @@ class CatSocialApiTest extends TestCase
             'services.gemini.api_key' => 'test-gemini-key',
             'services.gemini.model' => 'gemini-1.5-flash',
         ]);
-        Http::fake([
-            'https://generativelanguage.googleapis.com/*' => Http::response([
-                'candidates' => [
-                    [
-                        'content' => [
-                            'parts' => [
-                                ['text' => 'Oyen terkenal manja dan sering santai di dekat kantin kampus.'],
+       Http::fake([
+            'https://generativelanguage.googleapis.com/*' => Http::sequence()
+                ->push([
+                    'candidates' => [
+                        [
+                            'content' => [
+                                'parts' => [
+                                    ['text' => 'Oyen terkenal manja dan sering santai di dekat kantin kampus.'],
+                                ],
                             ],
                         ],
                     ],
-                ],
-            ], 200),
+                ], 200)
+                ->push(['error' => 'upstream down'], 500),
         ]);
 
         $this->postJson('/api/v1/ai-overview', ['data' => 'Oyen sering nongkrong di kantin'])
@@ -277,10 +279,6 @@ class CatSocialApiTest extends TestCase
             ->assertJsonPath('data.ai_overview', 'Oyen terkenal manja dan sering santai di dekat kantin kampus.');
 
         // Upstream Gemini failure returns 502 with standard error format
-        Http::fake([
-            'https://generativelanguage.googleapis.com/*' => Http::response(['error' => 'upstream down'], 500),
-        ]);
-
         $this->postJson('/api/v1/ai-overview', ['data' => 'Oyen sering nongkrong di kantin'])
             ->assertStatus(502)
             ->assertJsonPath('success', false)
