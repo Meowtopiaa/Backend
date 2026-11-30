@@ -7,6 +7,7 @@ use App\Modules\Cat\Models\Cat;
 use App\Modules\CatSocial\Models\SocialPost;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 use Laravel\Sanctum\Sanctum;
 use Spatie\Permission\Models\Permission;
@@ -32,6 +33,7 @@ class CatSocialApiTest extends TestCase
         $this->getJson('/api/v1/social/catalog')->assertUnauthorized();
         $this->getJson('/api/v1/social/posts')->assertUnauthorized();
         $this->getJson('/api/v1/social/notifications')->assertUnauthorized();
+        $this->postJson('/api/v1/ai-overview', ['data' => 'Oyen suka tidur di TULT'])->assertUnauthorized();
     }
 
     public function test_catalog_index_and_detail_protect_private_fields(): void
@@ -230,5 +232,58 @@ class CatSocialApiTest extends TestCase
         SocialPost::query()->update(['created_at' => now()->subDays(3)]);
         $fallbackRes = $this->getJson('/api/v1/social/posts?filter=cat_of_the_day')->assertOk();
         $this->assertNotEmpty($fallbackRes->json('data'));
+    }
+
+    public function test_ai_overview_endpoint_validates_uses_config_and_returns_api_response(): void
+    {
+        $user = User::factory()->create();
+        Sanctum::actingAs($user);
+
+        // Validation failure (missing data)
+        $this->postJson('/api/v1/ai-overview', [])
+            ->assertStatus(422)
+            ->assertJsonPath('success', false)
+            ->assertJsonPath('code', 'VALIDATION_ERROR');
+
+        // Missing API key in config returns 503
+        config(['services.gemini.api_key' => '']);
+        $this->postJson('/api/v1/ai-overview', ['data' => 'Oyen sering nongkrong di kantin'])
+            ->assertStatus(503)
+            ->assertJsonPath('success', false)
+            ->assertJsonPath('code', 'AI_SERVICE_UNAVAILABLE');
+
+        // Success response from Gemini API
+        config([
+            'services.gemini.api_key' => 'test-gemini-key',
+            'services.gemini.model' => 'gemini-1.5-flash',
+        ]);
+        Http::fake([
+            'https://generativelanguage.googleapis.com/*' => Http::response([
+                'candidates' => [
+                    [
+                        'content' => [
+                            'parts' => [
+                                ['text' => 'Oyen terkenal manja dan sering santai di dekat kantin kampus.'],
+                            ],
+                        ],
+                    ],
+                ],
+            ], 200),
+        ]);
+
+        $this->postJson('/api/v1/ai-overview', ['data' => 'Oyen sering nongkrong di kantin'])
+            ->assertOk()
+            ->assertJsonPath('success', true)
+            ->assertJsonPath('data.ai_overview', 'Oyen terkenal manja dan sering santai di dekat kantin kampus.');
+
+        // Upstream Gemini failure returns 502 with standard error format
+        Http::fake([
+            'https://generativelanguage.googleapis.com/*' => Http::response(['error' => 'upstream down'], 500),
+        ]);
+
+        $this->postJson('/api/v1/ai-overview', ['data' => 'Oyen sering nongkrong di kantin'])
+            ->assertStatus(502)
+            ->assertJsonPath('success', false)
+            ->assertJsonPath('code', 'AI_UPSTREAM_ERROR');
     }
 }

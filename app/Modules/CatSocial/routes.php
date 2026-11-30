@@ -1,11 +1,16 @@
 <?php
 
 use App\Modules\CatSocial\Controllers\AdminSocialController;
+use App\Modules\CatSocial\Controllers\AiOverviewController;
 use App\Modules\CatSocial\Controllers\CatalogSocialController;
 use App\Modules\CatSocial\Controllers\SocialNotificationController;
 use App\Modules\CatSocial\Controllers\TimelinePostController;
 use App\Modules\Core\Middleware\RequireIdempotencyKey;
 use Illuminate\Support\Facades\Route;
+
+Route::middleware('auth:sanctum')->group(function () {
+    Route::post('ai-overview', [AiOverviewController::class, 'generateOverview']);
+});
 
 Route::prefix('social')->middleware('auth:sanctum')->group(function () {
     // Katalog Official + Ulasan + AI Overview
