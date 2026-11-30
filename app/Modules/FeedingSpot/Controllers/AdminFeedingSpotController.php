@@ -7,19 +7,21 @@ use App\Models\User;
 use App\Modules\FeedingSpot\Filament\Resources\FeedingReviewQueueResource;
 use App\Modules\FeedingSpot\Filament\Resources\FeedingSpotResource;
 use App\Modules\FeedingSpot\Models\FeedingActivity;
+use App\Modules\FeedingSpot\Models\FeedingReview;
+use App\Modules\FeedingSpot\Models\FeedingSetting;
 use App\Modules\FeedingSpot\Models\FeedingSpot;
 use App\Modules\FeedingSpot\Models\FeedingSpotHistory;
-use App\Modules\FeedingSpot\Models\FeedingReview;
 use App\Modules\FeedingSpot\Services\FeedingReviewService;
 use App\Modules\FeedingSpot\Services\FeedingSpotManagementService;
 use App\Modules\FeedingSpot\Services\FeedingSpotQrCodeService;
 use App\Support\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 
 class AdminFeedingSpotController extends Controller
 {
@@ -33,7 +35,7 @@ class AdminFeedingSpotController extends Controller
     {
         Auth::shouldUse('web');
         if (Auth::guard('web')->check() && $this->canAccessAdminPanel(Auth::guard('web')->user())) {
-            return redirect('/admin/feeding');
+            return redirect('/admin');
         }
 
         return view('feeding-spot::filament.admin-login');
@@ -61,7 +63,7 @@ class AdminFeedingSpotController extends Controller
             return back()->withErrors(['email' => 'Akun ini tidak memiliki akses ke panel admin.'])->onlyInput('email');
         }
 
-        return redirect()->intended('/admin/feeding');
+        return redirect()->intended('/admin');
     }
 
     public function adminLogout(Request $request)
@@ -76,7 +78,13 @@ class AdminFeedingSpotController extends Controller
 
     private function canAccessAdminPanel(?User $user): bool
     {
-        return $user !== null && ($user->can('spot.manage') || $user->can('feeding.review'));
+        return $user !== null && (
+            $user->can('spot.manage')
+            || $user->can('feeding.review')
+            || $user->can('cat.edit')
+            || $user->can('cat.curate')
+            || $user->can('cat.qr.regenerate')
+        );
     }
 
     /**
@@ -142,6 +150,8 @@ class AdminFeedingSpotController extends Controller
             ],
             'photo' => ['nullable', 'file', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
             'photo_media_id' => ['nullable', 'string', 'size:26', 'exists:media_files,id'],
+            'cat_ids' => ['nullable', 'array'],
+            'cat_ids.*' => ['required', 'string', 'size:26', 'exists:cats,id'],
         ]);
 
         if ($request->hasFile('photo')) {
@@ -149,6 +159,11 @@ class AdminFeedingSpotController extends Controller
         }
 
         $spot = $this->spotService->createSpot($validated, $request->user());
+
+        if ($request->has('cat_ids')) {
+            $spot->cats()->sync(array_values(array_unique($validated['cat_ids'] ?? [])));
+        }
+        $spot->load('cats:id,unique_code,name,presence_status,health_status');
 
         return ApiResponse::created(
             $this->spotService->formatAdminSpot($spot),
@@ -193,6 +208,8 @@ class AdminFeedingSpotController extends Controller
             'photo' => ['nullable', 'file', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
             'photo_media_id' => ['nullable', 'string', 'size:26', 'exists:media_files,id'],
             'remove_photo' => ['nullable', 'boolean'],
+            'cat_ids' => ['nullable', 'array'],
+            'cat_ids.*' => ['required', 'string', 'size:26', 'exists:cats,id'],
         ]);
 
         if ($request->hasFile('photo')) {
@@ -203,6 +220,11 @@ class AdminFeedingSpotController extends Controller
         }
 
         $updated = $this->spotService->updateSpot($spot, $validated, $request->user());
+
+        if ($request->has('cat_ids')) {
+            $updated->cats()->sync(array_values(array_unique($validated['cat_ids'] ?? [])));
+        }
+        $updated->load('cats:id,unique_code,name,presence_status,health_status');
 
         return ApiResponse::success(
             $this->spotService->formatAdminSpot($updated),
@@ -279,10 +301,13 @@ class AdminFeedingSpotController extends Controller
             );
         }
 
+        $maxPoints = max(0, (int) FeedingSetting::getFloat('reward_max_points', FeedingSetting::getFloat('max_points', 20.0)));
+
         $validated = $request->validate([
             'decision' => ['required', 'string', Rule::in(['VERIFIED', 'REJECTED'])],
             'notes' => ['required_without:reason', 'nullable', 'string', 'max:1000'],
             'reason' => ['required_without:notes', 'nullable', 'string', 'max:1000'],
+            'points' => ['nullable', 'integer', 'min:0', "max:{$maxPoints}"],
         ]);
 
         if (!in_array($activity->status, ['UNDER_REVIEW', 'SUBMITTED', 'VERIFIED', 'REJECTED'], true)) {
@@ -295,10 +320,162 @@ class AdminFeedingSpotController extends Controller
 
         $decision = $validated['decision'];
         $reason = $validated['notes'] ?? $validated['reason'] ?? null;
+        $manualPoints = ($decision === 'VERIFIED' && array_key_exists('points', $validated) && $validated['points'] !== null)
+            ? (int) $validated['points']
+            : null;
 
-        $payload = $this->reviewService->reviewActivity($activity, $reviewer, $decision, $reason);
+        try {
+            $payload = $this->reviewService->reviewActivity($activity, $reviewer, $decision, $reason, $manualPoints);
+        } catch (HttpException $e) {
+            $status = $e->getStatusCode();
+            $code = match ($status) {
+                409 => 'CONFLICT',
+                403 => 'FORBIDDEN',
+                default => 'INVALID_ACTIVITY_STATUS',
+            };
+
+            return ApiResponse::error($e->getMessage(), $status, $code);
+        }
 
         return ApiResponse::success($payload, 'Keputusan review berhasil disimpan.');
+    }
+
+    /**
+     * GET /api/v1/admin/feeding/settings
+     * Ambil seluruh pengaturan feeding_settings (Bagian 8.4, MEOW-21).
+     * Permission: spot.manage
+     */
+    public function getSettings(): JsonResponse
+    {
+        return ApiResponse::success(
+            FeedingSetting::allEditable(),
+            'Pengaturan modul Feeding Spot berhasil diambil.'
+        );
+    }
+
+    /**
+     * PUT /api/v1/admin/feeding/settings
+     * Perbarui parameter feeding_settings tanpa rilis dan catat di audit_logs (Bagian 8.4, MEOW-21).
+     * Permission: spot.manage
+     */
+    public function updateSettings(Request $request): JsonResponse
+    {
+        $validated = $this->validateSettingsRequest($request);
+        $updated = FeedingSetting::updateMany($validated, $request->user());
+
+        return ApiResponse::success($updated, 'Pengaturan modul Feeding Spot berhasil diperbarui.');
+    }
+
+    /**
+     * GET /api/v1/admin/feeding/spot-histories
+     * Daftar read-only riwayat perubahan lokasi spot dengan filter (MEOW-29, MEOW-30).
+     * Permission: spot.manage
+     */
+    public function spotHistories(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'spot_id' => ['nullable', 'string', 'size:26'],
+            'action' => ['nullable', 'string', Rule::in([
+                'CREATED',
+                'UPDATED',
+                'DEACTIVATED',
+                'REACTIVATED',
+                'MARKED_UNAVAILABLE',
+                'QR_REGENERATED',
+            ])],
+            'actor_id' => ['nullable', 'string', 'size:26'],
+            'date_from' => ['nullable', 'date'],
+            'date_to' => ['nullable', 'date', 'after_or_equal:date_from'],
+            'per_page' => ['nullable', 'integer', 'min:1', 'max:100'],
+        ]);
+
+        $perPage = (int) ($validated['per_page'] ?? 20);
+        $paginator = $this->spotService
+            ->getSpotHistoryQuery($validated)
+            ->paginate($perPage);
+
+        $paginator->getCollection()->transform(
+            fn (FeedingSpotHistory $history) => $this->spotService->formatSpotHistoryItem($history)
+        );
+
+        return ApiResponse::paginated($paginator, 'Riwayat perubahan lokasi spot berhasil diambil.');
+    }
+
+    /**
+     * GET /api/v1/admin/feeding/review-histories
+     * Daftar read-only riwayat keputusan review manual tanpa PII pengguna (MEOW-30).
+     * Permission: feeding.review
+     */
+    public function reviewHistories(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'decision' => ['nullable', 'string', Rule::in(['VERIFIED', 'REJECTED'])],
+            'spot_id' => ['nullable', 'string', 'size:26'],
+            'reviewer_id' => ['nullable', 'string', 'size:26'],
+            'date_from' => ['nullable', 'date'],
+            'date_to' => ['nullable', 'date', 'after_or_equal:date_from'],
+            'per_page' => ['nullable', 'integer', 'min:1', 'max:100'],
+        ]);
+
+        $perPage = (int) ($validated['per_page'] ?? 20);
+        $paginator = $this->reviewService
+            ->getReviewHistoryQuery($validated)
+            ->paginate($perPage);
+
+        $paginator->getCollection()->transform(
+            fn (FeedingReview $review) => $this->reviewService->formatReviewHistoryItem($review)
+        );
+
+        return ApiResponse::paginated($paginator, 'Riwayat keputusan review berhasil diambil.');
+    }
+
+    /**
+     * Validasi parameter feeding_settings (digunakan bersama API & Panel Admin Web).
+     *
+     * @return array<string, mixed>
+     */
+    private function validateSettingsRequest(Request $request): array
+    {
+        $rules = [];
+        foreach (FeedingSetting::EDITABLE_SPECS as $key => $spec) {
+            $rules[$key] = [
+                'sometimes',
+                'required',
+                $spec['type'] === 'integer' ? 'integer' : 'numeric',
+                "min:{$spec['min']}",
+                "max:{$spec['max']}",
+            ];
+        }
+
+        $validated = $request->validate($rules);
+
+        $effectiveMin = array_key_exists('min_points', $validated)
+            ? (int) $validated['min_points']
+            : (int) FeedingSetting::getFloat('min_points', 5.0);
+        $effectiveMax = array_key_exists('max_points', $validated)
+            ? (int) $validated['max_points']
+            : (int) FeedingSetting::getFloat('max_points', 20.0);
+
+        if ($effectiveMin > $effectiveMax) {
+            throw \Illuminate\Validation\ValidationException::withMessages([
+                'min_points' => ['Poin minimum tidak boleh lebih besar daripada poin maksimum.'],
+            ]);
+        }
+
+        $effectiveIntent = array_key_exists('intent_window_minutes', $validated)
+            ? (int) $validated['intent_window_minutes']
+            : (int) FeedingSetting::getFloat('intent_window_minutes', 15.0);
+        $effectiveFinalize = array_key_exists('finalize_window_minutes', $validated)
+            ? (int) $validated['finalize_window_minutes']
+            : (int) FeedingSetting::getFloat('finalize_window_minutes', 60.0);
+
+        if ($effectiveIntent > $effectiveFinalize) {
+            throw \Illuminate\Validation\ValidationException::withMessages([
+                'intent_window_minutes' => ['Batas waktu intent tidak boleh melebihi batas waktu finalisasi.'],
+            ]);
+        }
+
+        return $validated;
     }
 
     /**
@@ -468,6 +645,28 @@ class AdminFeedingSpotController extends Controller
         $format = strtolower((string) $request->query('format', 'png'));
         $safeCode = preg_replace('/[^A-Za-z0-9\-_]/', '_', $spot->code);
 
+        if ($format === 'pdf') {
+            $campusLoc = FeedingSpotManagementService::resolveCampusLocation(
+                (float) $spot->latitude,
+                (float) $spot->longitude,
+                $spot->code,
+                $spot->name
+            );
+            $logoPath = app_path('Modules/FeedingSpot/resources/assets/meowtopia-logo.jpg');
+            $pdf = $this->qrService->renderSpotPdf(
+                $payload,
+                $spot->name,
+                $spot->code,
+                $campusLoc['name'] ?? 'Area Kampus Telkom University',
+                $logoPath
+            );
+
+            return response($pdf, 200, [
+                'Content-Type' => 'application/pdf',
+                'Content-Disposition' => "attachment; filename=\"QR-{$safeCode}.pdf\"",
+            ]);
+        }
+
         if ($format === 'svg') {
             $svg = $this->qrService->renderSvg($payload, 512, 4);
             return response($svg, 200, [
@@ -573,24 +772,62 @@ class AdminFeedingSpotController extends Controller
         $canReview = $actor->can('feeding.review');
         $defaultTab = $canManageSpots ? 'spots' : 'reviews';
         $activeTab = $request->query('tab', $defaultTab);
-        if (($activeTab === 'spots' && !$canManageSpots) || ($activeTab === 'reviews' && !$canReview)) {
+        if (
+            ($activeTab === 'spots' && !$canManageSpots)
+            || ($activeTab === 'settings' && !$canManageSpots)
+            || ($activeTab === 'reviews' && !$canReview)
+        ) {
             $activeTab = $defaultTab;
         }
+
+        // MEOW-22: Antrean review diurutkan dari pengajuan terlama lebih dulu (oldest first)
         $pendingActivities = $canReview ? FeedingReviewQueueResource::getEloquentQuery($actor)
-            ->orderByDesc('finalized_at')
+            ->with(['evidence', 'cat:id,unique_code,name', 'ruleResults'])
+            ->orderBy('finalized_at')
             ->get() : collect();
 
+        $spotHistoryFilters = [
+            'spot_id' => (string) $request->query('history_spot_id', ''),
+            'action' => (string) $request->query('history_action', ''),
+            'actor_id' => (string) $request->query('history_actor_id', ''),
+            'date_from' => (string) $request->query('history_date_from', ''),
+            'date_to' => (string) $request->query('history_date_to', ''),
+        ];
+        $reviewHistoryFilters = [
+            'decision' => (string) $request->query('review_decision', ''),
+            'spot_id' => (string) $request->query('review_spot_id', ''),
+            'reviewer_id' => (string) $request->query('review_reviewer_id', ''),
+            'date_from' => (string) $request->query('review_date_from', ''),
+            'date_to' => (string) $request->query('review_date_to', ''),
+        ];
+
         $reviewHistoryCount = $canReview ? FeedingReview::query()->count() : 0;
-        $reviewHistory = $canReview && $activeTab === 'audit' ? FeedingReview::with([
-            'activity.user:id,name,user_type',
-            'activity.spot:id,code,name',
-            'reviewer:id,name',
-        ])->latest()->limit(50)->get() : collect();
+        $reviewHistory = $canReview && $activeTab === 'audit'
+            ? $this->reviewService->getReviewHistoryQuery($reviewHistoryFilters)->limit(50)->get()
+            : collect();
         $spotHistoryCount = $canManageSpots ? FeedingSpotHistory::query()->count() : 0;
-        $spotHistory = $canManageSpots && $activeTab === 'audit' ? FeedingSpotHistory::with([
-            'spot:id,code,name',
-            'actor:id,name',
-        ])->latest()->limit(50)->get() : collect();
+        $spotHistory = $canManageSpots && $activeTab === 'audit'
+            ? $this->spotService->getSpotHistoryQuery($spotHistoryFilters)->limit(50)->get()
+            : collect();
+
+        $filterSpots = ($canManageSpots || $canReview)
+            ? FeedingSpot::query()->select(['id', 'code', 'name'])->orderBy('name')->get()
+            : collect();
+        $filterActors = $canManageSpots
+            ? User::query()
+                ->whereIn('id', FeedingSpotHistory::query()->whereNotNull('actor_id')->distinct()->pluck('actor_id'))
+                ->select(['id', 'name'])
+                ->orderBy('name')
+                ->get()
+            : collect();
+        $filterReviewers = $canReview
+            ? User::query()
+                ->whereIn('id', FeedingReview::query()->whereNotNull('reviewer_id')->distinct()->pluck('reviewer_id'))
+                ->select(['id', 'name'])
+                ->orderBy('name')
+                ->get()
+            : collect();
+        $settings = $canManageSpots ? FeedingSetting::allEditable() : [];
 
         $filters = [
             'status' => $request->query('status', ''),
@@ -612,9 +849,15 @@ class AdminFeedingSpotController extends Controller
         $allSpotsCount = array_sum($statusCounts);
         $existingSpotCodes = $canManageSpots ? FeedingSpot::query()->pluck('code')->all() : [];
         $availableCats = $canManageSpots ? DB::table('cats')
-            ->select(['id', 'unique_code', 'name', 'presence_status', 'health_status'])
+            ->select(['id', 'unique_code', 'name', 'color_pattern', 'primary_photo_media_id', 'presence_status', 'health_status'])
             ->orderBy('name')
-            ->get() : collect();
+            ->get()
+            ->map(function ($cat) {
+                $cat->photo_url = !empty($cat->primary_photo_media_id)
+                    ? url("/api/v1/cats/{$cat->id}/photos/{$cat->primary_photo_media_id}")
+                    : null;
+                return $cat;
+            }) : collect();
 
         return view('feeding-spot::filament.admin-panel', [
             'pendingActivities' => $pendingActivities,
@@ -626,6 +869,12 @@ class AdminFeedingSpotController extends Controller
             'allSpotsCount' => $allSpotsCount,
             'spotHistory' => $spotHistory,
             'spotHistoryCount' => $spotHistoryCount,
+            'spotHistoryFilters' => $spotHistoryFilters,
+            'reviewHistoryFilters' => $reviewHistoryFilters,
+            'filterSpots' => $filterSpots,
+            'filterActors' => $filterActors,
+            'filterReviewers' => $filterReviewers,
+            'settings' => $settings,
             'existingSpotCodes' => $existingSpotCodes,
             'availableCats' => $availableCats,
             'telkomBoundary' => FeedingSpotManagementService::TELKOM_BOUNDARY,
@@ -711,8 +960,15 @@ class AdminFeedingSpotController extends Controller
 
         $spot = FeedingSpotResource::createRecord($validated, $actor);
 
-        if ($request->filled('cat_id')) {
-            $catId = (string) $request->input('cat_id');
+        $rawCatIds = $request->input('cat_ids');
+        if (is_array($rawCatIds)) {
+            $cleanIds = array_values(array_unique(array_filter(array_map('trim', $rawCatIds))));
+            if (!empty($cleanIds)) {
+                $validIds = DB::table('cats')->whereIn('id', $cleanIds)->pluck('id')->all();
+                $spot->cats()->sync($validIds);
+            }
+        } elseif ($request->filled('cat_id')) {
+            $catId = trim((string) $request->input('cat_id'));
             if (DB::table('cats')->where('id', $catId)->exists()) {
                 $spot->cats()->sync([$catId]);
             }
@@ -779,7 +1035,16 @@ class AdminFeedingSpotController extends Controller
 
         $updated = FeedingSpotResource::updateRecord($spot, $validated, $actor);
 
-        if ($request->has('cat_id')) {
+        if ($request->has('cat_ids') || $request->boolean('cats_submitted')) {
+            $rawCatIds = $request->input('cat_ids', []);
+            $cleanIds = is_array($rawCatIds)
+                ? array_values(array_unique(array_filter(array_map('trim', $rawCatIds))))
+                : [];
+            $validIds = !empty($cleanIds)
+                ? DB::table('cats')->whereIn('id', $cleanIds)->pluck('id')->all()
+                : [];
+            $updated->cats()->sync($validIds);
+        } elseif ($request->has('cat_id')) {
             $catId = trim((string) $request->input('cat_id', ''));
             if ($catId === '') {
                 $updated->cats()->detach();
@@ -793,45 +1058,83 @@ class AdminFeedingSpotController extends Controller
 
     /**
      * POST /admin/feeding/spots/{id}/cats
-     * Simpan pilihan dropdown informasi kucing pada spot pakan (MEOW-23).
+     * Kelola asosiasi multi-kucing pada spot pakan (tambah 1 kucing atau sinkronisasi daftar cat_ids[]) (MEOW-23).
      */
     public function adminPreviewAttachCat(Request $request, string $id)
     {
         $spot = FeedingSpot::where('id', $id)->orWhere('code', $id)->firstOrFail();
 
-        $catId = trim((string) $request->input('cat_id', ''));
-        if ($catId === '') {
-            $spot->cats()->detach();
-            if ($request->expectsJson()) {
-                return ApiResponse::success(['spot_id' => $spot->id, 'cat_id' => null], 'Pilihan kucing pada spot dikosongkan.');
+        if ($request->filled('add_cat_id')) {
+            $addCatId = trim((string) $request->input('add_cat_id'));
+            if (!DB::table('cats')->where('id', $addCatId)->exists()) {
+                if ($request->expectsJson()) {
+                    return ApiResponse::error('Pilih data kucing kampus yang valid.', 422, 'INVALID_CAT');
+                }
+                return redirect('/admin/feeding?tab=spots&error=' . urlencode('Pilih data kucing kampus yang valid.'));
             }
-            return redirect('/admin/feeding?tab=spots&notice=' . urlencode("Informasi kucing pada spot {$spot->code} diperbarui."));
+            $spot->cats()->syncWithoutDetaching([$addCatId]);
+        } elseif ($request->has('cat_ids') || $request->boolean('cats_submitted')) {
+            $rawCatIds = $request->input('cat_ids', []);
+            $cleanIds = is_array($rawCatIds)
+                ? array_values(array_unique(array_filter(array_map('trim', $rawCatIds))))
+                : [];
+            $validIds = !empty($cleanIds)
+                ? DB::table('cats')->whereIn('id', $cleanIds)->pluck('id')->all()
+                : [];
+            $spot->cats()->sync($validIds);
+        } else {
+            $catId = trim((string) $request->input('cat_id', ''));
+            if ($catId === '') {
+                $spot->cats()->detach();
+            } elseif (!DB::table('cats')->where('id', $catId)->exists()) {
+                if ($request->expectsJson()) {
+                    return ApiResponse::error('Pilih data kucing kampus yang valid.', 422, 'INVALID_CAT');
+                }
+                return redirect('/admin/feeding?tab=spots&error=' . urlencode('Pilih data kucing kampus yang valid.'));
+            } else {
+                $spot->cats()->syncWithoutDetaching([$catId]);
+            }
         }
 
-        if (!DB::table('cats')->where('id', $catId)->exists()) {
-            if ($request->expectsJson()) {
-                return ApiResponse::error('Pilih data kucing kampus yang valid.', 422, 'INVALID_CAT');
-            }
-            return redirect('/admin/feeding?tab=spots&error=' . urlencode('Pilih data kucing kampus yang valid.'));
-        }
-
-        $spot->cats()->sync([$catId]);
+        $cats = $spot->cats()->select(['cats.id', 'cats.unique_code', 'cats.name'])->orderBy('cats.name')->get()->map(fn ($c) => [
+            'id' => $c->id,
+            'unique_code' => $c->unique_code,
+            'name' => $c->name,
+        ])->values()->all();
 
         if ($request->expectsJson()) {
-            return ApiResponse::success(['spot_id' => $spot->id, 'cat_id' => $catId], 'Informasi kucing pada spot berhasil diperbarui.');
+            return ApiResponse::success([
+                'spot_id' => $spot->id,
+                'cats' => $cats,
+                'cats_count' => count($cats),
+            ], 'Daftar kucing pada spot berhasil diperbarui.');
         }
 
-        return redirect('/admin/feeding?tab=spots&notice=' . urlencode("Informasi kucing pada spot {$spot->code} berhasil diperbarui."));
+        return redirect('/admin/feeding?tab=spots&notice=' . urlencode("Daftar kucing pada spot {$spot->code} berhasil diperbarui."));
     }
 
     /**
      * POST /admin/feeding/spots/{id}/cats/{catId}/detach
-     * Lepas asosiasi kucing dari spot pakan melalui Dashboard Admin Web (MEOW-23).
+     * Lepas asosiasi satu kucing dari spot pakan melalui Dashboard Admin Web (MEOW-23).
      */
-    public function adminPreviewDetachCat(string $id, string $catId)
+    public function adminPreviewDetachCat(Request $request, string $id, string $catId)
     {
         $spot = FeedingSpot::where('id', $id)->orWhere('code', $id)->firstOrFail();
         $spot->cats()->detach($catId);
+
+        if ($request->expectsJson()) {
+            $cats = $spot->cats()->select(['cats.id', 'cats.unique_code', 'cats.name'])->orderBy('cats.name')->get()->map(fn ($c) => [
+                'id' => $c->id,
+                'unique_code' => $c->unique_code,
+                'name' => $c->name,
+            ])->values()->all();
+
+            return ApiResponse::success([
+                'spot_id' => $spot->id,
+                'cats' => $cats,
+                'cats_count' => count($cats),
+            ], 'Kucing berhasil dilepas dari spot.');
+        }
 
         return redirect('/admin/feeding?tab=spots&notice=' . urlencode("Asosiasi kucing pada spot {$spot->code} berhasil dilepas."));
     }
@@ -870,11 +1173,49 @@ class AdminFeedingSpotController extends Controller
             ->firstOrFail();
 
         abort_unless($request->user()->can('feeding.review'), 403);
+        if ($activity->status === 'UNDER_REVIEW' && $activity->user_id === $request->user()->id) {
+            abort(403, 'Reviewer tidak diperbolehkan memeriksa pengajuan miliknya sendiri.');
+        }
+
+        $isReadOnly = $activity->status !== 'UNDER_REVIEW' || $request->query('from') === 'audit';
+        $backUrl = $request->query('from') === 'audit'
+            ? '/admin/feeding?tab=audit'
+            : '/admin/feeding?tab=reviews';
+
+        $maxPoints = max(0, (int) FeedingSetting::getFloat('reward_max_points', FeedingSetting::getFloat('max_points', 20.0)));
+        $dailyCap = max(1, (int) FeedingSetting::getFloat('daily_reward_cap', FeedingSetting::getFloat('daily_reward_cap_count', 3.0)));
+        $rewardPreview = app(\App\Modules\FeedingSpot\Services\FeedingRewardService::class)->calculateRewardSnapshot($activity, now());
+        $isRewardCapped = (bool) ($rewardPreview['reward_capped'] ?? false);
+        $suggestedPoints = $isRewardCapped ? 0 : (int) ($rewardPreview['dynamic_points'] ?? 10);
+
         return view('feeding-spot::filament.review-evidence', [
             'activity' => $activity,
-            'backUrl' => '/admin/feeding?tab=reviews',
+            'isReadOnly' => $isReadOnly,
+            'backUrl' => $backUrl,
             'reviewActionUrl' => "/admin/feeding/activities/{$activity->id}/review",
+            'suggestedPoints' => $suggestedPoints,
+            'maxPoints' => $maxPoints,
+            'dailyCap' => $dailyCap,
+            'isRewardCapped' => $isRewardCapped,
         ]);
+    }
+
+    /**
+     * POST /admin/feeding/settings
+     * Simpan pembaruan feeding_settings dari Panel Admin browser (MEOW-21).
+     */
+    public function adminPreviewUpdateSettings(Request $request)
+    {
+        try {
+            $validated = $this->validateSettingsRequest($request);
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            $msg = collect($e->errors())->flatten()->implode(' ');
+            return redirect('/admin/feeding?tab=settings&error=' . urlencode($msg));
+        }
+
+        FeedingSetting::updateMany($validated, $request->user());
+
+        return redirect('/admin/feeding?tab=settings&notice=' . urlencode('Pengaturan feeding_settings berhasil disimpan dan langsung berlaku.'));
     }
 
     /**
@@ -901,12 +1242,22 @@ class AdminFeedingSpotController extends Controller
             return redirect("/admin/feeding/reviews/{$activity->id}?error=" . urlencode('Alasan keputusan review wajib diisi sebelum menyetujui atau menolak pengajuan.'));
         }
 
+        $manualPoints = null;
+        if ($decision === 'VERIFIED' && $request->has('points') && trim((string) $request->input('points')) !== '') {
+            $rawPoints = trim((string) $request->input('points'));
+            if (!preg_match('/^\d+$/', $rawPoints)) {
+                return redirect("/admin/feeding/reviews/{$activity->id}?error=" . urlencode('Poin harus berupa bilangan bulat non-negatif.'));
+            }
+            $manualPoints = (int) $rawPoints;
+        }
+
         try {
             $result = FeedingReviewQueueResource::submitDecision(
                 $activity,
                 $reviewer,
                 $decision,
-                $reason
+                $reason,
+                $manualPoints
             );
         } catch (\Illuminate\Validation\ValidationException $e) {
             $msg = collect($e->errors())->flatten()->implode(' ');
