@@ -1,0 +1,293 @@
+openapi: 3.0.3
+info:
+  title: Meowtopia CatSocial API
+  version: 1.0.0
+  description: >
+    API modul Komunitas & Katalog Sosmed (CatSocial) untuk Timeline Feed, Katalog Official,
+    Google Maps-style AI Overview, dan Notifikasi Interaksi pada Meowtopia Super App.
+servers:
+  - url: /api/v1
+security:
+  - bearerAuth: []
+paths:
+  /social/catalog:
+    get:
+      summary: Daftar Katalog Official kucing kampus
+      parameters:
+        - in: query
+          name: search
+          schema:
+            type: string
+        - in: query
+          name: zone
+          schema:
+            type: string
+        - in: query
+          name: sort
+          schema:
+            type: string
+            enum: [popular, name, recent]
+      responses:
+        '200':
+          description: Berhasil memuat daftar kucing katalog
+  /social/catalog/{catId}:
+    get:
+      summary: Detail profil kucing Katalog Official, AI Overview, dan ulasan
+      parameters:
+        - in: path
+          name: catId
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Detail kucing beserta AI Overview dan ulasan
+        '404':
+          description: Kucing tidak ditemukan
+  /social/catalog/{catId}/like:
+    post:
+      summary: Toggle favorit/like profil kucing
+      parameters:
+        - in: path
+          name: catId
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Status favorit diperbarui
+  /social/catalog/{catId}/comments:
+    post:
+      summary: Tambah ulasan atau balasan ulasan kucing (otomatis memperbarui AI Overview)
+      parameters:
+        - in: header
+          name: Idempotency-Key
+          required: true
+          schema:
+            type: string
+        - in: path
+          name: catId
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [content]
+              properties:
+                content:
+                  type: string
+                parent_id:
+                  type: string
+                  nullable: true
+      responses:
+        '201':
+          description: Ulasan tersimpan dan AI Overview diperbarui
+  /social/catalog/comments/{commentId}/like:
+    post:
+      summary: Toggle suka (Membantu) pada ulasan katalog
+      parameters:
+        - in: path
+          name: commentId
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Status suka ulasan diperbarui
+  /social/posts:
+    get:
+      summary: Ambil Timeline Feed komunitas (Terbaru atau Cat of the Day)
+      parameters:
+        - in: query
+          name: filter
+          schema:
+            type: string
+            enum: [recent, cat_of_the_day]
+      responses:
+        '200':
+          description: Daftar postingan timeline
+    post:
+      summary: Buat postingan baru di Timeline Feed
+      parameters:
+        - in: header
+          name: Idempotency-Key
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [content]
+              properties:
+                content:
+                  type: string
+                media_id:
+                  type: string
+                  nullable: true
+                cat_id:
+                  type: string
+                  nullable: true
+                is_unregistered_cat:
+                  type: boolean
+                spot_text:
+                  type: string
+                  nullable: true
+      responses:
+        '201':
+          description: Postingan berhasil dipublikasikan
+  /social/posts/{postId}:
+    get:
+      summary: Detail postingan beserta komentar
+      parameters:
+        - in: path
+          name: postId
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Detail postingan
+  /social/posts/{postId}/like:
+    post:
+      summary: Toggle suka pada postingan Timeline
+      parameters:
+        - in: path
+          name: postId
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Status suka postingan diperbarui
+  /social/posts/{postId}/share:
+    post:
+      summary: Catat interaksi Share as Photo
+      parameters:
+        - in: path
+          name: postId
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Jumlah bagikan bertambah
+  /social/posts/{postId}/comments:
+    post:
+      summary: Tambah komentar atau balasan komentar pada postingan Timeline
+      parameters:
+        - in: header
+          name: Idempotency-Key
+          required: true
+          schema:
+            type: string
+        - in: path
+          name: postId
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [content]
+              properties:
+                content:
+                  type: string
+                parent_id:
+                  type: string
+                  nullable: true
+      responses:
+        '201':
+          description: Komentar berhasil ditambahkan
+  /social/posts/comments/{commentId}/like:
+    post:
+      summary: Toggle suka (Membantu) pada komentar postingan
+      parameters:
+        - in: path
+          name: commentId
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Status suka komentar diperbarui
+  /social/notifications:
+    get:
+      summary: Daftar notifikasi interaksi sosial user
+      responses:
+        '200':
+          description: Daftar notifikasi interaksi
+  /social/notifications/read-all:
+    post:
+      summary: Tandai semua notifikasi sosial sudah dibaca
+      responses:
+        '200':
+          description: Semua notifikasi ditandai dibaca
+  /social/notifications/{id}/read:
+    post:
+      summary: Tandai satu notifikasi sosial sudah dibaca
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Notifikasi ditandai dibaca
+  /admin/social/posts:
+    post:
+      summary: Buat postingan promosi Admin Komunitas (membutuhkan permission cat.curate)
+      parameters:
+        - in: header
+          name: Idempotency-Key
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [content]
+              properties:
+                content:
+                  type: string
+                spot_text:
+                  type: string
+                  nullable: true
+                is_promoted:
+                  type: boolean
+      responses:
+        '201':
+          description: Postingan admin berhasil dibuat
+        '403':
+          description: Tidak memiliki izin cat.curate
+  /admin/social/posts/{postId}/toggle-promote:
+    post:
+      summary: Toggle status promosi postingan di sela feed (membutuhkan permission cat.curate)
+      parameters:
+        - in: path
+          name: postId
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Status promosi diperbarui
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: Sanctum
