@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Modules\Cat\Models\Cat;
 use App\Modules\CatAdoption\Models\Adoption;
 use App\Modules\CatAdoption\Models\AdoptionApplication;
+use App\Modules\CatAdoption\Models\AdoptionDecisionLog;
 use App\Modules\CatAdoption\Models\AdoptionFollowup;
 use App\Modules\CatAdoption\Models\AdoptionIssue;
 use App\Modules\CatAdoption\Models\AdoptionReturn;
@@ -144,6 +145,9 @@ class AdminAdoptionController extends Controller
                 'review_note' => $data['reason'],
             ]);
 
+            AdoptionDecisionLog::record(AdoptionDecisionLog::SUBJECT_APPLICATION, $application->id, $data['decision'],
+                AdoptionApplication::STATUS_SUBMITTED, $application->status, $data['reason'], $request->user());
+
             return $application;
         });
 
@@ -237,8 +241,12 @@ class AdminAdoptionController extends Controller
                 }
                 $adoption = Adoption::lockForUpdate()->findOrFail($return->adoption_id);
 
+                $fromStatus = $return->status;
                 $return->update(['decision_note' => $data['reason'], 'decided_by' => $request->user()->id, 'decided_at' => now()]);
                 $apply($return, $adoption, $data['decision'], $request->user());
+
+                AdoptionDecisionLog::record(AdoptionDecisionLog::SUBJECT_RETURN, $return->id, $data['decision'],
+                    $fromStatus, $return->status, $data['reason'], $request->user());
 
                 return $return;
             });
@@ -364,6 +372,7 @@ class AdminAdoptionController extends Controller
                 ));
             }
 
+            $fromStatus = $issue->status;
             $issue->update([
                 'status' => $data['action'] === 'RESOLVE' ? AdoptionIssue::STATUS_RESOLVED : AdoptionIssue::STATUS_IN_PROGRESS,
                 'incident_report_id' => $data['action'] === 'LINK_INCIDENT' ? $data['incident_report_id'] : $issue->incident_report_id,
@@ -372,10 +381,116 @@ class AdminAdoptionController extends Controller
                 'handled_at' => now(),
             ]);
 
+            AdoptionDecisionLog::record(AdoptionDecisionLog::SUBJECT_ISSUE, $issue->id, $data['action'],
+                $fromStatus, $issue->status, $data['notes'], $request->user());
+
             return $issue;
         });
 
         return ApiResponse::success($issue->fresh()->toSummary(), 'Penanganan kendala berhasil disimpan.');
+    }
+
+    /**
+     * EN-25 (ADP-15): antrean pengembalian. Default yang menunggu tindakan admin (PENDING, APPROVED), terlama lebih dulu.
+     * Lokasi pengembalian tidak dikirim (aturan 9); kontak adopter privat, hanya untuk admin.
+     */
+    public function returns(Request $request)
+    {
+        if (! $request->user()->can('adoption.verify_return')) {
+            return ApiResponse::error('Kamu tidak memiliki izin melihat antrean pengembalian.', 403, 'FORBIDDEN');
+        }
+
+        $validator = validator($request->query(), [
+            'status' => ['nullable', Rule::in([
+                AdoptionReturn::STATUS_PENDING, AdoptionReturn::STATUS_APPROVED, AdoptionReturn::STATUS_CHANGES_REQUESTED,
+                AdoptionReturn::STATUS_REJECTED, AdoptionReturn::STATUS_VERIFIED,
+            ])],
+            'per_page' => ['nullable', 'integer', 'min:1', 'max:50'],
+        ]);
+        if ($validator->fails()) {
+            return ApiResponse::error('Parameter tidak valid.', 422, 'VALIDATION_ERROR', $validator->errors());
+        }
+
+        $status = $request->query('status');
+        $returns = AdoptionReturn::query()
+            ->whereIn('status', $status ? [$status] : [AdoptionReturn::STATUS_PENDING, AdoptionReturn::STATUS_APPROVED])
+            ->with(['adoption.adopter:id,name,email,phone', 'adoption.cat:id,name'])
+            ->orderBy('created_at')
+            ->paginate($request->integer('per_page', 20));
+
+        $returns->getCollection()->transform(fn (AdoptionReturn $return) => $return->toSummary() + [
+            'adoption_status' => $return->adoption->status,
+            'adopter' => $return->adoption->adopter?->only(['id', 'name', 'email', 'phone']),
+            'cat' => $return->adoption->cat?->only(['id', 'name']),
+        ]);
+
+        return ApiResponse::paginated($returns, 'Antrean pengembalian.');
+    }
+
+    /** EN-25 (ADP-15): laporan kondisi yang sudah dikirim adopter (SUBMITTED, LATE), terlama lebih dulu. */
+    public function followups(Request $request)
+    {
+        if (! $request->user()->can('adoption.review')) {
+            return ApiResponse::error('Kamu tidak memiliki izin melihat laporan kondisi.', 403, 'FORBIDDEN');
+        }
+
+        $validator = validator($request->query(), [
+            'status' => ['nullable', Rule::in([
+                AdoptionFollowup::STATUS_SUBMITTED, AdoptionFollowup::STATUS_LATE, AdoptionFollowup::STATUS_REVIEWED,
+            ])],
+            'per_page' => ['nullable', 'integer', 'min:1', 'max:50'],
+        ]);
+        if ($validator->fails()) {
+            return ApiResponse::error('Parameter tidak valid.', 422, 'VALIDATION_ERROR', $validator->errors());
+        }
+
+        $status = $request->query('status');
+        $followups = AdoptionFollowup::query()
+            ->whereIn('status', $status ? [$status] : [AdoptionFollowup::STATUS_SUBMITTED, AdoptionFollowup::STATUS_LATE])
+            ->with(['adoption.adopter:id,name,email', 'adoption.cat:id,name'])
+            ->orderBy('due_at')
+            ->paginate($request->integer('per_page', 20));
+
+        $followups->getCollection()->transform(fn (AdoptionFollowup $followup) => [
+            'followup_id' => $followup->id,
+            'adoption_id' => $followup->adoption_id,
+            'period_no' => $followup->period_no,
+            'status' => $followup->status,
+            'due_at' => $followup->due_at?->toIso8601String(),
+            'adopter' => $followup->adoption->adopter?->only(['id', 'name', 'email']),
+            'cat' => $followup->adoption->cat?->only(['id', 'name']),
+        ]);
+
+        return ApiResponse::paginated($followups, 'Antrean laporan kondisi.');
+    }
+
+    /** EN-25 (ADP-15): riwayat keputusan admin untuk satu pengajuan, pengembalian, atau kendala; terlama lebih dulu. */
+    public function decisions(Request $request)
+    {
+        $user = $request->user();
+        if (! $user->can('adoption.review') && ! $user->can('adoption.approve') && ! $user->can('adoption.verify_return')) {
+            return ApiResponse::error('Kamu tidak memiliki izin melihat riwayat keputusan.', 403, 'FORBIDDEN');
+        }
+
+        $validator = validator($request->query(), [
+            'subject_type' => ['required', Rule::in(AdoptionDecisionLog::SUBJECTS)],
+            'subject_id' => ['required', 'string', 'size:26'],
+        ]);
+        if ($validator->fails()) {
+            return ApiResponse::error('Parameter tidak valid.', 422, 'VALIDATION_ERROR', $validator->errors());
+        }
+
+        $logs = AdoptionDecisionLog::query()
+            ->where('subject_type', $request->query('subject_type'))
+            ->where('subject_id', $request->query('subject_id'))
+            ->with('actor:id,name')
+            ->orderBy('created_at')
+            ->orderBy('id')
+            ->get()
+            ->map(fn (AdoptionDecisionLog $log) => $log->toSummary())
+            ->all();
+
+        return ApiResponse::success($logs, 'Riwayat keputusan.');
     }
 
     /** Data privat pemohon: hanya untuk adoption_admin (ADP-02). */

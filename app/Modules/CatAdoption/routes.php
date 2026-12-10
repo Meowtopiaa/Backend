@@ -43,6 +43,9 @@ Route::prefix('admin/adoption')->middleware('auth:sanctum')->group(function () {
     Route::post('returns/{id}/verify', [AdminAdoptionController::class, 'verifyReturn']);
     Route::get('followups/overdue', [AdminAdoptionController::class, 'overdueFollowups']);
     Route::get('issues', [AdminAdoptionController::class, 'issues']);
+    Route::get('returns', [AdminAdoptionController::class, 'returns']);
+    Route::get('followups', [AdminAdoptionController::class, 'followups']);
+    Route::get('decisions', [AdminAdoptionController::class, 'decisions']);
     Route::post('issues/{id}/handle', [AdminAdoptionController::class, 'handleIssue']);
 });
 
