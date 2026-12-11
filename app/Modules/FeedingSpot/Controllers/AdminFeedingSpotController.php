@@ -233,29 +233,6 @@ class AdminFeedingSpotController extends Controller
     }
 
     /**
-     * POST /api/v1/admin/feeding/spots/{id}/qr
-     * POST /api/v1/admin/feeding/spots/{id}/qr/regenerate
-     * Regenerate token QR feeding spot, cabut token lama, dan catat ke audit_logs (AFS-01, MEOW-7).
-     * Permission: spot.manage
-     */
-    public function regenerateQr(Request $request, string $id): JsonResponse
-    {
-        $spot = FeedingSpot::where('id', $id)->orWhere('code', $id)->first();
-        if (!$spot) {
-            return ApiResponse::error('Titik feeding spot tidak ditemukan.', 404, 'SPOT_NOT_FOUND');
-        }
-
-        $updated = $this->spotService->regenerateQr($spot, $request->user());
-
-        return ApiResponse::success([
-            'spot_id' => $updated->id,
-            'code' => $updated->code,
-            'qr_token' => $updated->qr_token,
-            'qr_payload' => "MTP1.S.{$updated->qr_token}",
-        ], 'Token QR feeding spot berhasil diperbarui.');
-    }
-
-    /**
      * GET /api/v1/admin/feeding/review-queue
      * Daftar antrean pengajuan pemberian makan berstatus UNDER_REVIEW (AFS-07, MEOW-12, MEOW-22).
      * Permission: feeding.review
@@ -859,11 +836,35 @@ class AdminFeedingSpotController extends Controller
                 return $cat;
             }) : collect();
 
+        $spotQrPreviewMap = [];
+        $pageSpotItems = collect($spotsPaginator->items());
+        if ($canManageSpots) {
+            foreach ($pageSpotItems as $spotItem) {
+                $tokenVal = (string) ($spotItem['qr_token'] ?? '');
+                if ($tokenVal === '') {
+                    continue;
+                }
+                $payloadStr = $this->qrService->formatSpotPayload($tokenVal);
+                $locInfo = FeedingSpotManagementService::resolveCampusLocation(
+                    (float) ($spotItem['latitude'] ?? 0),
+                    (float) ($spotItem['longitude'] ?? 0),
+                    (string) ($spotItem['code'] ?? ''),
+                    (string) ($spotItem['name'] ?? '')
+                );
+                $spotQrPreviewMap[$spotItem['id']] = [
+                    'payload' => $payloadStr,
+                    'qr_svg' => $this->qrService->renderSvg($payloadStr, 260, 4),
+                    'location_name' => $locInfo['name'] ?? 'Telkom University',
+                ];
+            }
+        }
+
         return view('feeding-spot::filament.admin-panel', [
             'pendingActivities' => $pendingActivities,
             'reviewHistory' => $reviewHistory,
             'reviewHistoryCount' => $reviewHistoryCount,
-            'spots' => collect($spotsPaginator->items()),
+            'spots' => $pageSpotItems,
+            'spotQrPreviewMap' => $spotQrPreviewMap,
             'spotsPaginator' => $spotsPaginator,
             'statusCounts' => $statusCounts,
             'allSpotsCount' => $allSpotsCount,
@@ -1137,20 +1138,6 @@ class AdminFeedingSpotController extends Controller
         }
 
         return redirect('/admin/feeding?tab=spots&notice=' . urlencode("Asosiasi kucing pada spot {$spot->code} berhasil dilepas."));
-    }
-
-    /**
-     * POST /admin/feeding/spots/{id}/qr
-     * Regenerasi token QR spot dari Dashboard Admin Web.
-     */
-    public function adminPreviewRegenerateQr(Request $request, string $id)
-    {
-        $spot = FeedingSpot::where('id', $id)->orWhere('code', $id)->firstOrFail();
-        $actor = $request->user();
-
-        $updated = FeedingSpotResource::regenerateQrToken($spot, $actor);
-
-        return redirect('/admin/feeding?tab=spots&regenerated_spot=' . urlencode($updated->id) . '&notice=' . urlencode("Token QR untuk {$updated->code} ({$updated->name}) berhasil diganti. QR Code sebelumnya telah dinonaktifkan."));
     }
 
     /**

@@ -100,11 +100,10 @@
             line-height: 1.5;
         }
         .risk-code-pill {
-            font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-            font-size: 11px;
+            font-size: 11.5px;
             font-weight: 700;
-            padding: 2px 8px;
-            border-radius: 6px;
+            padding: 3px 9px;
+            border-radius: 7px;
             background: #DC2626;
             color: #FFFFFF;
             flex-shrink: 0;
@@ -264,11 +263,10 @@
             display: inline-flex;
             align-items: center;
             gap: 5px;
-            padding: 4px 10px;
+            padding: 4px 11px;
             border-radius: 999px;
-            font-size: 11.5px;
-            font-weight: 700;
-            font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+            font-size: 12px;
+            font-weight: 600;
             background: var(--warning-bg);
             color: var(--warning);
             border: 1px solid var(--warning-border);
@@ -552,27 +550,85 @@
 </head>
 <body>
 @php
+    $flagTitles = [
+        'PHOTO_REUSED' => 'Foto Duplikat',
+        'PHOTO_SIMILAR' => 'Foto Mirip',
+        'TIME_MISMATCH' => 'Waktu Foto Tidak Cocok',
+        'HIGH_DAILY_FREQUENCY' => 'Pengajuan Terlalu Sering',
+        'USER_APPEAL' => 'Banding Relawan',
+        'FIRST_TWO_SUBMISSIONS' => 'Pengajuan Awal Relawan',
+        'NEW_USER_SAMPLE' => 'Akun Relawan Baru',
+        'RANDOM_SAMPLE' => 'Pemeriksaan Berkala',
+        'NIGHT_FEEDING' => 'Pemberian Malam Hari',
+        'RAPID_RESUBMISSION' => 'Jeda Pengajuan Terlalu Dekat',
+        'SPOT_INACTIVE_OR_MISSING' => 'Spot Tidak Aktif',
+        'SESSION_EXPIRED' => 'Waktu Pengajuan Habis',
+        'INVALID_PHOTO_COUNT' => 'Jumlah Foto Tidak Sesuai',
+    ];
     $flagLabels = [
-        'PHOTO_REUSED' => 'Berkas foto persis sama (SHA-256) dengan pengajuan sebelumnya.',
-        'PHOTO_SIMILAR' => 'Foto terdeteksi mirip secara visual (pHash) dengan pengajuan lain dalam 90 hari terakhir.',
-        'TIME_MISMATCH' => 'Jam pengambilan foto EXIF berselisih lebih dari 15 menit dari waktu scan/intent.',
-        'HIGH_DAILY_FREQUENCY' => 'Frekuensi pengajuan relawan hari ini melebihi ambang wajar.',
+        'PHOTO_REUSED' => 'Foto yang diunggah sama persis dengan foto pada pengajuan sebelumnya.',
+        'PHOTO_SIMILAR' => 'Foto terlihat sangat mirip dengan foto pengajuan lain dalam 90 hari terakhir.',
+        'TIME_MISMATCH' => 'Waktu pengambilan foto berbeda lebih dari 15 menit dari waktu pemberian makan.',
+        'HIGH_DAILY_FREQUENCY' => 'Relawan mengirim terlalu banyak pengajuan dalam satu hari.',
         'USER_APPEAL' => 'Relawan mengajukan banding atas penolakan sebelumnya.',
-        'FIRST_TWO_SUBMISSIONS' => 'Dua pengajuan pertama dari relawan ini.',
+        'FIRST_TWO_SUBMISSIONS' => 'Pengajuan awal dari relawan ini.',
         'NEW_USER_SAMPLE' => 'Akun relawan baru.',
-        'RANDOM_SAMPLE' => 'Sampel pemeriksaan berkala.',
-        'NIGHT_FEEDING' => 'Sesi pemberian pakan dilakukan pada malam hari.',
+        'RANDOM_SAMPLE' => 'Masuk pemeriksaan berkala.',
+        'NIGHT_FEEDING' => 'Pemberian makan dilakukan pada malam hari.',
         'RAPID_RESUBMISSION' => 'Jeda waktu sangat dekat dengan pengajuan sebelumnya.',
     ];
     $ruleHumanNames = [
-        'R1_QR_VALID' => 'Validitas QR Spot Resmi',
-        'R2_SESSION_TIMELY' => 'Ketepatan Waktu Sesi',
+        'R1_QR_VALID' => 'Keaslian QR Spot',
+        'R2_SESSION_TIMELY' => 'Ketepatan Waktu Pengajuan',
         'R2_NEW_USER' => 'Pemeriksaan Relawan Baru',
-        'R4_PHOTO_UNIQUE' => 'Keunikan Berkas Foto (SHA-256)',
-        'R7_PHOTO_SIMILAR' => 'Kemiripan Visual Foto (pHash 64-bit)',
-        'R8_EXIF_TIME_MATCH' => 'Kesesuaian Jam EXIF Foto',
-        'R8_RATE_LIMIT_OK' => 'Frekuensi Pengajuan Harian',
+        'R4_PHOTO_UNIQUE' => 'Keaslian Foto',
+        'R7_PHOTO_SIMILAR' => 'Kemiripan dengan Foto Lain',
+        'R8_EXIF_TIME_MATCH' => 'Kesesuaian Waktu Foto',
+        'R8_RATE_LIMIT_OK' => 'Kewajaran Pengajuan Harian',
     ];
+    $resultHumanLabels = [
+        'PASS' => 'Sesuai',
+        'REVIEW' => 'Perlu Dicek',
+        'FAIL' => 'Tidak Sesuai',
+    ];
+    $rewardStatusLabels = [
+        'PENDING' => 'Menunggu Keputusan',
+        'GRANTED' => 'Poin Diberikan',
+        'NOT_ELIGIBLE' => 'Tidak Dapat Poin',
+        'REVERSED' => 'Poin Dibatalkan',
+    ];
+    $appealStatusLabels = [
+        'PENDING' => 'Menunggu Ditinjau',
+        'APPROVED' => 'Disetujui',
+        'REJECTED' => 'Ditolak',
+    ];
+    $humanizeDetail = static function (?string $raw): string {
+        $text = trim((string) $raw);
+        if ($text === '') {
+            return '-';
+        }
+        $replacements = [
+            '/\s*\(SHA-256[^)]*\)/i' => '',
+            '/\s*melalui SHA-256/i' => ' dan belum pernah dipakai sebelumnya',
+            '/\bSHA-256\b/i' => 'sistem',
+            '/\s*\(jarak pHash[^)]*\)/i' => '',
+            '/\s*\(pHash[^)]*\)/i' => '',
+            '/Sidik visual pHash\s*\(([^)]+)\)\s*tidak memiliki kemiripan mencurigakan/i' => 'Tidak ditemukan kemiripan mencurigakan pada $1',
+            '/Sidik visual pHash\s*tidak menemukan duplikasi foto serupa\.?/i' => 'Foto tidak terdeteksi mirip dengan pengajuan lainnya.',
+            '/\bpHash\b/i' => 'kemiripan gambar',
+            '/Metadata waktu EXIF tidak tersedia pada berkas foto/i' => 'Waktu pengambilan tidak tercatat di foto',
+            '/Metadata jam EXIF pada/i' => 'Waktu pengambilan pada',
+            '/Jam pengambilan foto EXIF/i' => 'Waktu pengambilan foto',
+            '/\bEXIF\b/i' => 'waktu foto',
+            '/Hash foto identik dengan sesi sebelumnya\.?/i' => 'Foto yang diunggah sama persis dengan foto pada pengajuan sebelumnya.',
+            '/Berkas foto identik dengan/i' => 'Foto sama persis dengan',
+            '/secara visual dengan pengajuan/i' => 'dengan foto pada pengajuan',
+        ];
+        foreach ($replacements as $pattern => $replace) {
+            $text = preg_replace($pattern, $replace, $text) ?? $text;
+        }
+        return trim(preg_replace('/\s{2,}/', ' ', $text) ?? $text);
+    };
     $foodLabelMap = [
         'dry_food' => 'Dry Food (Pakan Kering)',
         'wet_food' => 'Wet Food (Pakan Basah)',
@@ -661,18 +717,19 @@
                                 <path d="M12 17h.01"/>
                             </svg>
                         </span>
-                        <span>Alasan Pengajuan Ditandai Merah (Indikasi Mencurigakan)</span>
+                        <span>Perhatian: Ada Hal Mencurigakan pada Pengajuan Ini</span>
                     </div>
                     <div class="risk-alert-items">
                         @foreach($suspiciousFlags as $sf)
                             @php
                                 $mappedRule = $ruleByFlag[$sf] ?? null;
                                 $specificReason = ($mappedRule && !empty($ruleDetailMap[$mappedRule]))
-                                    ? $ruleDetailMap[$mappedRule]
-                                    : ($flagLabels[$sf] ?? 'Terdeteksi indikasi anomali pada pengajuan ini.');
+                                    ? $humanizeDetail($ruleDetailMap[$mappedRule])
+                                    : ($flagLabels[$sf] ?? 'Perlu pengecekan lebih teliti pada bukti foto ini.');
+                                $flagTitle = $flagTitles[$sf] ?? ucwords(strtolower(str_replace('_', ' ', $sf)));
                             @endphp
                             <div class="risk-alert-item">
-                                <span class="risk-code-pill">{{ $sf }}</span>
+                                <span class="risk-code-pill">{{ $flagTitle }}</span>
                                 <span>{{ $specificReason }}</span>
                             </div>
                         @endforeach
@@ -683,7 +740,7 @@
             @if(!empty($activity->appeal_reason))
                 <div class="appeal-callout-card">
                     <div style="font-weight: 700; margin-bottom: 4px;">
-                        Pengajuan Banding Relawan ({{ $activity->appeal_status ?? 'PENDING' }})
+                        Pengajuan Banding Relawan ({{ $appealStatusLabels[$activity->appeal_status ?? 'PENDING'] ?? ($activity->appeal_status ?? 'Menunggu') }})
                         @if($activity->appealed_at)
                             &middot; {{ $activity->appealed_at->format('d M Y, H:i') }}
                         @endif
@@ -764,8 +821,8 @@
                                     <span class="meta-clean-val">{{ $activity->finalized_at?->format('d M Y, H:i:s') ?? '-' }}</span>
                                 </div>
                                 <div class="meta-clean-item">
-                                    <span class="meta-clean-label">Status Reward</span>
-                                    <span class="meta-clean-val">{{ $activity->reward_status ?? 'PENDING' }}</span>
+                                    <span class="meta-clean-label">Status Poin</span>
+                                    <span class="meta-clean-val">{{ $rewardStatusLabels[$activity->reward_status ?? 'PENDING'] ?? ($activity->reward_status ?? 'Menunggu') }}</span>
                                 </div>
                             </div>
 
@@ -792,8 +849,11 @@
                             @if(!empty($activityFlags))
                                 <div class="flag-chips-bar">
                                     @foreach($activityFlags as $flag)
-                                        @php $isDangerFlag = in_array($flag, $suspiciousKeys, true); @endphp
-                                        <span class="flag-tag {{ $isDangerFlag ? 'flag-tag--danger' : '' }}">{{ $flag }}</span>
+                                        @php
+                                            $isDangerFlag = in_array($flag, $suspiciousKeys, true);
+                                            $flagNice = $flagTitles[$flag] ?? ucwords(strtolower(str_replace('_', ' ', $flag)));
+                                        @endphp
+                                        <span class="flag-tag {{ $isDangerFlag ? 'flag-tag--danger' : '' }}">{{ $flagNice }}</span>
                                     @endforeach
                                 </div>
                             @endif
@@ -807,7 +867,8 @@
                                             $iconClass = $resUpper === 'PASS' ? 'check-icon--pass' : ($resUpper === 'FAIL' ? 'check-icon--fail' : 'check-icon--review');
                                             $iconChar = $resUpper === 'PASS' ? '✓' : ($resUpper === 'FAIL' ? '✕' : '!');
                                             $badgeClass = $resUpper === 'PASS' ? 'badge-success' : ($resUpper === 'FAIL' ? 'badge-danger' : 'badge-warning');
-                                            $humanRule = $ruleHumanNames[$r->rule] ?? $r->rule;
+                                            $humanRule = $ruleHumanNames[$r->rule] ?? ucwords(strtolower(str_replace('_', ' ', (string) $r->rule)));
+                                            $humanResult = $resultHumanLabels[$resUpper] ?? $resUpper;
                                         @endphp
                                         <div class="check-row {{ $rowClass }}">
                                             <span class="check-icon {{ $iconClass }}">{{ $iconChar }}</span>
@@ -815,17 +876,16 @@
                                                 <div class="check-head">
                                                     <div>
                                                         <span class="check-rule-name">{{ $humanRule }}</span>
-                                                        <span class="check-rule-code">&middot; {{ $r->rule }}</span>
                                                     </div>
-                                                    <span class="badge {{ $badgeClass }}">{{ $r->result }}</span>
+                                                    <span class="badge {{ $badgeClass }}">{{ $humanResult }}</span>
                                                 </div>
-                                                <div class="check-detail">{{ $r->detail }}</div>
+                                                <div class="check-detail">{{ $humanizeDetail($r->detail) }}</div>
                                             </div>
                                         </div>
                                     @endforeach
                                 </div>
                             @else
-                                <div style="color: var(--text-muted); font-size: 13px;">Tidak ada tanda bahaya otomatis; tetap menunggu validasi visual reviewer.</div>
+                                <div style="color: var(--text-muted); font-size: 13px;">Tidak ada hal mencurigakan yang ditemukan sistem; silakan cek foto secara langsung.</div>
                             @endif
                         </div>
                     </div>
@@ -842,9 +902,9 @@
                                 <div class="reward-preview-box">
                                     <div>
                                         <div class="meta-clean-label">Status Akhir</div>
-                                        <div style="font-weight: 700; font-size: 15px; margin-top: 2px;">{{ $activity->status }}</div>
+                                        <div style="font-weight: 700; font-size: 15px; margin-top: 2px;">{{ $activity->status === 'VERIFIED' ? 'Disetujui' : ($activity->status === 'REJECTED' ? 'Ditolak' : $activity->status) }}</div>
                                         <div style="font-size: 12px; color: var(--text-muted); margin-top: 2px;">
-                                            Reward: {{ $activity->reward_status ?? '-' }}
+                                            Poin: {{ $rewardStatusLabels[$activity->reward_status ?? ''] ?? ($activity->reward_status ?? '-') }}
                                             @if($activity->status === 'VERIFIED')
                                                 &middot; +{{ $finalAwardedPts }} poin
                                             @endif

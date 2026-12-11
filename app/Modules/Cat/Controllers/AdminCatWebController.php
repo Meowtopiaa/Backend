@@ -85,7 +85,8 @@ class AdminCatWebController extends Controller
         // Pastikan setiap kucing aktif pada halaman ini punya token QR agar pratinjau akrilik selalu siap
         $qrPreviewMap = [];
         $logoDataUri = $this->resolveLogoDataUri();
-        $backAcrylicSvg = $this->qrCodeService->renderAcrylicBackSvg($logoDataUri, false);
+        $backAcrylicSvg = $this->qrCodeService->renderAcrylicBackSvg($logoDataUri, false, true);
+        $backPureSvg = $this->qrCodeService->renderAcrylicBackSvg($logoDataUri, false, false);
 
         foreach ($pageCats as $cat) {
             $token = $cat->activeQrToken;
@@ -96,7 +97,8 @@ class AdminCatWebController extends Controller
             if ($token) {
                 $qrPreviewMap[$cat->id] = [
                     'payload' => $this->qrCodeService->formatQrPayload($token->token),
-                    'front_svg' => $this->qrCodeService->renderAcrylicFrontSvg($cat, $token->token, false),
+                    'front_svg' => $this->qrCodeService->renderAcrylicFrontSvg($cat, $token->token, false, true),
+                    'pure_front_svg' => $this->qrCodeService->renderAcrylicFrontSvg($cat, $token->token, false, false),
                     'issued_at' => $token->issued_at?->timezone('Asia/Jakarta')->format('d M Y, H:i') . ' WIB',
                 ];
             }
@@ -119,13 +121,13 @@ class AdminCatWebController extends Controller
             'rarities' => $rarities,
             'qrPreviewMap' => $qrPreviewMap,
             'backAcrylicSvg' => $backAcrylicSvg,
+            'backPureSvg' => $backPureSvg,
             'stats' => $stats,
             'filters' => $filters,
             'territories' => $territories,
             'allSpotsCount' => $allSpotsCount,
             'canManageSpots' => $user->can('spot.manage'),
             'canReviewFeeding' => $user->can('feeding.review'),
-            'canRegenerateQr' => $user->can('cat.qr.regenerate'),
         ]);
     }
 
@@ -135,9 +137,10 @@ class AdminCatWebController extends Controller
         $user = Auth::guard('web')->user();
 
         $validated = $this->validateCatForm($request);
+        $extraPhotos = $this->extractExtraPhotos($request);
 
         try {
-            $cat = $this->catService->createCat($validated, $user, $request->file('photo'));
+            $cat = $this->catService->createCat($validated, $user, $request->file('photo'), $extraPhotos);
         } catch (ConflictHttpException $e) {
             return redirect('/admin/cats?error=' . urlencode($e->getMessage()));
         }
@@ -152,14 +155,82 @@ class AdminCatWebController extends Controller
 
         $cat = Cat::findOrFail($id);
         $validated = $this->validateCatForm($request, $cat->id);
+        $extraPhotos = $this->extractExtraPhotos($request);
 
         try {
-            $this->catService->updateCat($cat, $validated, $user, $request->file('photo'));
+            $this->catService->updateCat($cat, $validated, $user, $request->file('photo'), $extraPhotos);
         } catch (ConflictHttpException $e) {
             return redirect('/admin/cats?error=' . urlencode($e->getMessage()));
         }
 
         return redirect('/admin/cats?notice=' . urlencode("Profil kucing {$cat->name} ({$cat->unique_code}) berhasil diperbarui."));
+    }
+
+    public function uploadPhotos(Request $request, string $id)
+    {
+        Auth::shouldUse('web');
+        $user = Auth::guard('web')->user();
+        $cat = Cat::findOrFail($id);
+
+        $request->validate([
+            'photos' => ['required', 'array', 'min:1', 'max:10'],
+            'photos.*' => ['required', 'file', 'image', 'max:5120'],
+            'photo_angles' => ['nullable', 'array'],
+            'photo_angles.*' => ['nullable', 'string', Rule::in(['front', 'left', 'right', 'tail', 'face'])],
+        ]);
+
+        $items = $this->extractExtraPhotos($request);
+        $created = $this->catService->attachMultiplePhotos($cat, $items, $user);
+        $fresh = $cat->fresh(['photos']);
+        $count = count($created);
+
+        if ($request->expectsJson() || $request->ajax()) {
+            return response()->json([
+                'success' => true,
+                'message' => "{$count} foto tambahan berhasil diunggah.",
+                'data' => $this->formatPhotosPayload($fresh),
+            ]);
+        }
+
+        return redirect('/admin/cats?notice=' . urlencode("{$count} foto tambahan untuk {$cat->name} berhasil diunggah."));
+    }
+
+    public function setPrimaryPhoto(Request $request, string $id, string $photoId)
+    {
+        Auth::shouldUse('web');
+        $user = Auth::guard('web')->user();
+        $cat = Cat::findOrFail($id);
+
+        $fresh = $this->catService->setPrimaryPhoto($cat, $photoId, $user);
+
+        if ($request->expectsJson() || $request->ajax()) {
+            return response()->json([
+                'success' => true,
+                'message' => 'Foto utama profil kucing berhasil diperbarui.',
+                'data' => $this->formatPhotosPayload($fresh),
+            ]);
+        }
+
+        return redirect('/admin/cats?notice=' . urlencode("Foto utama profil {$cat->name} berhasil diperbarui."));
+    }
+
+    public function deletePhoto(Request $request, string $id, string $photoId)
+    {
+        Auth::shouldUse('web');
+        $user = Auth::guard('web')->user();
+        $cat = Cat::findOrFail($id);
+
+        $fresh = $this->catService->deletePhoto($cat, $photoId, $user);
+
+        if ($request->expectsJson() || $request->ajax()) {
+            return response()->json([
+                'success' => true,
+                'message' => 'Foto berhasil dihapus dari galeri.',
+                'data' => $this->formatPhotosPayload($fresh),
+            ]);
+        }
+
+        return redirect('/admin/cats?notice=' . urlencode("Satu foto dari galeri {$cat->name} berhasil dihapus."));
     }
 
     public function destroy(Request $request, string $id)
@@ -180,15 +251,6 @@ class AdminCatWebController extends Controller
         return redirect('/admin/cats?notice=' . urlencode("Kucing {$cat->name} ({$cat->unique_code}) dipulihkan ke katalog aktif."));
     }
 
-    public function regenerateQr(Request $request, string $id)
-    {
-        Auth::shouldUse('web');
-        $cat = Cat::findOrFail($id);
-        $this->catService->regenerateQrToken($cat, Auth::guard('web')->user(), $request->input('reason'));
-
-        return redirect('/admin/cats?notice=' . urlencode("QR kalung {$cat->name} ({$cat->unique_code}) berhasil diperbarui; token lama dicabut.") . '&regenerated_cat=' . urlencode($cat->id));
-    }
-
     public function printQrSheet(Request $request, string $id)
     {
         Auth::shouldUse('web');
@@ -202,8 +264,8 @@ class AdminCatWebController extends Controller
             'items' => [[
                 'cat' => $cat,
                 'payload' => $this->qrCodeService->formatQrPayload($token->token),
-                'front_svg' => $this->qrCodeService->renderAcrylicFrontSvg($cat, $token->token, $showCutline),
-                'back_svg' => $this->qrCodeService->renderAcrylicBackSvg($logoDataUri, $showCutline),
+                'front_svg' => $this->qrCodeService->renderAcrylicFrontSvg($cat, $token->token, $showCutline, true),
+                'back_svg' => $this->qrCodeService->renderAcrylicBackSvg($logoDataUri, $showCutline, true),
             ]],
             'showCutline' => $showCutline,
             'scaleMode' => $request->query('scale', 'actual'),
@@ -217,7 +279,7 @@ class AdminCatWebController extends Controller
         $cats = Cat::with(['territory', 'activeQrToken'])->orderBy('unique_code')->get();
         $showCutline = $request->boolean('cutline', true);
         $logoDataUri = $this->resolveLogoDataUri();
-        $backSvg = $this->qrCodeService->renderAcrylicBackSvg($logoDataUri, $showCutline);
+        $backSvg = $this->qrCodeService->renderAcrylicBackSvg($logoDataUri, $showCutline, true);
 
         $items = [];
         foreach ($cats as $cat) {
@@ -225,7 +287,7 @@ class AdminCatWebController extends Controller
             $items[] = [
                 'cat' => $cat,
                 'payload' => $this->qrCodeService->formatQrPayload($token->token),
-                'front_svg' => $this->qrCodeService->renderAcrylicFrontSvg($cat, $token->token, $showCutline),
+                'front_svg' => $this->qrCodeService->renderAcrylicFrontSvg($cat, $token->token, $showCutline, true),
                 'back_svg' => $backSvg,
             ];
         }
@@ -264,19 +326,19 @@ class AdminCatWebController extends Controller
 
             return response($this->qrCodeService->renderAcrylicPdf($cat, $token->token, $logoPath), 200, [
                 'Content-Type' => 'application/pdf',
-                'Content-Disposition' => 'attachment; filename="tag-akrilik-' . $safeName . '-' . $safeCode . '.pdf"',
+                'Content-Disposition' => 'attachment; filename="desain-tag-' . $safeName . '-' . $safeCode . '.pdf"',
             ]);
         }
         if ($format === 'acrylic_back') {
-            return response($this->qrCodeService->renderAcrylicBackSvg($this->resolveLogoDataUri()), 200, [
+            return response($this->qrCodeService->renderAcrylicBackSvg($this->resolveLogoDataUri(), false, false), 200, [
                 'Content-Type' => 'image/svg+xml; charset=UTF-8',
-                'Content-Disposition' => 'attachment; filename="tag-akrilik-belakang-meowtopia.svg"',
+                'Content-Disposition' => 'attachment; filename="tag-belakang-meowtopia.svg"',
             ]);
         }
 
-        return response($this->qrCodeService->renderAcrylicFrontSvg($cat, $token->token), 200, [
+        return response($this->qrCodeService->renderAcrylicFrontSvg($cat, $token->token, false, false), 200, [
             'Content-Type' => 'image/svg+xml; charset=UTF-8',
-            'Content-Disposition' => 'attachment; filename="tag-akrilik-depan-' . $safeCode . '.svg"',
+            'Content-Disposition' => 'attachment; filename="tag-depan-' . $safeCode . '.svg"',
         ]);
     }
 
@@ -314,6 +376,11 @@ class AdminCatWebController extends Controller
             'traits_tail_type' => ['nullable', 'string', 'max:80'],
             'traits_eye_color' => ['nullable', 'string', 'max:80'],
             'photo' => ['nullable', 'file', 'image', 'max:5120'],
+            'photo_angle' => ['nullable', 'string', Rule::in(['front', 'left', 'right', 'tail', 'face'])],
+            'photos' => ['nullable', 'array', 'max:10'],
+            'photos.*' => ['file', 'image', 'max:5120'],
+            'photo_angles' => ['nullable', 'array'],
+            'photo_angles.*' => ['nullable', 'string', Rule::in(['front', 'left', 'right', 'tail', 'face'])],
         ]);
 
         // Normalisasi tri-state boolean ('', '0', '1') -> null/false/true
@@ -335,10 +402,76 @@ class AdminCatWebController extends Controller
             $validated['traits_physical_marks'],
             $validated['traits_ear_tip'],
             $validated['traits_tail_type'],
-            $validated['traits_eye_color']
+            $validated['traits_eye_color'],
+            $validated['photos'],
+            $validated['photo_angles']
         );
 
         return $validated;
+    }
+
+    /**
+     * @return array<int, array{file: \Illuminate\Http\UploadedFile, angle: string}>
+     */
+    private function extractExtraPhotos(Request $request): array
+    {
+        $files = $request->file('photos', []);
+        if (!is_array($files)) {
+            return [];
+        }
+
+        $angles = $request->input('photo_angles', []);
+        if (!is_array($angles)) {
+            $angles = [];
+        }
+
+        $items = [];
+        foreach (array_values($files) as $idx => $file) {
+            if ($file instanceof \Illuminate\Http\UploadedFile && $file->isValid()) {
+                $items[] = [
+                    'file' => $file,
+                    'angle' => (string) ($angles[$idx] ?? 'front'),
+                ];
+            }
+        }
+
+        return $items;
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function formatPhotosPayload(Cat $cat): array
+    {
+        $angleLabels = [
+            'front' => 'Depan',
+            'left' => 'Sisi Kiri',
+            'right' => 'Sisi Kanan',
+            'face' => 'Wajah',
+            'tail' => 'Ekor',
+        ];
+
+        $photos = $cat->photos->map(function ($p) use ($cat, $angleLabels) {
+            return [
+                'id' => $p->id,
+                'media_id' => $p->media_id,
+                'angle' => $p->angle,
+                'angle_label' => $angleLabels[$p->angle] ?? ucfirst((string) $p->angle),
+                'sort_order' => $p->sort_order,
+                'is_primary' => $cat->primary_photo_media_id === $p->media_id,
+                'url' => route('cats.photo', ['id' => $cat->id, 'mediaId' => $p->media_id], false),
+            ];
+        })->sortByDesc('is_primary')->values()->all();
+
+        $primaryUrl = $cat->primary_photo_media_id
+            ? route('cats.photo', ['id' => $cat->id, 'mediaId' => $cat->primary_photo_media_id], false)
+            : null;
+
+        return [
+            'photo_url' => $primaryUrl,
+            'primary_photo_media_id' => $cat->primary_photo_media_id,
+            'photos' => $photos,
+        ];
     }
 
     private function resolveLogoDataUri(): ?string

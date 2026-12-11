@@ -199,18 +199,20 @@ class FeedingSpotTest extends TestCase
         $spotId = $createResp->json('data.id');
         $oldToken = $createResp->json('data.qr_token');
 
-        // 4. Sukses update status spot & regenerate QR
+        // 4. Sukses update data & status spot; QR bersifat statis (tidak berubah dan endpoint regenerate dihapus)
         $patchResp = $this->actingAs($this->spotAdmin, 'sanctum')
             ->patchJson("/api/v1/admin/feeding/spots/{$spotId}", [
+                'name' => 'Spot GKU Baru Updated',
                 'status' => 'MAINTENANCE',
             ]);
         $patchResp->assertStatus(200)
-            ->assertJsonPath('data.status', 'MAINTENANCE');
+            ->assertJsonPath('data.name', 'Spot GKU Baru Updated')
+            ->assertJsonPath('data.status', 'MAINTENANCE')
+            ->assertJsonPath('data.qr_token', $oldToken);
 
         $qrResp = $this->actingAs($this->spotAdmin, 'sanctum')
             ->postJson("/api/v1/admin/feeding/spots/{$spotId}/qr");
-        $qrResp->assertStatus(200);
-        $this->assertNotEquals($oldToken, $qrResp->json('data.qr_token'));
+        $this->assertContains($qrResp->getStatusCode(), [404, 405]);
     }
 
     public function test_meow_8_start_session_validates_idempotency_qr_type_and_cooldown(): void
@@ -1013,10 +1015,11 @@ class FeedingSpotTest extends TestCase
             ->get("/api/v1/admin/feeding/spots/{$this->activeSpot->id}/qr-sheet");
 
         $qrSheetResp->assertStatus(200)
-            ->assertSee($this->activeSpot->name)
+            ->assertSee('Spot Pakan Kucing TULT Lobby')
             ->assertSee($this->activeSpot->code)
-            ->assertSee("MTP1.S.{$this->activeSpot->qr_token}")
-            ->assertSee('TITIK PAKAN RESMI KAMPUS');
+            ->assertSee('TITIK PAKAN RESMI KAMPUS')
+            ->assertSee('PINDAI DI SINI')
+            ->assertSee('<svg', false);
 
         // 2. Mahasiswa biasa ditolak (403)
         $unauthResp = $this->actingAs($this->student, 'sanctum')
@@ -1107,12 +1110,16 @@ class FeedingSpotTest extends TestCase
         $reviewPageResp->assertStatus(200)
             ->assertSee('REF-M22-REVIEW')
             ->assertSee($this->student->name)
-            ->assertSee('PHOTO_REUSED')
-            ->assertSee('TIME_MISMATCH')
-            ->assertSee('FIRST_TWO_SUBMISSIONS')
-            ->assertSee('RANDOM_SAMPLE')
-            ->assertSee('R2_NEW_USER')
+            ->assertSee('Foto Duplikat')
+            ->assertSee('Waktu Foto Tidak Cocok')
+            ->assertSee('Pengajuan Awal Relawan')
+            ->assertSee('Pemeriksaan Berkala')
+            ->assertSee('Pemeriksaan Relawan Baru')
             ->assertSee('Foto Bukti Pemberian Makan')
+            ->assertDontSee('PHOTO_REUSED')
+            ->assertDontSee('TIME_MISMATCH')
+            ->assertDontSee('SHA-256')
+            ->assertDontSee('EXIF')
             ->assertDontSee('081234567890')
             ->assertDontSee('1301234567')
             ->assertDontSee($this->student->email);
@@ -1446,10 +1453,6 @@ class FeedingSpotTest extends TestCase
             ])
             ->assertStatus(403);
 
-        $this->actingAs($this->student, 'sanctum')
-            ->postJson("/api/v1/admin/feeding/spots/{$this->activeSpot->id}/qr")
-            ->assertStatus(403);
-
         // 2. GET /api/v1/admin/feeding/spots memuat spot INACTIVE, sedangkan GET /api/v1/feeding/spots publik tidak
         $adminListResp = $this->actingAs($this->spotAdmin, 'sanctum')
             ->getJson('/api/v1/admin/feeding/spots?per_page=10');
@@ -1723,9 +1726,11 @@ class FeedingSpotTest extends TestCase
             ->assertSee('data-tooltip="Antrean Review"', false)
             ->assertSee('Pengaturan')
             ->assertSee('REF-TEST-REJECT-001')
-            ->assertSee('PHOTO_REUSED')
-            ->assertSee('FIRST_TWO_SUBMISSIONS')
-            ->assertSee('R4_PHOTO_UNIQUE')
+            ->assertSee('Foto Duplikat')
+            ->assertSee('Pengajuan Awal Relawan')
+            ->assertSee('Keaslian Foto')
+            ->assertDontSee('PHOTO_REUSED')
+            ->assertDontSee('R4_PHOTO_UNIQUE')
             ->assertSee('Panel Keputusan Reviewer');
 
         // Admin menolak (REJECTED) pengajuan dari halaman detail antrean
@@ -1864,7 +1869,8 @@ class FeedingSpotTest extends TestCase
             ->assertJsonPath('data.code', 'SPOT-TULT-02')
             ->assertJsonPath('data.name', 'Spot Pakan TULT Timur Baru');
 
-        // 4. Nonaktifkan, aktifkan kembali, dan ganti QR -> semua tercatat di feeding_spot_histories tanpa membocorkan token QR
+        // 4. Nonaktifkan dan aktifkan kembali -> semua tercatat di feeding_spot_histories tanpa membocorkan token QR;
+        // endpoint regenerate QR spot telah dihapus (QR bersifat statis/permanen).
         $this->actingAs($this->spotAdmin, 'sanctum')
             ->patchJson("/api/v1/admin/feeding/spots/{$spotId}", [
                 'status' => 'INACTIVE',
@@ -1876,9 +1882,9 @@ class FeedingSpotTest extends TestCase
                 'status' => 'ACTIVE',
             ])->assertStatus(200);
 
-        $this->actingAs($this->spotAdmin, 'sanctum')
-            ->postJson("/api/v1/admin/feeding/spots/{$spotId}/qr/regenerate")
-            ->assertStatus(200);
+        $regenCheck = $this->actingAs($this->spotAdmin, 'sanctum')
+            ->postJson("/api/v1/admin/feeding/spots/{$spotId}/qr/regenerate");
+        $this->assertContains($regenCheck->getStatusCode(), [404, 405]);
 
         $histories = \App\Modules\FeedingSpot\Models\FeedingSpotHistory::query()
             ->where('spot_id', $spotId)
@@ -1891,15 +1897,14 @@ class FeedingSpotTest extends TestCase
             'MARKED_UNAVAILABLE',
             'DEACTIVATED',
             'REACTIVATED',
-            'QR_REGENERATED',
         ], $histories);
 
-        $qrHistory = \App\Modules\FeedingSpot\Models\FeedingSpotHistory::query()
+        $allChangesJson = \App\Modules\FeedingSpot\Models\FeedingSpotHistory::query()
             ->where('spot_id', $spotId)
-            ->where('action', 'QR_REGENERATED')
-            ->first();
-        $this->assertNotNull($qrHistory);
-        $this->assertStringNotContainsString($tultResp->json('data.qr_token'), json_encode($qrHistory->changes));
+            ->pluck('changes')
+            ->map(fn ($c) => json_encode($c))
+            ->implode(' ');
+        $this->assertStringNotContainsString($tultResp->json('data.qr_token'), $allChangesJson);
 
         // 5. Kode otomatis dapat dipakai di ScanResolver dan tampil di QR sheet
         $resolved = app(\App\Modules\Core\Services\ScanResolver::class)->resolve('SPOT-TULT-02');
@@ -2031,8 +2036,7 @@ class FeedingSpotTest extends TestCase
             ->get("/api/v1/admin/feeding/spots/{$spotId}/qr-sheet");
         $sheetResp->assertStatus(200)
             ->assertSee($spotCode)
-            ->assertSee('Spot Pakan Kantin TULT')
-            ->assertSee($payloadA)
+            ->assertSee('Spot Pakan Kucing Kantin TULT')
             ->assertSee('<svg', false)
             ->assertSee('<path d="M', false);
 
@@ -2074,21 +2078,30 @@ class FeedingSpotTest extends TestCase
         $scanCatResp->assertStatus(422)
             ->assertJsonPath('code', 'QR_WRONG_TYPE');
 
-        // SCENARIO C — Regenerate QR (Token A dicabut -> QR_REVOKED; Token B valid pada Spot ID yang sama)
+        // SCENARIO C — QR Spot bersifat statis (endpoint regenerate dihapus); edit data tidak mengubah QR/kode,
+        // sedangkan data token historis yang REVOKED tetap ditolak dengan QR_REVOKED.
         $regenResp = $this->actingAs($this->spotAdmin, 'sanctum')
             ->postJson("/api/v1/admin/feeding/spots/{$spotId}/qr/regenerate");
-        $regenResp->assertStatus(200)
-            ->assertJsonPath('data.spot_id', $spotId)
-            ->assertJsonPath('data.code', $spotCode);
+        $this->assertContains($regenResp->getStatusCode(), [404, 405]);
 
-        $tokenB = $regenResp->json('data.qr_token');
+        $this->actingAs($this->spotAdmin, 'sanctum')
+            ->patchJson("/api/v1/admin/feeding/spots/{$spotId}", [
+                'name' => 'Spot Pakan Kantin TULT Utama',
+            ])->assertStatus(200)
+            ->assertJsonPath('data.code', $spotCode)
+            ->assertJsonPath('data.qr_token', $tokenA);
+
+        // Uji perilaku historis token REVOKED via service internal
+        $rotatedSpot = app(\App\Modules\FeedingSpot\Services\FeedingSpotManagementService::class)
+            ->regenerateQr(FeedingSpot::findOrFail($spotId), $this->spotAdmin);
+        $tokenB = $rotatedSpot->qr_token;
         $payloadB = "MTP1.S.{$tokenB}";
         $this->assertNotEquals($tokenA, $tokenB);
 
-        // Pastikan data spot tidak berubah akibat regenerate
+        // Pastikan data spot & kode tidak berubah
         $spotAfterRegen = FeedingSpot::find($spotId);
         $this->assertEquals($spotCode, $spotAfterRegen->code);
-        $this->assertEquals('Spot Pakan Kantin TULT', $spotAfterRegen->name);
+        $this->assertEquals('Spot Pakan Kantin TULT Utama', $spotAfterRegen->name);
         $this->assertEquals(-6.9698500, (float) $spotAfterRegen->latitude);
 
         // Scan QR lama (Token A) -> WAJIB ditolak dengan QR_REVOKED
@@ -2348,11 +2361,14 @@ class FeedingSpotTest extends TestCase
     {
         $oldToken = $this->activeSpot->qr_token;
 
-        // Regenerate QR melalui endpoint admin
-        $regenResp = $this->actingAs($this->spotAdmin, 'sanctum')
+        // Endpoint HTTP regenerate QR spot sudah dihapus (404/405); uji perilaku token REVOKED historis via service
+        $regenHttp = $this->actingAs($this->spotAdmin, 'sanctum')
             ->postJson("/api/v1/admin/feeding/spots/{$this->activeSpot->id}/qr/regenerate");
-        $regenResp->assertStatus(200);
-        $newToken = $regenResp->json('data.qr_token');
+        $this->assertContains($regenHttp->getStatusCode(), [404, 405]);
+
+        $rotated = app(\App\Modules\FeedingSpot\Services\FeedingSpotManagementService::class)
+            ->regenerateQr($this->activeSpot, $this->spotAdmin);
+        $newToken = $rotated->qr_token;
 
         // 1. ScanResolver menolak token spot yang dicabut dengan QR_REVOKED (bukan QR_INVALID)
         $resolver = app(\App\Modules\Core\Services\ScanResolver::class);
@@ -2510,9 +2526,10 @@ class FeedingSpotTest extends TestCase
             ->get("/admin/feeding?tab=audit&review_decision=REJECTED&review_spot_id={$spot->id}");
         $auditWebResp->assertStatus(200)
             ->assertSee('REF-M30-HIST')
-            ->assertSee('PHOTO_REUSED')
-            ->assertSee('NOT_ELIGIBLE')
+            ->assertSee('Foto Duplikat')
+            ->assertSee('Tidak Dapat Poin')
             ->assertSee('Lihat Detail')
+            ->assertDontSee('PHOTO_REUSED')
             ->assertDontSee('Riwayat Lokasi Spot (Read-only)')
             ->assertDontSee('089911223344');
 
@@ -2579,15 +2596,20 @@ class FeedingSpotTest extends TestCase
             ->assertSee('REF-RED-FLAG-01')
             ->assertSee('class="row-flagged"', false)
             ->assertSee('Foto Mirip')
-            ->assertSee('Selisih Jam Foto');
+            ->assertSee('Waktu Foto Tidak Cocok');
 
         $detailWeb = $this->actingAs($this->spotAdmin, 'web')
             ->get("/admin/feeding/reviews/{$flaggedAct->id}");
         $detailWeb->assertStatus(200)
             ->assertSee('id="suspiciousReasonBanner"', false)
-            ->assertSee('Alasan Pengajuan Ditandai Merah')
-            ->assertSee('jarak pHash 2/64')
-            ->assertSee('berselisih 45 menit');
+            ->assertSee('Perhatian: Ada Hal Mencurigakan')
+            ->assertSee('Foto Mirip')
+            ->assertSee('Waktu Foto Tidak Cocok')
+            ->assertSee('berselisih 45 menit')
+            ->assertDontSee('pHash')
+            ->assertDontSee('EXIF')
+            ->assertDontSee('PHOTO_SIMILAR')
+            ->assertDontSee('TIME_MISMATCH');
 
         // 3. Reviewer menolak -> relawan mengajukan banding (AFS-12) -> reviewer menyetujui banding -> poin dinamis 5-20 masuk saldo
         $this->actingAs($this->spotAdmin, 'sanctum')

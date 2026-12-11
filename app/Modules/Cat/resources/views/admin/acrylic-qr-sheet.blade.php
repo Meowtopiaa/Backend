@@ -6,7 +6,7 @@
     <title>Cetak Tag Akrilik QR — {{ $singleCat ? ($singleCat->name . ' (' . $singleCat->unique_code . ')') : 'Semua Kucing Aktif' }}</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
     <style>
         @page {
             size: A4 portrait;
@@ -120,16 +120,16 @@
             gap: 8px;
         }
 
-        /* Mode ukuran fisik akrilik kalung kucing: 42mm x 45mm (presisi siap laser-cut) */
+        /* Mode ukuran fisik akrilik kalung kucing: 44mm x 43mm (proporsional 440x430) */
         .scale-actual .tag-svg-box {
-            width: 42mm;
-            height: 45.15mm;
+            width: 44mm;
+            height: 43mm;
         }
 
         /* Mode pratinjau besar: nyaman diperiksa di layar atau cetak stiker demonstrasi */
         .scale-large .tag-svg-box {
-            width: 78mm;
-            height: 83.85mm;
+            width: 82mm;
+            height: 80.14mm;
         }
 
         .tag-svg-box svg {
@@ -173,9 +173,8 @@
         </div>
         <div class="toolbar-group">
             @if($singleCat)
-                <a href="/admin/cats/{{ $singleCat->id }}/qr-download?format=acrylic_front" class="btn">Unduh SVG Depan</a>
-                <a href="/admin/cats/{{ $singleCat->id }}/qr-download?format=acrylic_back" class="btn">Unduh SVG Belakang</a>
-                <a href="/admin/cats/{{ $singleCat->id }}/qr-download?format=png" class="btn">Unduh QR PNG</a>
+                <a href="/admin/cats/{{ $singleCat->id }}/qr-download?format=acrylic_pdf" download class="btn">Unduh PDF</a>
+                <a href="/admin/cats/{{ $singleCat->id }}/qr-download?format=png" download class="btn">Unduh QR (PNG)</a>
             @endif
             <button type="button" class="btn btn-primary" onclick="window.print()">Cetak Lembar Akrilik</button>
         </div>

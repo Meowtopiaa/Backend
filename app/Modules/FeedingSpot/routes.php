@@ -57,8 +57,6 @@ Route::prefix('admin/feeding')->middleware('auth:sanctum')->group(function () {
         Route::get('/spots/{id}', [AdminFeedingSpotController::class, 'showSpot']);
         Route::post('/spots', [AdminFeedingSpotController::class, 'storeSpot']);
         Route::patch('/spots/{id}', [AdminFeedingSpotController::class, 'updateSpot']);
-        Route::post('/spots/{id}/qr', [AdminFeedingSpotController::class, 'regenerateQr']);
-        Route::post('/spots/{id}/qr/regenerate', [AdminFeedingSpotController::class, 'regenerateQr']);
         Route::get('/spots/{id}/qr-sheet', [AdminFeedingSpotController::class, 'printQrSheet'])->name('admin.feeding.spots.qr-sheet');
         Route::get('/spots/{id}/qr-download', [AdminFeedingSpotController::class, 'downloadSpotQr'])->name('admin.feeding.spots.qr-download');
         Route::get('/spots/{id}/cats', [AdminFeedingSpotController::class, 'getSpotCats']);

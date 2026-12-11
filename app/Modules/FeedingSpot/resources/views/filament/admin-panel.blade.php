@@ -312,6 +312,214 @@
             display: block;
         }
 
+        /* Modal Preview Poster QR Spot (Pure white body, paw accents on orange header only, plain manual code, viewfinder QR) */
+        .modal-box.modal-spot-qr { max-width: 820px; }
+        .spot-poster-preview {
+            background: #FFFFFF;
+            border: 1.5px solid #E6DFD6;
+            border-radius: 18px;
+            overflow: hidden;
+            box-shadow: 0 12px 28px rgba(28, 25, 23, 0.09);
+        }
+        .spot-poster-head {
+            background: #EA580C;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='360' height='80' viewBox='0 0 360 80'%3E%3Cg fill='%23FFFFFF' fill-opacity='0.14'%3E%3Cg transform='translate(38,56) rotate(-18) scale(0.9)'%3E%3Cpath d='M0 -5 C7.5 -5 11.5 1 10.5 6.5 C9.6 10.8 5.4 11.6 0 9.8 C-5.4 11.6 -9.6 10.8 -10.5 6.5 C-11.5 1 -7.5 -5 0 -5 Z'/%3E%3Cellipse cx='-11.2' cy='-8.2' rx='3.6' ry='4.8'/%3E%3Cellipse cx='-4' cy='-13.2' rx='3.8' ry='5.1'/%3E%3Cellipse cx='4' cy='-13.2' rx='3.8' ry='5.1'/%3E%3Cellipse cx='11.2' cy='-8.2' rx='3.6' ry='4.8'/%3E%3C/g%3E%3Cg transform='translate(106,24) rotate(22) scale(1.05)'%3E%3Cpath d='M0 -5 C7.5 -5 11.5 1 10.5 6.5 C9.6 10.8 5.4 11.6 0 9.8 C-5.4 11.6 -9.6 10.8 -10.5 6.5 C-11.5 1 -7.5 -5 0 -5 Z'/%3E%3Cellipse cx='-11.2' cy='-8.2' rx='3.6' ry='4.8'/%3E%3Cellipse cx='-4' cy='-13.2' rx='3.8' ry='5.1'/%3E%3Cellipse cx='4' cy='-13.2' rx='3.8' ry='5.1'/%3E%3Cellipse cx='11.2' cy='-8.2' rx='3.6' ry='4.8'/%3E%3C/g%3E%3Cg transform='translate(178,52) rotate(-24) scale(1.18)'%3E%3Cpath d='M0 -5 C7.5 -5 11.5 1 10.5 6.5 C9.6 10.8 5.4 11.6 0 9.8 C-5.4 11.6 -9.6 10.8 -10.5 6.5 C-11.5 1 -7.5 -5 0 -5 Z'/%3E%3Cellipse cx='-11.2' cy='-8.2' rx='3.6' ry='4.8'/%3E%3Cellipse cx='-4' cy='-13.2' rx='3.8' ry='5.1'/%3E%3Cellipse cx='4' cy='-13.2' rx='3.8' ry='5.1'/%3E%3Cellipse cx='11.2' cy='-8.2' rx='3.6' ry='4.8'/%3E%3C/g%3E%3Cg transform='translate(248,24) rotate(16) scale(1.02)'%3E%3Cpath d='M0 -5 C7.5 -5 11.5 1 10.5 6.5 C9.6 10.8 5.4 11.6 0 9.8 C-5.4 11.6 -9.6 10.8 -10.5 6.5 C-11.5 1 -7.5 -5 0 -5 Z'/%3E%3Cellipse cx='-11.2' cy='-8.2' rx='3.6' ry='4.8'/%3E%3Cellipse cx='-4' cy='-13.2' rx='3.8' ry='5.1'/%3E%3Cellipse cx='4' cy='-13.2' rx='3.8' ry='5.1'/%3E%3Cellipse cx='11.2' cy='-8.2' rx='3.6' ry='4.8'/%3E%3C/g%3E%3Cg transform='translate(314,54) rotate(-14) scale(1.25)'%3E%3Cpath d='M0 -5 C7.5 -5 11.5 1 10.5 6.5 C9.6 10.8 5.4 11.6 0 9.8 C-5.4 11.6 -9.6 10.8 -10.5 6.5 C-11.5 1 -7.5 -5 0 -5 Z'/%3E%3Cellipse cx='-11.2' cy='-8.2' rx='3.6' ry='4.8'/%3E%3Cellipse cx='-4' cy='-13.2' rx='3.8' ry='5.1'/%3E%3Cellipse cx='4' cy='-13.2' rx='3.8' ry='5.1'/%3E%3Cellipse cx='11.2' cy='-8.2' rx='3.6' ry='4.8'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E");
+            background-repeat: no-repeat;
+            background-position: right center;
+            padding: 15px 22px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+        }
+        .spot-poster-brand {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+        .spot-poster-logo {
+            width: 44px;
+            height: 44px;
+            border-radius: 11px;
+            overflow: hidden;
+            background: #FFFFFF;
+            border: 2px solid #FFFFFF;
+            flex-shrink: 0;
+        }
+        .spot-poster-logo img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            transform: scale(1.30);
+            display: block;
+        }
+        .spot-poster-title {
+            font-size: 18px;
+            font-weight: 800;
+            color: #FFFFFF;
+            line-height: 1.1;
+            letter-spacing: -0.02em;
+        }
+        .spot-poster-sub {
+            font-size: 10px;
+            font-weight: 700;
+            color: #FFEDD5;
+            letter-spacing: 0.08em;
+            margin-top: 2px;
+        }
+        .spot-poster-body {
+            display: grid;
+            grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+            gap: 26px;
+            padding: 24px 26px 26px 26px;
+            align-items: center;
+        }
+        .spot-poster-name {
+            font-size: 22px;
+            font-weight: 800;
+            color: #1C1917;
+            letter-spacing: -0.02em;
+            line-height: 1.2;
+        }
+        .spot-poster-loc {
+            font-size: 12.5px;
+            font-weight: 600;
+            color: #78716C;
+            margin-top: 4px;
+        }
+        .spot-poster-divider {
+            height: 1px;
+            background: #EADFD2;
+            margin: 14px 0;
+        }
+        .spot-poster-steps-title {
+            font-size: 10.5px;
+            font-weight: 800;
+            color: #EA580C;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+            margin-bottom: 10px;
+        }
+        .spot-poster-steps {
+            list-style: none;
+            margin: 0;
+            padding: 0;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+        .spot-poster-steps li {
+            display: flex;
+            align-items: flex-start;
+            gap: 10px;
+        }
+        .spot-poster-num {
+            width: 24px;
+            height: 24px;
+            border-radius: 999px;
+            background: #EA580C;
+            color: #FFFFFF;
+            font-size: 12px;
+            font-weight: 800;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+            margin-top: 1px;
+        }
+        .spot-poster-step-t { font-size: 13px; font-weight: 700; color: #1C1917; line-height: 1.25; }
+        .spot-poster-step-d { font-size: 11.5px; color: #57534E; margin-top: 1px; line-height: 1.35; }
+        .spot-poster-manual {
+            margin-top: 16px;
+            padding-top: 14px;
+            border-top: 1px solid #EAE4DC;
+        }
+        .spot-poster-manual-label {
+            font-size: 9.5px;
+            font-weight: 800;
+            color: #78716C;
+            letter-spacing: 0.06em;
+            text-transform: uppercase;
+        }
+        .spot-poster-manual-val {
+            font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+            font-size: 19px;
+            font-weight: 800;
+            color: #1C1917;
+            letter-spacing: 0.04em;
+            margin-top: 2px;
+        }
+        .spot-poster-qr-col {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            text-align: center;
+        }
+        .spot-poster-scan-label {
+            font-size: 11.5px;
+            font-weight: 800;
+            color: #EA580C;
+            letter-spacing: 0.09em;
+            margin-bottom: 6px;
+        }
+        .spot-poster-qr-frame {
+            position: relative;
+            padding: 10px;
+            background: #FFFFFF;
+            border-radius: 12px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .spot-poster-qr-frame .vf {
+            position: absolute;
+            width: 24px;
+            height: 24px;
+            border-color: #EA580C;
+            border-style: solid;
+            pointer-events: none;
+        }
+        .spot-poster-qr-frame .vf-tl { top: -2px; left: -2px; border-width: 3.5px 0 0 3.5px; border-top-left-radius: 10px; }
+        .spot-poster-qr-frame .vf-tr { top: -2px; right: -2px; border-width: 3.5px 3.5px 0 0; border-top-right-radius: 10px; }
+        .spot-poster-qr-frame .vf-bl { bottom: -2px; left: -2px; border-width: 0 0 3.5px 3.5px; border-bottom-left-radius: 10px; }
+        .spot-poster-qr-frame .vf-br { bottom: -2px; right: -2px; border-width: 0 3.5px 3.5px 0; border-bottom-right-radius: 10px; }
+        .spot-poster-qr-slot svg {
+            width: 196px;
+            height: 196px;
+            display: block;
+        }
+        .spot-poster-qr-cap {
+            margin-top: 10px;
+            font-size: 11px;
+            font-weight: 600;
+            color: #78716C;
+        }
+        .spot-poster-stores {
+            margin-top: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+        .store-badge-chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+            padding: 6px 10px;
+            border-radius: 8px;
+            background: #FAF9F7;
+            border: 1px solid #E2DBD2;
+            color: #111827;
+            text-align: left;
+            line-height: 1.1;
+        }
+        .store-badge-sub { display: block; font-size: 7.5px; font-weight: 600; color: #57534E; }
+        .store-badge-main { display: block; font-size: 12px; font-weight: 700; color: #111827; letter-spacing: -0.02em; }
+        @media (max-width: 720px) {
+            .spot-poster-body { grid-template-columns: 1fr; }
+        }
+
         .detail-spot-head {
             display: flex;
             align-items: center;
@@ -369,17 +577,7 @@
         <main class="page-content">
             @if(request()->filled('notice'))
                 <div class="alert alert-success" id="noticeBanner">
-                    <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
-                        <span>{{ request()->query('notice') }}</span>
-                        @if(request()->filled('regenerated_spot'))
-                            <a href="/admin/feeding/spots/{{ request()->query('regenerated_spot') }}/qr-download?format=pdf" download class="btn btn-primary btn-sm">
-                                Unduh QR Baru (PDF)
-                            </a>
-                            <a href="/admin/feeding/spots/{{ request()->query('regenerated_spot') }}/qr-download?format=png" download class="btn btn-neutral btn-sm">
-                                Unduh QR (PNG)
-                            </a>
-                        @endif
-                    </div>
+                    <span>{{ request()->query('notice') }}</span>
                     <button type="button" class="alert-close" onclick="this.closest('.alert').remove()" title="Tutup" aria-label="Tutup">&times;</button>
                 </div>
             @endif
@@ -588,9 +786,9 @@
                                                     <button type="button" class="icon-btn icon-btn-edit" title="Edit spot" aria-label="Edit {{ $spot['code'] }}" onclick='openEditSpotModal(@json($spot))'>
                                                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/><path d="m15 5 4 4"/></svg>
                                                     </button>
-                                                    <a href="/admin/feeding/spots/{{ $spot['id'] }}/qr-download?format=pdf" download class="icon-btn icon-btn-qr" title="Unduh QR Spot (PDF Landscape)" aria-label="Unduh PDF QR {{ $spot['code'] }}">
+                                                    <button type="button" class="icon-btn icon-btn-qr" title="Pratinjau QR Spot" aria-label="Pratinjau QR {{ $spot['code'] }}" onclick='openSpotQrModal(@json($spot))'>
                                                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="5" height="5" x="3" y="3" rx="1"/><rect width="5" height="5" x="16" y="3" rx="1"/><rect width="5" height="5" x="3" y="16" rx="1"/><path d="M21 16h-3a2 2 0 0 0-2 2v3"/><path d="M21 21v.01"/><path d="M12 7v3a2 2 0 0 1-2 2H7"/><path d="M3 12h.01"/><path d="M12 3h.01"/><path d="M12 16v.01"/><path d="M16 12h1"/><path d="M21 12v.01"/><path d="M12 21v-1"/></svg>
-                                                    </a>
+                                                    </button>
                                                     @if($spot['status'] !== 'INACTIVE')
                                                         <form method="POST" action="/admin/feeding/spots/{{ $spot['id'] }}/update" onsubmit="return confirm('Nonaktifkan spot {{ $spot['code'] }}?');" style="display:inline;">
                                                             @csrf
@@ -650,6 +848,11 @@
                             @endif
                         </div>
                         @endif
+
+                        @foreach(($spotQrPreviewMap ?? []) as $spotId => $qrData)
+                            <template id="spot-qr-svg-{{ $spotId }}">{!! $qrData['qr_svg'] !!}</template>
+                            <div id="spot-qr-meta-{{ $spotId }}" data-location="{{ $qrData['location_name'] }}" style="display:none;"></div>
+                        @endforeach
                     </div>
                 </div>
             </section>
@@ -661,8 +864,8 @@
                 $suspiciousFlagMap = [
                     'PHOTO_REUSED' => 'Foto Duplikat',
                     'PHOTO_SIMILAR' => 'Foto Mirip',
-                    'TIME_MISMATCH' => 'Selisih Jam Foto',
-                    'HIGH_DAILY_FREQUENCY' => 'Frekuensi Tinggi',
+                    'TIME_MISMATCH' => 'Waktu Foto Tidak Cocok',
+                    'HIGH_DAILY_FREQUENCY' => 'Pengajuan Terlalu Sering',
                 ];
             @endphp
             <section id="tabSection-reviews" class="tab-section {{ $activeTab === 'reviews' ? 'active' : '' }}">
@@ -892,18 +1095,39 @@
                                             <div style="font-size:12px; color: var(--text-muted); margin-top: 2px;">{{ $review->activity?->user?->name ?? 'Relawan' }}</div>
                                         </td>
                                         <td>
+                                            @php
+                                                $auditFlagLabels = [
+                                                    'PHOTO_REUSED' => 'Foto Duplikat',
+                                                    'PHOTO_SIMILAR' => 'Foto Mirip',
+                                                    'TIME_MISMATCH' => 'Waktu Foto Tidak Cocok',
+                                                    'HIGH_DAILY_FREQUENCY' => 'Pengajuan Terlalu Sering',
+                                                    'USER_APPEAL' => 'Banding Relawan',
+                                                    'FIRST_TWO_SUBMISSIONS' => 'Pengajuan Awal Relawan',
+                                                    'NEW_USER_SAMPLE' => 'Akun Relawan Baru',
+                                                    'RANDOM_SAMPLE' => 'Pemeriksaan Berkala',
+                                                    'NIGHT_FEEDING' => 'Pemberian Malam Hari',
+                                                    'RAPID_RESUBMISSION' => 'Jeda Pengajuan Terlalu Dekat',
+                                                ];
+                                                $auditRewardLabels = [
+                                                    'PENDING' => 'Menunggu',
+                                                    'GRANTED' => 'Poin Diberikan',
+                                                    'NOT_ELIGIBLE' => 'Tidak Dapat Poin',
+                                                    'REVERSED' => 'Poin Dibatalkan',
+                                                ];
+                                                $rwStatus = $review->activity?->reward_status ?? '';
+                                            @endphp
                                             <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
                                                 @if($review->decision === 'REJECTED')
                                                     <span class="status-label status-rejected">Ditolak</span>
                                                 @else
                                                     <span class="status-label status-active">Disetujui</span>
                                                 @endif
-                                                <span style="font-size: 11.5px; color: var(--text-muted);">{{ $review->activity?->reward_status ?? '-' }}</span>
+                                                <span style="font-size: 11.5px; color: var(--text-muted);">{{ $auditRewardLabels[$rwStatus] ?? ($rwStatus ?: '-') }}</span>
                                             </div>
                                             @if(!empty($review->activity?->flags))
                                                 <div style="margin-top: 5px; display: flex; flex-wrap: wrap; gap: 4px;">
                                                     @foreach($review->activity->flags as $fl)
-                                                        <span class="status-label status-temp" style="font-size: 10.5px;">{{ $fl }}</span>
+                                                        <span class="status-label status-temp" style="font-size: 10.5px;">{{ $auditFlagLabels[$fl] ?? ucwords(strtolower(str_replace('_', ' ', (string) $fl))) }}</span>
                                                     @endforeach
                                                 </div>
                                             @endif
@@ -1185,15 +1409,119 @@
                     </div>
                 </div>
             </div>
-            <div class="modal-footer" style="justify-content: space-between;">
-                <form method="POST" action="#" id="detailRegenQrForm" onsubmit="return confirm('Ganti QR Code spot ini? QR Code sebelumnya akan dinonaktifkan.');" style="display:inline;">
-                    @csrf
-                    <button type="submit" class="btn btn-danger btn-sm">Ganti QR</button>
-                </form>
-                <div class="row-actions">
-                    <a href="#" id="detailDownloadQrBtn" download class="btn btn-neutral btn-sm">Unduh PNG</a>
-                    <a href="#" id="detailPrintQrBtn" download class="btn btn-primary btn-sm">Cetak QR (PDF)</a>
+            <div class="modal-footer" style="justify-content: flex-end; gap: 8px;">
+                <button type="button" class="btn btn-neutral btn-sm" onclick="closeDetailSpotModal()">Tutup</button>
+                <button type="button" class="btn btn-neutral btn-sm" id="detailPreviewQrBtn" onclick="openQrFromDetailSpot()">Pratinjau QR</button>
+                <a href="#" id="detailPrintQrBtn" download class="btn btn-primary btn-sm">Unduh PDF</a>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL PRATINJAU POSTER QR SPOT -->
+    <div class="modal-backdrop" id="spotQrModal" role="dialog" aria-modal="true" aria-labelledby="spotQrModalTitle">
+        <div class="modal-box modal-spot-qr">
+            <div class="modal-header">
+                <h2 class="modal-title" id="spotQrModalTitle">Poster QR Feeding Spot</h2>
+                <button type="button" class="btn-icon-close" onclick="closeSpotQrModal()" aria-label="Tutup">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+                </button>
+            </div>
+            <div class="modal-body" style="background: #F4EDE4; padding: 20px;">
+                <div class="spot-poster-preview">
+                    <div class="spot-poster-head">
+                        <div class="spot-poster-brand">
+                            <div class="spot-poster-logo">
+                                <img src="/api/v1/feeding/assets/logo.jpg" alt="Logo Meowtopia">
+                            </div>
+                            <div>
+                                <div class="spot-poster-title">MEOWTOPIA</div>
+                                <div class="spot-poster-sub">TITIK PAKAN RESMI KAMPUS</div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="spot-poster-body">
+                        <div>
+                            <div class="spot-poster-name" id="spotQrName">-</div>
+                            <div class="spot-poster-loc" id="spotQrLocation">Area Kampus</div>
+                            <div class="spot-poster-divider"></div>
+                            <div class="spot-poster-steps-title">Cara Memberi Pakan</div>
+                            <ol class="spot-poster-steps">
+                                <li>
+                                    <span class="spot-poster-num">1</span>
+                                    <div>
+                                        <div class="spot-poster-step-t">Buka aplikasi Meowtopia</div>
+                                        <div class="spot-poster-step-d">Pilih menu Pindai QR di halaman utama.</div>
+                                    </div>
+                                </li>
+                                <li>
+                                    <span class="spot-poster-num">2</span>
+                                    <div>
+                                        <div class="spot-poster-step-t">Pindai QR di samping</div>
+                                        <div class="spot-poster-step-d">Atau ketik kode manual di bawah.</div>
+                                    </div>
+                                </li>
+                                <li>
+                                    <span class="spot-poster-num">3</span>
+                                    <div>
+                                        <div class="spot-poster-step-t">Beri makan &amp; foto buktinya</div>
+                                        <div class="spot-poster-step-d">Ambil foto pakan langsung dari kamera aplikasi.</div>
+                                    </div>
+                                </li>
+                                <li>
+                                    <span class="spot-poster-num">4</span>
+                                    <div>
+                                        <div class="spot-poster-step-t">Dapatkan poin &amp; tukar hadiah</div>
+                                        <div class="spot-poster-step-d">Kumpulkan poin untuk ditukar berbagai hadiah menarik.</div>
+                                    </div>
+                                </li>
+                            </ol>
+                            <div class="spot-poster-manual">
+                                <div class="spot-poster-manual-label">Kode Manual Spot</div>
+                                <div class="spot-poster-manual-val" id="spotQrManualCode">-</div>
+                            </div>
+                        </div>
+                        <div class="spot-poster-qr-col">
+                            <div class="spot-poster-scan-label">PINDAI DI SINI</div>
+                            <div class="spot-poster-qr-frame">
+                                <span class="vf vf-tl"></span>
+                                <span class="vf vf-tr"></span>
+                                <span class="vf vf-bl"></span>
+                                <span class="vf vf-br"></span>
+                                <div class="spot-poster-qr-slot" id="spotQrSvgSlot"></div>
+                            </div>
+                            <div class="spot-poster-qr-cap">Arahkan kamera aplikasi Meowtopia</div>
+                            <div class="spot-poster-stores">
+                                <span class="store-badge-chip">
+                                    <svg width="18" height="20" viewBox="0 0 25 27" aria-hidden="true">
+                                        <path d="M1.4,2.0 C1.0,2.5 0.8,3.2 0.8,4.0 L0.8,23.0 C0.8,23.8 1.0,24.5 1.4,25.0 L13.4,13.5 Z" fill="#00C3FF"/>
+                                        <path d="M1.4,2.0 L13.4,13.5 L18.0,9.0 L3.5,0.9 C2.6,0.4 1.8,0.9 1.4,2.0 Z" fill="#32BB71"/>
+                                        <path d="M1.4,25.0 C1.8,26.1 2.6,26.6 3.5,26.1 L18.0,18.0 L13.4,13.5 Z" fill="#F14336"/>
+                                        <path d="M18.0,9.0 L13.4,13.5 L18.0,18.0 L23.0,15.2 C24.3,14.5 24.3,12.5 23.0,11.8 Z" fill="#FFC800"/>
+                                    </svg>
+                                    <span>
+                                        <span class="store-badge-sub">GET IT ON</span>
+                                        <span class="store-badge-main">Google Play</span>
+                                    </span>
+                                </span>
+                                <span class="store-badge-chip">
+                                    <svg width="17" height="20" viewBox="0 0 20 22" fill="#111827" aria-hidden="true">
+                                        <path d="M12.6 2.2 C13.5 1.1 14.1 0 13.9 0 C12.8 0.1 11.4 0.8 10.6 1.8 C9.9 2.6 9.3 3.9 9.5 5.1 C10.7 5.2 11.9 4.5 12.6 3.5 Z"/>
+                                        <path d="M16.4 12.6 C16.4 10.2 18.4 9.0 18.5 8.9 C17.4 7.2 15.6 7.0 15.0 6.9 C13.5 6.8 12.1 7.8 11.4 7.8 C10.6 7.8 9.5 6.9 8.3 7.0 C6.7 7.0 5.3 7.9 4.5 9.3 C2.8 12.2 4.1 16.5 5.7 18.8 C6.5 20.0 7.4 21.3 8.7 21.2 C9.9 21.2 10.4 20.4 11.9 20.4 C13.3 20.4 13.8 21.2 15.1 21.2 C16.4 21.2 17.2 20.0 18.0 18.9 C18.9 17.5 19.3 16.2 19.3 16.1 C19.3 16.1 16.4 15.0 16.4 12.6 Z"/>
+                                    </svg>
+                                    <span>
+                                        <span class="store-badge-sub">Download on the</span>
+                                        <span class="store-badge-main">App Store</span>
+                                    </span>
+                                </span>
+                            </div>
+                        </div>
+                    </div>
                 </div>
+            </div>
+            <div class="modal-footer" style="justify-content: flex-end; gap: 8px; flex-wrap: wrap;">
+                <a href="#" id="spotQrDownloadPng" download class="btn btn-neutral btn-sm">Unduh QR (PNG)</a>
+                <a href="#" id="spotQrPrintSheet" target="_blank" class="btn btn-neutral btn-sm">Halaman Cetak</a>
+                <a href="#" id="spotQrDownloadPdf" download class="btn btn-primary btn-sm">Unduh PDF</a>
             </div>
         </div>
     </div>
@@ -1831,13 +2159,14 @@
                 .replace(/"/g, '&quot;');
         }
 
+        let currentDetailSpotObj = null;
+
         function openDetailSpotModal(spot) {
+            currentDetailSpotObj = spot;
             document.getElementById('detailModalTitle').textContent = 'Detail Feeding Spot';
             document.getElementById('detailSpotName').textContent = spot.name || '-';
             document.getElementById('detailSpotCode').textContent = spot.code || '-';
-            document.getElementById('detailDownloadQrBtn').href = `/admin/feeding/spots/${spot.id}/qr-download?format=png`;
             document.getElementById('detailPrintQrBtn').href = `/admin/feeding/spots/${spot.id}/qr-download?format=pdf`;
-            document.getElementById('detailRegenQrForm').action = `/admin/feeding/spots/${spot.id}/qr`;
 
             const pill = document.getElementById('detailSpotStatusPill');
             if (spot.status === 'ACTIVE') {
@@ -1906,11 +2235,60 @@
             }
         }
 
+        function openQrFromDetailSpot() {
+            if (!currentDetailSpotObj) return;
+            const spot = currentDetailSpotObj;
+            closeDetailSpotModal();
+            openSpotQrModal(spot);
+        }
+
+        function openSpotQrModal(spot) {
+            if (!spot || !spot.id) return;
+            const svgTpl = document.getElementById('spot-qr-svg-' + spot.id);
+            const metaEl = document.getElementById('spot-qr-meta-' + spot.id);
+            const areaInfo = identifyCampusArea(parseFloat(spot.latitude), parseFloat(spot.longitude), spot.code);
+            const rawLoc = (metaEl && metaEl.dataset.location) || spot.location_name || areaInfo.name || '';
+            const cleanLoc = String(rawLoc).replace(/\s*[-·|]\s*Telkom University.*$/i, '').trim();
+            const rawNameStr = String(spot.name || '-').trim();
+            const spotNameStr = /^Spot Pakan(?!\s+Kucing\b)\s+/i.test(rawNameStr)
+                ? rawNameStr.replace(/^Spot Pakan\s+/i, 'Spot Pakan Kucing ')
+                : rawNameStr;
+            const showLoc = cleanLoc !== ''
+                && cleanLoc.toLowerCase() !== 'telkom university'
+                && cleanLoc.toLowerCase() !== 'area kampus'
+                && !spotNameStr.toLowerCase().includes(cleanLoc.toLowerCase());
+
+            document.getElementById('spotQrModalTitle').textContent = 'Poster QR — ' + (spot.name || spot.code);
+            document.getElementById('spotQrName').textContent = spotNameStr;
+            const locEl = document.getElementById('spotQrLocation');
+            locEl.textContent = showLoc ? cleanLoc : '';
+            locEl.style.display = showLoc ? 'block' : 'none';
+            document.getElementById('spotQrManualCode').textContent = spot.code || '-';
+            document.getElementById('spotQrSvgSlot').innerHTML = svgTpl
+                ? svgTpl.innerHTML
+                : `<img src="/admin/feeding/spots/${encodeURIComponent(spot.id)}/qr-download?format=png" alt="QR Spot" style="width:214px;height:214px;display:block;">`;
+
+            document.getElementById('spotQrDownloadPng').href = `/admin/feeding/spots/${spot.id}/qr-download?format=png`;
+            document.getElementById('spotQrPrintSheet').href = `/admin/feeding/spots/${spot.id}/qr-sheet`;
+            document.getElementById('spotQrDownloadPdf').href = `/admin/feeding/spots/${spot.id}/qr-download?format=pdf`;
+
+            document.getElementById('spotQrModal').classList.add('open');
+            document.body.style.overflow = 'hidden';
+        }
+
+        function closeSpotQrModal() {
+            document.getElementById('spotQrModal').classList.remove('open');
+            if (!document.querySelector('.modal-backdrop.open')) {
+                document.body.style.overflow = '';
+            }
+        }
+
         document.addEventListener('keydown', function (e) {
             if (e.key === 'Escape') {
                 closeAllDropdowns();
                 closeSpotModal();
                 closeDetailSpotModal();
+                closeSpotQrModal();
             }
         });
 
@@ -1919,6 +2297,7 @@
                 if (e.target === backdrop) {
                     closeSpotModal();
                     closeDetailSpotModal();
+                    closeSpotQrModal();
                 }
             });
         });
