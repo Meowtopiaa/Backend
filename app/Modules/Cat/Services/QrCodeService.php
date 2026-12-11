@@ -9,41 +9,70 @@ use Illuminate\Support\Str;
 class QrCodeService
 {
     /**
-     * Exact cat-head clear acrylic outer contour (400 x 430 coordinate space).
+     * Canvas dimensions (440 x 430) for the wider chubby-oval cat-head collar tag.
      */
-    private const ACRYLIC_OUTER_CUT_PATH = 'M 164 68 C 164 34 176 14 200 14 C 224 14 236 34 236 68 C 266 70 292 48 320 52 C 348 56 364 88 360 140 C 382 178 390 226 382 276 C 368 356 296 410 200 410 C 104 410 32 356 18 276 C 10 226 18 178 40 140 C 36 88 52 56 80 52 C 108 48 134 70 164 68 Z';
+    private const CANVAS_W = 440.0;
+    private const CANVAS_H = 430.0;
 
     /**
-     * Printed inner enamel face inset inside the clear acrylic border.
+     * Clear acrylic outer contour with keyring tab & subtle ear-to-cheek notch.
+     * ONLY rendered on web preview (`includeAcrylic = true`).
      */
-    private const ACRYLIC_INNER_BODY_PATH = 'M 162 84 C 186 78 214 78 238 84 C 268 84 292 62 316 66 C 338 70 350 96 346 146 C 368 182 374 226 368 270 C 354 342 288 394 200 394 C 112 394 46 342 32 270 C 26 226 32 182 54 146 C 50 96 62 70 84 66 C 108 62 132 84 162 84 Z';
+    private const ACRYLIC_OUTER_CUT_PATH = 'M 184 82 C 184 40 196 18 220 18 C 244 18 256 40 256 82 C 266 86 274 86 284 82 C 316 58 344 46 368 54 C 398 63 406 108 394 156 C 424 190 436 240 426 292 C 410 368 332 412 220 412 C 108 412 30 368 14 292 C 4 240 16 190 46 156 C 34 108 42 63 72 54 C 96 46 124 58 156 82 C 166 86 174 86 184 82 Z';
 
     /**
-     * Calico orange patches & ear paths shared identically between SVG and Landscape PDF.
+     * Pure cat-head printed artwork face contour (wide chubby oval ~1.20:1 matching reference photo).
+     * Used directly WITHOUT acrylic border on SVG downloads & PDF export.
      */
-    private const PATCH_TOP_LEFT_MAIN = 'M 20 60 L 188 60 C 182 88 156 132 114 166 C 82 192 50 206 20 212 Z';
-    private const PATCH_TOP_LEFT_HIGHLIGHT = 'M 20 60 L 138 60 C 122 92 94 128 58 156 C 42 168 28 176 20 180 Z';
-    private const PATCH_BOTTOM_LEFT_MAIN = 'M 20 278 C 68 288 112 318 148 358 C 168 380 186 392 206 404 L 20 404 Z';
-    private const PATCH_BOTTOM_LEFT_LIGHT = 'M 20 306 C 60 316 98 340 128 372 C 144 388 160 396 178 404 L 20 404 Z';
-    private const PATCH_BOTTOM_RIGHT_MAIN = 'M 382 288 C 344 306 308 334 272 364 C 252 380 234 394 216 404 L 382 404 Z';
-    private const PATCH_BOTTOM_RIGHT_LIGHT = 'M 382 314 C 350 328 320 350 288 376 C 272 388 258 396 242 404 L 382 404 Z';
+    private const ACRYLIC_INNER_BODY_PATH = 'M 164 102 C 198 92 242 92 276 102 C 306 78 336 62 358 69 C 384 77 388 118 376 160 C 408 192 420 238 410 288 C 396 356 322 394 220 394 C 118 394 44 356 30 288 C 20 238 32 192 64 160 C 52 118 56 77 82 69 C 104 62 134 78 164 102 Z';
 
-    private const EAR_LEFT_WHITE = 'M 62 158 C 56 154 56 146 58 138 L 72 90 C 76 78 88 76 98 82 L 136 108 C 144 114 142 124 134 128 L 70 158 Z';
-    private const EAR_LEFT_PINK = 'M 74 146 L 84 104 C 86 96 94 96 100 100 L 122 116 C 126 119 126 124 120 128 L 78 148 Z';
-    private const EAR_RIGHT_WHITE = 'M 338 158 C 344 154 344 146 342 138 L 328 90 C 324 78 312 76 302 82 L 264 108 C 256 114 258 124 266 128 L 330 158 Z';
-    private const EAR_RIGHT_PINK = 'M 326 146 L 316 104 C 314 96 306 96 300 100 L 278 116 C 274 119 274 124 280 128 L 322 148 Z';
+    /**
+     * Tight pure artwork viewBox bounds (x=20..420, y=62..400 -> 400 x 338, wide ~1.18:1 oval).
+     */
+    private const PURE_MIN_X = 20.0;
+    private const PURE_MIN_Y = 62.0;
+    private const PURE_WIDTH = 400.0;
+    private const PURE_HEIGHT = 338.0;
 
-    private const WHISKER_L1 = 'M 64 230 Q 84 235 102 242';
-    private const WHISKER_L2 = 'M 62 268 Q 82 260 102 258';
-    private const WHISKER_R1 = 'M 336 230 Q 316 235 298 242';
-    private const WHISKER_R2 = 'M 338 268 Q 318 260 298 258';
+    /**
+     * Calico orange patches & ear paths matching the reference collar tag photo.
+     */
+    private const PATCH_TOP_LEFT_MAIN = 'M 14 58 L 204 58 C 192 98 160 134 118 164 C 84 188 50 200 14 204 Z';
+    private const PATCH_TOP_LEFT_HIGHLIGHT = 'M 14 58 L 164 58 C 152 92 126 122 90 148 C 62 168 38 178 14 182 Z';
+
+    // Front face: one continuous smooth calico bottom sweep (matching Front reference photo)
+    private const PATCH_BOTTOM_FRONT_MAIN = 'M 14 300 C 72 302 118 328 156 358 C 190 376 236 376 284 368 C 334 358 378 330 426 302 L 426 404 L 14 404 Z';
+    private const PATCH_BOTTOM_FRONT_LIGHT = 'M 14 300 C 68 306 112 334 148 364 C 170 382 192 394 214 404 L 14 404 Z';
+
+    // Back face: separated lower-left & sweeping lower-right waves leaving generous clean cream space under badges
+    private const PATCH_BOTTOM_BACK_LEFT_MAIN = 'M 14 334 C 66 340 112 356 150 382 C 166 392 178 398 188 404 L 14 404 Z';
+    private const PATCH_BOTTOM_BACK_LEFT_LIGHT = 'M 14 352 C 58 358 98 370 132 392 C 146 398 160 402 172 404 L 14 404 Z';
+    private const PATCH_BOTTOM_BACK_RIGHT_MAIN = 'M 426 290 C 400 316 374 346 340 372 C 310 392 282 398 260 404 L 426 404 Z';
+    private const PATCH_BOTTOM_BACK_RIGHT_LIGHT = 'M 426 314 C 402 334 378 358 348 380 C 324 394 300 400 282 404 L 426 404 Z';
+
+    private const EAR_LEFT_WHITE = 'M 74 160 C 64 152 62 120 76 86 C 82 75 95 73 111 81 L 154 108 C 162 113 160 123 150 129 C 126 142 100 153 82 161 C 78 163 76 162 74 160 Z';
+    private const EAR_LEFT_PINK = 'M 91 148 C 86 141 84 118 94 97 C 99 89 107 88 117 94 L 146 113 C 151 117 150 123 144 127 C 126 136 106 144 96 149 C 94 150 92 150 91 148 Z';
+    private const EAR_RIGHT_WHITE = 'M 366 160 C 376 152 378 120 364 86 C 358 75 345 73 329 81 L 286 108 C 278 113 280 123 290 129 C 314 142 340 153 358 161 C 362 163 364 162 366 160 Z';
+    private const EAR_RIGHT_PINK = 'M 349 148 C 354 141 356 118 346 97 C 341 89 333 88 323 94 L 294 113 C 289 117 290 123 296 127 C 314 136 334 144 344 149 C 346 150 348 150 349 148 Z';
+
+    // Gently arched organic curved whiskers (matching reference photo curvature)
+    private const WHISKER_L1 = 'M 62 232 C 77 233 93 237 107 244';
+    private const WHISKER_L2 = 'M 62 272 C 76 264 92 260 107 259';
+    private const WHISKER_R1 = 'M 378 232 C 363 233 347 237 333 244';
+    private const WHISKER_R2 = 'M 378 272 C 364 264 348 260 333 259';
+
+    /**
+     * Exact scale multiplier to crop away the 12.11% white outer padding in meowtopia-logo.jpg
+     * so the orange app icon fills the rounded squircle 100% edge-to-edge.
+     */
+    private const LOGO_INNER_CROP_SCALE = 1.32;
 
     public function __construct(
         private readonly FeedingSpotQrCodeService $matrixEncoder,
     ) {}
 
     /**
-     * Generate 32-character random token for a cat collar.
+     * Generate 32-character random permanent token for a cat collar.
      * Raw QR string in the collar tag is: MTP1.C.<token>
      */
     public function generateToken(): string
@@ -84,7 +113,7 @@ class QrCodeService
         string $payload,
         int $sizePx = 220,
         int $marginModules = 2,
-        string $darkColor = '#231710',
+        string $darkColor = '#21120B',
         string $lightColor = '#FFFFFF'
     ): string {
         return $this->matrixEncoder->renderSvg(
@@ -109,19 +138,25 @@ class QrCodeService
     }
 
     /**
-     * Build a reference-accurate SVG for the FRONT face of the
-     * Meowtopia cat-head acrylic collar tag (clean name + compact QR + whiskers, NO Cat ID).
+     * Build a reference-accurate SVG for the FRONT face of the Meowtopia cat-head collar tag.
+     *
+     * - `includeAcrylic = true`  -> Web preview with clear acrylic border + keyring hole.
+     * - `includeAcrylic = false` -> Pure print artwork only (NO acrylic border, NO keyring tab/hole).
      */
-    public function renderAcrylicFrontSvg(Cat $cat, string $token, bool $showCutline = false): string
-    {
+    public function renderAcrylicFrontSvg(
+        Cat $cat,
+        string $token,
+        bool $showCutline = false,
+        bool $includeAcrylic = true
+    ): string {
         $payload = $this->formatQrPayload($token);
         $matrix = $this->matrixEncoder->generateMatrix($payload);
         $moduleCount = count($matrix);
         $qrPath = $this->buildQrPathData($matrix);
 
-        // Compact, balanced QR matching the reference photo (122x122 centered between whiskers)
-        $qrBoxSize = 122.0;
-        $qrX = 139.0;
+        // Centered crisp QR between curved whiskers matching the reference photo
+        $qrBoxSize = 138.0;
+        $qrX = 151.0;
         $qrY = 198.0;
         $qrScale = $qrBoxSize / $moduleCount;
 
@@ -129,180 +164,240 @@ class QrCodeService
         $clipSuffix = htmlspecialchars(preg_replace('/[^A-Za-z0-9]/', '', $cat->id ?: $cat->unique_code) ?: 'cat', ENT_QUOTES, 'UTF-8');
         $escapedPayload = htmlspecialchars($payload, ENT_QUOTES, 'UTF-8');
 
-        $nameFontSize = mb_strlen($cat->name) > 10 ? 36 : (mb_strlen($cat->name) > 7 ? 40 : 44);
+        $nameLen = mb_strlen($cat->name);
+        $nameFontSize = $nameLen > 10 ? 36 : ($nameLen > 7 ? 42 : 48);
 
-        $cutline = $showCutline
-            ? '<path d="' . self::ACRYLIC_OUTER_CUT_PATH . '" fill="none" stroke="#CBD5E1" stroke-width="1.5" stroke-dasharray="6 4"/>'
-            : '';
+        $viewBox = $includeAcrylic
+            ? '0 0 440 430'
+            : sprintf('%.0f %.0f %.0f %.0f', self::PURE_MIN_X, self::PURE_MIN_Y, self::PURE_WIDTH, self::PURE_HEIGHT);
+        $svgW = $includeAcrylic ? (int) self::CANVAS_W : (int) self::PURE_WIDTH;
+        $svgH = $includeAcrylic ? (int) self::CANVAS_H : (int) self::PURE_HEIGHT;
+
+        $acrylicShell = '';
+        $innerSeam = '';
+        if ($includeAcrylic) {
+            $cutline = $showCutline
+                ? '<path d="' . self::ACRYLIC_OUTER_CUT_PATH . '" fill="none" stroke="#CBD5E1" stroke-width="1.4" stroke-dasharray="6 4"/>'
+                : '';
+
+            $acrylicShell = <<<SHELL
+  <!-- Clear acrylic outer shell & keyring hole (web preview only) -->
+  <g data-layer="acrylic-shell">
+    <path d="{$this->outerContourPath()}" fill="url(#acrylicGlassFront-{$clipSuffix})" stroke="#DDD3CA" stroke-width="2.8" filter="url(#acrylicShadowFront-{$clipSuffix})"/>
+    <path d="{$this->outerContourPath()}" fill="none" stroke="#FFFFFF" stroke-opacity="0.88" stroke-width="1.4" transform="translate(0, 1.2)"/>
+    {$cutline}
+    <circle cx="220" cy="52" r="15" fill="#EDE6DF" stroke="#CFC4BA" stroke-width="2.2"/>
+    <circle cx="220" cy="52" r="11.5" fill="#F8F5F1" fill-opacity="0.72"/>
+  </g>
+SHELL;
+            $innerSeam = '<path d="' . $this->innerBodyPath() . '" fill="none" stroke="#EFE6DD" stroke-width="1.5"/>';
+        }
 
         return <<<SVG
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 430" width="400" height="430" role="img" aria-label="Tag Akrilik Depan {$displayName} ({$escapedPayload})">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="{$viewBox}" width="{$svgW}" height="{$svgH}" role="img" aria-label="Desain Tag Depan {$displayName} ({$escapedPayload})">
   <defs>
     <clipPath id="catTagClipFront-{$clipSuffix}">
       <path d="{$this->innerBodyPath()}"/>
     </clipPath>
+    <linearGradient id="acrylicGlassFront-{$clipSuffix}" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.96"/>
+      <stop offset="50%" stop-color="#F7F2ED" stop-opacity="0.92"/>
+      <stop offset="100%" stop-color="#EFE7DF" stop-opacity="0.95"/>
+    </linearGradient>
     <linearGradient id="calicoOrangeA-{$clipSuffix}" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#FB923C"/>
-      <stop offset="55%" stop-color="#F97316"/>
-      <stop offset="100%" stop-color="#EA580C"/>
+      <stop offset="0%" stop-color="#FFA02C"/>
+      <stop offset="55%" stop-color="#F7821B"/>
+      <stop offset="100%" stop-color="#EB6B11"/>
     </linearGradient>
-    <linearGradient id="calicoOrangeB-{$clipSuffix}" x1="0%" y1="100%" x2="100%" y2="0%">
-      <stop offset="0%" stop-color="#EA580C"/>
-      <stop offset="65%" stop-color="#F97316"/>
-      <stop offset="100%" stop-color="#FDBA74"/>
+    <linearGradient id="calicoOrangeB-{$clipSuffix}" x1="0%" y1="50%" x2="100%" y2="50%">
+      <stop offset="0%" stop-color="#F8861E"/>
+      <stop offset="45%" stop-color="#EB6B11"/>
+      <stop offset="100%" stop-color="#FF9B26"/>
     </linearGradient>
+    <filter id="acrylicShadowFront-{$clipSuffix}" x="-8%" y="-8%" width="116%" height="120%">
+      <feDropShadow dx="0" dy="6" stdDeviation="6" flood-color="#5A2B14" flood-opacity="0.12"/>
+    </filter>
   </defs>
 
-  <!-- Clear acrylic outer shell -->
-  <path d="{$this->outerContourPath()}" fill="#FAF8F6" fill-opacity="0.96" stroke="#DDD5CE" stroke-width="3"/>
-  <path d="{$this->outerContourPath()}" fill="none" stroke="#FFFFFF" stroke-width="1.2" transform="translate(0, 1)"/>
-  {$cutline}
+{$acrylicShell}
+  <!-- Pure printable cat-head artwork face -->
+  <g data-layer="pure-artwork" clip-path="url(#catTagClipFront-{$clipSuffix})">
+    <rect x="0" y="0" width="440" height="430" fill="#FFFDF8"/>
 
-  <!-- Keyring punch hole -->
-  <circle cx="200" cy="46" r="15" fill="#F1ECE7" stroke="#D1C7BE" stroke-width="2.4"/>
-
-  <!-- Printable acrylic inner face -->
-  <g clip-path="url(#catTagClipFront-{$clipSuffix})">
-    <rect x="0" y="0" width="400" height="430" fill="#FFFDF8"/>
-
-    <!-- Calico orange accents matching reference photo (left ear + bottom waves only) -->
+    <!-- Calico orange accents matching front reference photo (left ear + smooth bottom sweep) -->
     <path d="{$this->patchTopLeftMain()}" fill="url(#calicoOrangeA-{$clipSuffix})"/>
-    <path d="{$this->patchTopLeftHighlight()}" fill="#FDBA74" fill-opacity="0.34"/>
-    <path d="{$this->patchBottomLeftMain()}" fill="url(#calicoOrangeB-{$clipSuffix})"/>
-    <path d="{$this->patchBottomLeftLight()}" fill="#FDBA74" fill-opacity="0.28"/>
-    <path d="{$this->patchBottomRightMain()}" fill="url(#calicoOrangeA-{$clipSuffix})"/>
-    <path d="{$this->patchBottomRightLight()}" fill="#FDBA74" fill-opacity="0.25"/>
+    <path d="{$this->patchTopLeftHighlight()}" fill="#FFC061" fill-opacity="0.34"/>
+    <path d="{$this->patchBottomFrontMain()}" fill="url(#calicoOrangeB-{$clipSuffix})"/>
+    <path d="{$this->patchBottomFrontLight()}" fill="#FFA93A" fill-opacity="0.34"/>
 
-    <!-- Rounded inner ears (white outer rim + coral-peach triangle) -->
+    <!-- Rounded inner ears (white outer rim + coral-salmon triangle) -->
     <path d="{$this->earLeftWhite()}" fill="#FFFFFF"/>
-    <path d="{$this->earLeftPink()}" fill="#FA9A85"/>
+    <path d="{$this->earLeftPink()}" fill="#F78E74"/>
     <path d="{$this->earRightWhite()}" fill="#FFFFFF"/>
-    <path d="{$this->earRightPink()}" fill="#FA9A85"/>
+    <path d="{$this->earRightPink()}" fill="#F78E74"/>
 
-    <!-- Curved cute whiskers flanking QR -->
-    <g fill="none" stroke="#5C2E14" stroke-width="6.5" stroke-linecap="round">
+    <!-- Gently arched curved whiskers flanking QR -->
+    <g fill="none" stroke="#592A14" stroke-width="9.0" stroke-linecap="round">
       <path d="{$this->whiskerL1()}"/>
       <path d="{$this->whiskerL2()}"/>
       <path d="{$this->whiskerR1()}"/>
       <path d="{$this->whiskerR2()}"/>
     </g>
 
-    <!-- Cat Name (NO Cat ID on front face) -->
-    <text x="200" y="176" text-anchor="middle" font-family="'Fredoka', 'Nunito', 'Arial Rounded MT Bold', 'Segoe UI', sans-serif" font-size="{$nameFontSize}" font-weight="700" fill="#5C2E14" letter-spacing="-0.4">{$displayName}</text>
+    <!-- Cat Name -->
+    <text x="220" y="178" text-anchor="middle" font-family="'Fredoka', 'Nunito', 'Arial Rounded MT Bold', 'Segoe UI', sans-serif" font-size="{$nameFontSize}" font-weight="700" fill="#592A14" letter-spacing="-0.4">{$displayName}</text>
 
-    <!-- Compact centered QR Code directly on clean cream face -->
+    <!-- Centered crisp QR Code -->
     <g transform="translate({$qrX}, {$qrY}) scale({$qrScale})" shape-rendering="crispEdges">
-      <path d="{$qrPath}" fill="#231710"/>
+      <path d="{$qrPath}" fill="#21120B"/>
     </g>
   </g>
-
-  <!-- Subtle inner acrylic seam -->
-  <path d="{$this->innerBodyPath()}" fill="none" stroke="#EFE6DD" stroke-width="1.8"/>
+  {$innerSeam}
 </svg>
 SVG;
     }
 
     /**
-     * Build a reference-accurate SVG for the BACK face of the
-     * Meowtopia cat-head acrylic collar tag (Logo + Meowtopia + Google Play & App Store badges).
+     * Build a reference-accurate SVG for the BACK face of the Meowtopia cat-head collar tag
+     * (Full-bleed Meowtopia App Icon + Meowtopia wordmark + prominent Google Play & App Store white badges).
+     *
+     * - `includeAcrylic = true`  -> Web preview with clear acrylic border + keyring hole.
+     * - `includeAcrylic = false` -> Pure print artwork only (NO acrylic border, NO keyring tab/hole).
      */
-    public function renderAcrylicBackSvg(?string $logoDataUri = null, bool $showCutline = false): string
-    {
-        $cutline = $showCutline
-            ? '<path d="' . self::ACRYLIC_OUTER_CUT_PATH . '" fill="none" stroke="#CBD5E1" stroke-width="1.5" stroke-dasharray="6 4"/>'
-            : '';
+    public function renderAcrylicBackSvg(
+        ?string $logoDataUri = null,
+        bool $showCutline = false,
+        bool $includeAcrylic = true
+    ): string {
+        $viewBox = $includeAcrylic
+            ? '0 0 440 430'
+            : sprintf('%.0f %.0f %.0f %.0f', self::PURE_MIN_X, self::PURE_MIN_Y, self::PURE_WIDTH, self::PURE_HEIGHT);
+        $svgW = $includeAcrylic ? (int) self::CANVAS_W : (int) self::PURE_WIDTH;
+        $svgH = $includeAcrylic ? (int) self::CANVAS_H : (int) self::PURE_HEIGHT;
+
+        // Squircle box: x=172, y=134, w=96, h=96, rx=23 (positioned comfortably lower with balanced forehead breathing room).
+        // Scale image 1.32x inside clip to crop out JPEG white border for edge-to-edge orange icon.
+        $logoBoxSize = 96.0;
+        $logoBoxX = 172.0;
+        $logoBoxY = 134.0;
+        $imgDrawSize = round($logoBoxSize * self::LOGO_INNER_CROP_SCALE, 2);
+        $imgOffset = round(($imgDrawSize - $logoBoxSize) / 2.0, 2);
+        $imgX = $logoBoxX - $imgOffset;
+        $imgY = $logoBoxY - $imgOffset;
 
         $logoBlock = $logoDataUri
-            ? '<image href="' . htmlspecialchars($logoDataUri, ENT_QUOTES, 'UTF-8') . '" x="148" y="126" width="104" height="104" clip-path="url(#meowLogoRounded)" preserveAspectRatio="xMidYMid slice"/>'
-            : '<rect x="148" y="126" width="104" height="104" rx="24" fill="#EA580C"/><circle cx="200" cy="180" r="30" fill="#FFFDF8"/><path d="M172,166 L178,142 L196,158 Z M228,166 L222,142 L204,158 Z" fill="#FFFDF8"/><circle cx="189" cy="176" r="3.8" fill="#5C2E14"/><circle cx="211" cy="176" r="3.8" fill="#5C2E14"/><path d="M193,186 Q200,192 207,186" fill="none" stroke="#5C2E14" stroke-width="3.2" stroke-linecap="round"/>';
+            ? '<image href="' . htmlspecialchars($logoDataUri, ENT_QUOTES, 'UTF-8') . '" x="' . $imgX . '" y="' . $imgY . '" width="' . $imgDrawSize . '" height="' . $imgDrawSize . '" clip-path="url(#meowLogoRounded)" preserveAspectRatio="xMidYMid slice"/>'
+            : '<rect x="172" y="134" width="96" height="96" rx="23" fill="#F97316"/><circle cx="220" cy="186" r="27" fill="#FFFDF8"/><path d="M195,174 L201,152 L217,166 Z M245,174 L239,152 L223,166 Z" fill="#FFFDF8"/><circle cx="210" cy="183" r="3.4" fill="#592A14"/><circle cx="230" cy="183" r="3.4" fill="#592A14"/><path d="M214,192 Q220,197 226,192" fill="none" stroke="#592A14" stroke-width="3.0" stroke-linecap="round"/>';
+
+        $acrylicShell = '';
+        $innerSeam = '';
+        if ($includeAcrylic) {
+            $cutline = $showCutline
+                ? '<path d="' . self::ACRYLIC_OUTER_CUT_PATH . '" fill="none" stroke="#CBD5E1" stroke-width="1.4" stroke-dasharray="6 4"/>'
+                : '';
+
+            $acrylicShell = <<<SHELL
+  <!-- Clear acrylic outer shell & keyring hole (web preview only) -->
+  <g data-layer="acrylic-shell">
+    <path d="{$this->outerContourPath()}" fill="url(#acrylicGlassBack)" stroke="#DDD3CA" stroke-width="2.8" filter="url(#acrylicShadowBack)"/>
+    <path d="{$this->outerContourPath()}" fill="none" stroke="#FFFFFF" stroke-opacity="0.88" stroke-width="1.4" transform="translate(0, 1.2)"/>
+    {$cutline}
+    <circle cx="220" cy="52" r="15" fill="#EDE6DF" stroke="#CFC4BA" stroke-width="2.2"/>
+    <circle cx="220" cy="52" r="11.5" fill="#F8F5F1" fill-opacity="0.72"/>
+  </g>
+SHELL;
+            $innerSeam = '<path d="' . $this->innerBodyPath() . '" fill="none" stroke="#EFE6DD" stroke-width="1.5"/>';
+        }
 
         return <<<SVG
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 430" width="400" height="430" role="img" aria-label="Tag Akrilik Belakang Meowtopia">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="{$viewBox}" width="{$svgW}" height="{$svgH}" role="img" aria-label="Desain Tag Belakang Meowtopia">
   <defs>
     <clipPath id="catTagClipBack">
       <path d="{$this->innerBodyPath()}"/>
     </clipPath>
     <clipPath id="meowLogoRounded">
-      <rect x="148" y="126" width="104" height="104" rx="24"/>
+      <rect x="172" y="134" width="96" height="96" rx="23"/>
     </clipPath>
+    <linearGradient id="acrylicGlassBack" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.96"/>
+      <stop offset="50%" stop-color="#F7F2ED" stop-opacity="0.92"/>
+      <stop offset="100%" stop-color="#EFE7DF" stop-opacity="0.95"/>
+    </linearGradient>
     <linearGradient id="calicoOrangeBackA" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#FB923C"/>
-      <stop offset="55%" stop-color="#F97316"/>
-      <stop offset="100%" stop-color="#EA580C"/>
+      <stop offset="0%" stop-color="#FFA02C"/>
+      <stop offset="55%" stop-color="#F7821B"/>
+      <stop offset="100%" stop-color="#EB6B11"/>
     </linearGradient>
     <linearGradient id="calicoOrangeBackB" x1="0%" y1="100%" x2="100%" y2="0%">
-      <stop offset="0%" stop-color="#EA580C"/>
-      <stop offset="65%" stop-color="#F97316"/>
-      <stop offset="100%" stop-color="#FDBA74"/>
+      <stop offset="0%" stop-color="#EC6E13"/>
+      <stop offset="60%" stop-color="#F8841D"/>
+      <stop offset="100%" stop-color="#FFB142"/>
     </linearGradient>
-    <filter id="badgeSoftShadow" x="-10%" y="-10%" width="120%" height="130%">
-      <feDropShadow dx="0" dy="2" stdDeviation="2.5" flood-color="#5C2E14" flood-opacity="0.10"/>
+    <filter id="acrylicShadowBack" x="-8%" y="-8%" width="116%" height="120%">
+      <feDropShadow dx="0" dy="6" stdDeviation="6" flood-color="#5A2B14" flood-opacity="0.12"/>
+    </filter>
+    <filter id="badgeSoftShadow" x="-12%" y="-12%" width="124%" height="140%">
+      <feDropShadow dx="0" dy="2.5" stdDeviation="3.4" flood-color="#592A14" flood-opacity="0.10"/>
     </filter>
   </defs>
 
-  <!-- Clear acrylic outer shell -->
-  <path d="{$this->outerContourPath()}" fill="#FAF8F6" fill-opacity="0.96" stroke="#DDD5CE" stroke-width="3"/>
-  {$cutline}
+{$acrylicShell}
+  <!-- Pure printable cat-head artwork face -->
+  <g data-layer="pure-artwork" clip-path="url(#catTagClipBack)">
+    <rect x="0" y="0" width="440" height="430" fill="#FFFDF8"/>
 
-  <!-- Keyring punch hole -->
-  <circle cx="200" cy="46" r="15" fill="#F1ECE7" stroke="#D1C7BE" stroke-width="2.4"/>
-
-  <g clip-path="url(#catTagClipBack)">
-    <rect x="0" y="0" width="400" height="430" fill="#FFFDF8"/>
-
-    <!-- Matching calico orange accents (left ear + bottom waves only) -->
+    <!-- Matching calico orange accents (back reference photo: left ear + separated bottom waves) -->
     <path d="{$this->patchTopLeftMain()}" fill="url(#calicoOrangeBackA)"/>
-    <path d="{$this->patchTopLeftHighlight()}" fill="#FDBA74" fill-opacity="0.34"/>
-    <path d="{$this->patchBottomLeftMain()}" fill="url(#calicoOrangeBackB)"/>
-    <path d="{$this->patchBottomLeftLight()}" fill="#FDBA74" fill-opacity="0.28"/>
-    <path d="{$this->patchBottomRightMain()}" fill="url(#calicoOrangeBackA)"/>
-    <path d="{$this->patchBottomRightLight()}" fill="#FDBA74" fill-opacity="0.25"/>
+    <path d="{$this->patchTopLeftHighlight()}" fill="#FFC061" fill-opacity="0.34"/>
+    <path d="{$this->patchBottomBackLeftMain()}" fill="url(#calicoOrangeBackB)"/>
+    <path d="{$this->patchBottomBackLeftLight()}" fill="#FFC061" fill-opacity="0.30"/>
+    <path d="{$this->patchBottomBackRightMain()}" fill="url(#calicoOrangeBackA)"/>
+    <path d="{$this->patchBottomBackRightLight()}" fill="#FFC061" fill-opacity="0.28"/>
 
     <!-- Rounded inner ears -->
     <path d="{$this->earLeftWhite()}" fill="#FFFFFF"/>
-    <path d="{$this->earLeftPink()}" fill="#FA9A85"/>
+    <path d="{$this->earLeftPink()}" fill="#F78E74"/>
     <path d="{$this->earRightWhite()}" fill="#FFFFFF"/>
-    <path d="{$this->earRightPink()}" fill="#FA9A85"/>
+    <path d="{$this->earRightPink()}" fill="#F78E74"/>
 
-    <!-- App Logo Squircle -->
-    <rect x="148" y="126" width="104" height="104" rx="24" fill="#FFF7ED" filter="url(#badgeSoftShadow)"/>
+    <!-- App Logo Squircle (full-bleed orange icon, centered with balanced top clearance) -->
+    <rect x="172" y="134" width="96" height="96" rx="23" fill="#F97316" filter="url(#badgeSoftShadow)"/>
     {$logoBlock}
 
     <!-- Brand Wordmark -->
-    <text x="200" y="268" text-anchor="middle" font-family="'Fredoka', 'Nunito', 'Arial Rounded MT Bold', 'Segoe UI', sans-serif" font-size="31" font-weight="700" fill="#5C2E14" letter-spacing="-0.3">Meowtopia</text>
+    <text x="220" y="272" text-anchor="middle" font-family="'Fredoka', 'Nunito', 'Arial Rounded MT Bold', 'Segoe UI', sans-serif" font-size="38" font-weight="700" fill="#592A14" letter-spacing="-0.4">Meowtopia</text>
 
-    <!-- Store Badges Row (matching reference photo) -->
-    <g transform="translate(68, 286)" filter="url(#badgeSoftShadow)">
-      <!-- Google Play Badge -->
-      <rect x="0" y="0" width="126" height="38" rx="9" fill="#FFFFFF" stroke="#ECE4DC" stroke-width="1"/>
-      <g transform="translate(10, 8)">
-        <polygon points="1,1 1,21 11,11" fill="#4285F4"/>
-        <polygon points="1,1 15,8.5 11,11" fill="#34A853"/>
-        <polygon points="1,21 11,11 15,13.5" fill="#EA4335"/>
-        <polygon points="15,8.5 19.5,11 15,13.5 11,11" fill="#FBBC05"/>
+    <!-- Prominent Store Badges Row matching zoomed reference photo (Google Play & App Store) -->
+    <g transform="translate(72, 290)" filter="url(#badgeSoftShadow)">
+      <!-- Google Play Badge (x=0..144, h=44, pure white pill cleanly above bottom orange waves) -->
+      <rect x="0" y="0" width="144" height="44" rx="9" fill="#FFFFFF"/>
+      <g transform="translate(11, 8.5)">
+        <path d="M1.4,2.0 C1.0,2.5 0.8,3.2 0.8,4.0 L0.8,23.0 C0.8,23.8 1.0,24.5 1.4,25.0 L13.4,13.5 Z" fill="#00C3FF"/>
+        <path d="M1.4,2.0 L13.4,13.5 L18.0,9.0 L3.5,0.9 C2.6,0.4 1.8,0.9 1.4,2.0 Z" fill="#32BB71"/>
+        <path d="M1.4,25.0 C1.8,26.1 2.6,26.6 3.5,26.1 L18.0,18.0 L13.4,13.5 Z" fill="#F14336"/>
+        <path d="M18.0,9.0 L13.4,13.5 L18.0,18.0 L23.0,15.2 C24.3,14.5 24.3,12.5 23.0,11.8 Z" fill="#FFC800"/>
       </g>
-      <text x="36" y="15" font-family="Inter, Arial, sans-serif" font-size="7" font-weight="700" fill="#44403C" letter-spacing="0.2">GET IT ON</text>
-      <text x="36" y="28" font-family="Inter, Arial, sans-serif" font-size="11.5" font-weight="700" fill="#1C1917">Google Play</text>
+      <text x="41" y="16.5" font-family="'Inter', 'Segoe UI', Arial, sans-serif" font-size="8.0" font-weight="600" fill="#1F2937" letter-spacing="0.15">GET IT ON</text>
+      <text x="41" y="33.5" font-family="'Inter', 'Segoe UI', Arial, sans-serif" font-size="15.8" font-weight="500" fill="#111827" letter-spacing="-0.3">Google Play</text>
 
-      <!-- App Store Badge -->
-      <rect x="138" y="0" width="126" height="38" rx="9" fill="#FFFFFF" stroke="#ECE4DC" stroke-width="1"/>
-      <g transform="translate(148, 7) scale(0.92)" fill="#1C1917">
+      <!-- App Store Badge (x=156..296, w=140, h=44, pure white pill cleanly above bottom orange waves) -->
+      <rect x="156" y="0" width="140" height="44" rx="9" fill="#FFFFFF"/>
+      <g transform="translate(167, 9) scale(1.14)" fill="#111827">
         <path d="M12.6 2.2 C13.5 1.1 14.1 0 13.9 0 C12.8 0.1 11.4 0.8 10.6 1.8 C9.9 2.6 9.3 3.9 9.5 5.1 C10.7 5.2 11.9 4.5 12.6 3.5 Z"/>
         <path d="M16.4 12.6 C16.4 10.2 18.4 9.0 18.5 8.9 C17.4 7.2 15.6 7.0 15.0 6.9 C13.5 6.8 12.1 7.8 11.4 7.8 C10.6 7.8 9.5 6.9 8.3 7.0 C6.7 7.0 5.3 7.9 4.5 9.3 C2.8 12.2 4.1 16.5 5.7 18.8 C6.5 20.0 7.4 21.3 8.7 21.2 C9.9 21.2 10.4 20.4 11.9 20.4 C13.3 20.4 13.8 21.2 15.1 21.2 C16.4 21.2 17.2 20.0 18.0 18.9 C18.9 17.5 19.3 16.2 19.3 16.1 C19.3 16.1 16.4 15.0 16.4 12.6 Z"/>
       </g>
-      <text x="174" y="15" font-family="Inter, Arial, sans-serif" font-size="6.8" font-weight="600" fill="#44403C">Download on the</text>
-      <text x="174" y="28" font-family="Inter, Arial, sans-serif" font-size="11.5" font-weight="700" fill="#1C1917">App Store</text>
+      <text x="197" y="16.5" font-family="'Inter', 'Segoe UI', Arial, sans-serif" font-size="8.0" font-weight="500" fill="#1F2937" letter-spacing="-0.1">Download on the</text>
+      <text x="197" y="33.5" font-family="'Inter', 'Segoe UI', Arial, sans-serif" font-size="16.0" font-weight="600" fill="#111827" letter-spacing="-0.3">App Store</text>
     </g>
   </g>
-
-  <path d="{$this->innerBodyPath()}" fill="none" stroke="#EFE6DD" stroke-width="1.8"/>
+  {$innerSeam}
 </svg>
 SVG;
     }
 
     /**
      * Render a crisp, print-ready A4 LANDSCAPE Vector PDF (297mm x 210mm = 841.89 x 595.28 pt)
-     * featuring BOTH Front and Back acrylic collar tag designs side-by-side at large, spacious scale.
+     * featuring BOTH Front and Back PURE print artwork side-by-side (NO acrylic border & NO keyring hole).
      */
     public function renderAcrylicPdf(Cat $cat, string $token, ?string $logoPath = null): string
     {
@@ -312,15 +407,18 @@ SVG;
         $pageW = 841.89;
         $pageH = 595.28;
 
-        // Large spacious placement: each tag = 348 x 374 pt (~123 x 132 mm)
-        $scale = 0.87;
-        $tagW = 400.0 * $scale;
-        $tagH = 430.0 * $scale;
+        // Place wide chubby-oval pure artwork (396 x 348 SVG units) generously side-by-side
+        $scale = 0.90;
+        $pureW = self::PURE_WIDTH * $scale;
+        $pureH = self::PURE_HEIGHT * $scale;
         $gap = 46.0;
-        $startX = ($pageW - ($tagW * 2 + $gap)) / 2.0;
-        $frontOx = $startX;
-        $backOx = $startX + $tagW + $gap;
-        $tagOy = 104.0;
+        $startX = ($pageW - ($pureW * 2 + $gap)) / 2.0;
+
+        // Convert pure-cropped placement back to 440x430 origin coordinates
+        $frontOx = $startX - (self::PURE_MIN_X * $scale);
+        $backOx = ($startX + $pureW + $gap) - (self::PURE_MIN_X * $scale);
+        $bottomMarginY = 132.0;
+        $tagOy = $bottomMarginY - ((self::CANVAS_H - (self::PURE_MIN_Y + self::PURE_HEIGHT)) * $scale);
 
         $logoBytes = null;
         $logoW = 0;
@@ -339,47 +437,48 @@ SVG;
 
         $ops = [];
 
-        // Clean pure white sheet + subtle warm top header bar
-        $ops[] = '1 1 1 rg 0 0 841.89 595.28 re f';
-        $ops[] = '0.980 0.969 0.949 rg 0 538 841.89 57.28 re f';
-        $ops[] = '0.918 0.886 0.843 RG 0.8 w 0 538 m 841.89 538 l S';
+        // Warm sand/linen background so the cream cat-head artwork (#FFFDF8) stands out crisply (never white-on-white)
+        $ops[] = '0.902 0.871 0.827 rg 0 0 841.89 595.28 re f';
+        $ops[] = '0.961 0.945 0.922 rg 0 542 841.89 53.28 re f';
+        $ops[] = '0.847 0.808 0.757 RG 0.8 w 0 542 m 841.89 542 l S';
 
         $safeTitleName = $this->pdfAscii($cat->name);
-        $ops[] = $this->pdfText(36.0, 566.0, 'MEOWTOPIA - DESAIN TAG AKRILIK KALUNG KUCING', 'F1', 12.5, '0.110 0.098 0.090');
-        $ops[] = $this->pdfText(36.0, 549.0, 'Kucing: ' . $safeTitleName . '   |   Format: A4 Landscape (Sisi Depan & Sisi Belakang)   |   Vektor Siap Cetak', 'F2', 9.0, '0.471 0.443 0.424');
+        $safeCode = $this->pdfAscii($cat->unique_code ?: '');
+        $ops[] = $this->pdfText(36.0, 567.0, 'MEOWTOPIA - TAG KALUNG KUCING', 'F1', 13.0, '0.110 0.098 0.090');
+        $ops[] = $this->pdfText(36.0, 551.0, 'Kucing: ' . $safeTitleName . ($safeCode !== '' ? '  (' . $safeCode . ')' : ''), 'F2', 9.5, '0.392 0.365 0.341');
 
-        // Soft decorative divider between front & back cards
+        // Soft decorative divider between front & back artwork
         $midX = $pageW / 2.0;
-        $ops[] = 'q 0.878 0.835 0.788 RG 0.75 w [4 4] 0 d ' . $this->f($midX) . ' 72 m ' . $this->f($midX) . ' 512 l S Q';
+        $ops[] = 'q 0.808 0.765 0.710 RG 0.8 w [4 4] 0 d ' . $this->f($midX) . ' 78 m ' . $this->f($midX) . ' 512 l S Q';
 
-        // ---- LEFT: FRONT TAG (Sisi Depan) ----
-        $ops[] = $this->buildAcrylicTagBasePdf($frontOx, $tagOy, $scale);
+        // ---- LEFT: PURE FRONT ARTWORK (Sisi Depan) ----
+        $ops[] = $this->buildPureTagBasePdf($frontOx, $tagOy, $scale, true);
 
-        // Whiskers
-        $ops[] = 'q 0.361 0.180 0.078 RG ' . $this->f(6.5 * $scale) . ' w 1 J 1 j';
+        // Gently arched curved whiskers
+        $ops[] = 'q 0.349 0.165 0.078 RG ' . $this->f(9.0 * $scale) . ' w 1 J 1 j';
         foreach ([self::WHISKER_L1, self::WHISKER_L2, self::WHISKER_R1, self::WHISKER_R2] as $wp) {
             $ops[] = $this->svgPathToPdfOps($wp, $frontOx, $tagOy, $scale) . ' S';
         }
         $ops[] = 'Q';
 
-        // Cat Name (NO Cat ID on front face!)
+        // Cat Name
         $displayName = $this->pdfAscii(mb_strimwidth($cat->name, 0, 14, '...'));
-        $baseFontPt = mb_strlen($displayName) > 10 ? 34.0 : (mb_strlen($displayName) > 7 ? 38.0 : 42.0);
+        $baseFontPt = mb_strlen($displayName) > 10 ? 35.0 : (mb_strlen($displayName) > 7 ? 41.0 : 47.0);
         $nameFontPt = $baseFontPt * $scale;
-        $nameCenterX = $frontOx + 200.0 * $scale;
-        $nameBaselineY = $tagOy + (430.0 - 176.0) * $scale;
-        $ops[] = $this->pdfCenteredText($nameCenterX, $nameBaselineY, $displayName, 'F1', $nameFontPt, '0.361 0.180 0.078');
+        $nameCenterX = $frontOx + 220.0 * $scale;
+        $nameBaselineY = $tagOy + (self::CANVAS_H - 178.0) * $scale;
+        $ops[] = $this->pdfCenteredText($nameCenterX, $nameBaselineY, $displayName, 'F1', $nameFontPt, '0.349 0.165 0.078');
 
-        // Compact Vector QR Code (122x122 in SVG space)
+        // Crisp Vector QR Code (138x138 in 440x430 space)
         $moduleCount = count($matrix);
-        $qrSizeSvg = 122.0;
-        $qrSvgX = 139.0;
+        $qrSizeSvg = 138.0;
+        $qrSvgX = 151.0;
         $qrSvgY = 198.0;
         $cellPt = ($qrSizeSvg * $scale) / $moduleCount;
         $qrOriginX = $frontOx + $qrSvgX * $scale;
-        $qrTopY = $tagOy + (430.0 - $qrSvgY) * $scale;
+        $qrTopY = $tagOy + (self::CANVAS_H - $qrSvgY) * $scale;
 
-        $ops[] = 'q 0.137 0.090 0.063 rg';
+        $ops[] = 'q 0.129 0.071 0.043 rg';
         for ($r = 0; $r < $moduleCount; $r++) {
             $runStart = null;
             for ($c = 0; $c <= $moduleCount; $c++) {
@@ -397,81 +496,86 @@ SVG;
         }
         $ops[] = 'Q';
 
-        // Close clip from inner body (started in buildAcrylicTagBasePdf) + inner seam stroke
+        // Close pure face clip (NO outer acrylic border, NO inner acrylic seam)
         $ops[] = 'Q';
-        $ops[] = 'q 0.937 0.902 0.867 RG ' . $this->f(1.8 * $scale) . ' w ' . $this->svgPathToPdfOps(self::ACRYLIC_INNER_BODY_PATH, $frontOx, $tagOy, $scale) . ' S Q';
 
-        // Front label beneath tag
-        $ops[] = $this->pdfCenteredText($frontOx + $tagW / 2.0, 74.0, 'Sisi Depan - ' . $safeTitleName, 'F1', 11.5, '0.110 0.098 0.090');
-        $ops[] = $this->pdfCenteredText($frontOx + $tagW / 2.0, 58.0, 'Nama Kucing & Kode QR Resmi Meowtopia', 'F2', 8.5, '0.471 0.443 0.424');
+        // Front label beneath artwork
+        $frontCenterX = $startX + $pureW / 2.0;
+        $ops[] = $this->pdfCenteredText($frontCenterX, 82.0, 'Sisi Depan - ' . $safeTitleName, 'F1', 12.0, '0.180 0.145 0.125');
 
-        // ---- RIGHT: BACK TAG (Sisi Belakang) ----
-        $ops[] = $this->buildAcrylicTagBasePdf($backOx, $tagOy, $scale);
+        // ---- RIGHT: PURE BACK ARTWORK (Sisi Belakang) ----
+        $ops[] = $this->buildPureTagBasePdf($backOx, $tagOy, $scale, false);
 
-        // Logo Squircle (x=148, y=126, w=104, h=104, r=24 in SVG space)
-        $logoPx = $backOx + 148.0 * $scale;
-        $logoPy = $tagOy + (430.0 - 230.0) * $scale;
-        $logoSz = 104.0 * $scale;
-        $logoRad = 24.0 * $scale;
+        // Logo Squircle (x=172, y=134, w=96, h=96, r=23 in 440x430 space, cropped 1.32x full-bleed)
+        $logoPx = $backOx + 172.0 * $scale;
+        $logoPy = $tagOy + (self::CANVAS_H - 230.0) * $scale;
+        $logoSz = 96.0 * $scale;
+        $logoRad = 23.0 * $scale;
 
         if ($logoBytes !== null) {
+            $drawSz = $logoSz * self::LOGO_INNER_CROP_SCALE;
+            $pad = ($drawSz - $logoSz) / 2.0;
             $ops[] = 'q ' . $this->pdfRoundedRectPath($logoPx, $logoPy, $logoSz, $logoSz, $logoRad) . ' W n';
-            $ops[] = $this->f($logoSz) . ' 0 0 ' . $this->f($logoSz) . ' ' . $this->f($logoPx) . ' ' . $this->f($logoPy) . ' cm /ImLogo Do Q';
+            $ops[] = $this->f($drawSz) . ' 0 0 ' . $this->f($drawSz) . ' ' . $this->f($logoPx - $pad) . ' ' . $this->f($logoPy - $pad) . ' cm /ImLogo Do Q';
         } else {
-            $ops[] = 'q 0.918 0.345 0.047 rg ' . $this->pdfRoundedRectPath($logoPx, $logoPy, $logoSz, $logoSz, $logoRad) . ' f Q';
+            $ops[] = 'q 0.976 0.451 0.086 rg ' . $this->pdfRoundedRectPath($logoPx, $logoPy, $logoSz, $logoSz, $logoRad) . ' f Q';
         }
 
         // Brand Wordmark "Meowtopia"
-        $brandX = $backOx + 200.0 * $scale;
-        $brandY = $tagOy + (430.0 - 268.0) * $scale;
-        $ops[] = $this->pdfCenteredText($brandX, $brandY, 'Meowtopia', 'F1', 30.0 * $scale, '0.361 0.180 0.078');
+        $brandX = $backOx + 220.0 * $scale;
+        $brandY = $tagOy + (self::CANVAS_H - 272.0) * $scale;
+        $ops[] = $this->pdfCenteredText($brandX, $brandY, 'Meowtopia', 'F1', 37.0 * $scale, '0.349 0.165 0.078');
 
-        // Google Play Badge (SVG x=68, y=286, w=126, h=38, r=9)
-        $gpX = $backOx + 68.0 * $scale;
-        $gpY = $tagOy + (430.0 - 324.0) * $scale;
-        $bW = 126.0 * $scale;
-        $bH = 38.0 * $scale;
+        // Google Play Badge (SVG x=72, y=290, w=144, h=44, r=9 — clean white pill + subtle soft shadow)
+        $gpX = $backOx + 72.0 * $scale;
+        $gpY = $tagOy + (self::CANVAS_H - 334.0) * $scale;
+        $gpW = 144.0 * $scale;
+        $bH = 44.0 * $scale;
         $bR = 9.0 * $scale;
-        $ops[] = 'q 1 1 1 rg 0.925 0.894 0.863 RG ' . $this->f(1.0 * $scale) . ' w ' . $this->pdfRoundedRectPath($gpX, $gpY, $bW, $bH, $bR) . ' B Q';
+        $ops[] = 'q 0.945 0.922 0.898 rg ' . $this->pdfRoundedRectPath($gpX, $gpY - 1.6 * $scale, $gpW, $bH, $bR) . ' f Q';
+        $ops[] = 'q 1 1 1 rg ' . $this->pdfRoundedRectPath($gpX, $gpY, $gpW, $bH, $bR) . ' f Q';
 
-        // 4-color Google Play triangle inside badge
-        $ops[] = 'q 0.259 0.522 0.957 rg ' . $this->svgPolyToPdfOps([[79, 295], [79, 315], [89, 305]], $backOx, $tagOy, $scale) . ' f Q';
-        $ops[] = 'q 0.204 0.659 0.325 rg ' . $this->svgPolyToPdfOps([[79, 295], [93, 302.5], [89, 305]], $backOx, $tagOy, $scale) . ' f Q';
-        $ops[] = 'q 0.918 0.263 0.208 rg ' . $this->svgPolyToPdfOps([[79, 315], [89, 305], [93, 307.5]], $backOx, $tagOy, $scale) . ' f Q';
-        $ops[] = 'q 0.984 0.737 0.020 rg ' . $this->svgPolyToPdfOps([[93, 302.5], [97.5, 305], [93, 307.5], [89, 305]], $backOx, $tagOy, $scale) . ' f Q';
+        // Clean 4-color Google Play triangle (without black outline)
+        $gpIconOx = $backOx + 83.0 * $scale;
+        $gpIconOy = $tagOy + (self::CANVAS_H - 298.5) * $scale;
+        $ops[] = 'q 0.000 0.765 1.000 rg ' . $this->svgPathToPdfOpsLocal('M 1.4 2.0 C 1.0 2.5 0.8 3.2 0.8 4.0 L 0.8 23.0 C 0.8 23.8 1.0 24.5 1.4 25.0 L 13.4 13.5 Z', $gpIconOx, $gpIconOy, $scale) . ' f Q';
+        $ops[] = 'q 0.196 0.733 0.443 rg ' . $this->svgPathToPdfOpsLocal('M 1.4 2.0 L 13.4 13.5 L 18.0 9.0 L 3.5 0.9 C 2.6 0.4 1.8 0.9 1.4 2.0 Z', $gpIconOx, $gpIconOy, $scale) . ' f Q';
+        $ops[] = 'q 0.945 0.263 0.212 rg ' . $this->svgPathToPdfOpsLocal('M 1.4 25.0 C 1.8 26.1 2.6 26.6 3.5 26.1 L 18.0 18.0 L 13.4 13.5 Z', $gpIconOx, $gpIconOy, $scale) . ' f Q';
+        $ops[] = 'q 1.000 0.784 0.000 rg ' . $this->svgPathToPdfOpsLocal('M 18.0 9.0 L 13.4 13.5 L 18.0 18.0 L 23.0 15.2 C 24.3 14.5 24.3 12.5 23.0 11.8 Z', $gpIconOx, $gpIconOy, $scale) . ' f Q';
 
-        $ops[] = $this->pdfText($backOx + 104.0 * $scale, $tagOy + (430.0 - 301.0) * $scale, 'GET IT ON', 'F1', 6.8 * $scale, '0.267 0.251 0.235');
-        $ops[] = $this->pdfText($backOx + 104.0 * $scale, $tagOy + (430.0 - 314.0) * $scale, 'Google Play', 'F1', 11.2 * $scale, '0.110 0.098 0.090');
+        $ops[] = $this->pdfText($backOx + 113.0 * $scale, $tagOy + (self::CANVAS_H - 306.5) * $scale, 'GET IT ON', 'F2', 7.8 * $scale, '0.122 0.161 0.216');
+        $ops[] = $this->pdfText($backOx + 113.0 * $scale, $tagOy + (self::CANVAS_H - 323.5) * $scale, 'Google Play', 'F1', 15.0 * $scale, '0.067 0.094 0.153');
 
-        // App Store Badge (SVG x=206, y=286, w=126, h=38, r=9)
-        $asX = $backOx + 206.0 * $scale;
+        // App Store Badge (SVG x=228, y=290, w=140, h=44, r=9 — clean white pill + soft shadow)
+        $asX = $backOx + 228.0 * $scale;
         $asY = $gpY;
-        $ops[] = 'q 1 1 1 rg 0.925 0.894 0.863 RG ' . $this->f(1.0 * $scale) . ' w ' . $this->pdfRoundedRectPath($asX, $asY, $bW, $bH, $bR) . ' B Q';
+        $asW = 140.0 * $scale;
+        $ops[] = 'q 0.945 0.922 0.898 rg ' . $this->pdfRoundedRectPath($asX, $asY - 1.6 * $scale, $asW, $bH, $bR) . ' f Q';
+        $ops[] = 'q 1 1 1 rg ' . $this->pdfRoundedRectPath($asX, $asY, $asW, $bH, $bR) . ' f Q';
 
-        // Vector Apple icon inside App Store badge
-        $apOx = $backOx + 216.0 * $scale;
-        $apOy = $tagOy + (430.0 - 293.0) * $scale;
-        $apS = 0.92 * $scale;
-        $ops[] = 'q 0.110 0.098 0.090 rg';
+        // Bold Vector Apple icon inside App Store badge
+        $apOx = $backOx + 239.0 * $scale;
+        $apOy = $tagOy + (self::CANVAS_H - 299.0) * $scale;
+        $apS = 1.14 * $scale;
+        $ops[] = 'q 0.067 0.094 0.153 rg';
         $ops[] = $this->svgPathToPdfOpsLocal('M 12.6 2.2 C 13.5 1.1 14.1 0 13.9 0 C 12.8 0.1 11.4 0.8 10.6 1.8 C 9.9 2.6 9.3 3.9 9.5 5.1 C 10.7 5.2 11.9 4.5 12.6 3.5 Z', $apOx, $apOy, $apS) . ' f';
         $ops[] = $this->svgPathToPdfOpsLocal('M 16.4 12.6 C 16.4 10.2 18.4 9.0 18.5 8.9 C 17.4 7.2 15.6 7.0 15.0 6.9 C 13.5 6.8 12.1 7.8 11.4 7.8 C 10.6 7.8 9.5 6.9 8.3 7.0 C 6.7 7.0 5.3 7.9 4.5 9.3 C 2.8 12.2 4.1 16.5 5.7 18.8 C 6.5 20.0 7.4 21.3 8.7 21.2 C 9.9 21.2 10.4 20.4 11.9 20.4 C 13.3 20.4 13.8 21.2 15.1 21.2 C 16.4 21.2 17.2 20.0 18.0 18.9 C 18.9 17.5 19.3 16.2 19.3 16.1 C 19.3 16.1 16.4 15.0 16.4 12.6 Z', $apOx, $apOy, $apS) . ' f';
         $ops[] = 'Q';
 
-        $ops[] = $this->pdfText($backOx + 242.0 * $scale, $tagOy + (430.0 - 301.0) * $scale, 'Download on the', 'F2', 6.8 * $scale, '0.267 0.251 0.235');
-        $ops[] = $this->pdfText($backOx + 242.0 * $scale, $tagOy + (430.0 - 314.0) * $scale, 'App Store', 'F1', 11.2 * $scale, '0.110 0.098 0.090');
+        $ops[] = $this->pdfText($backOx + 269.0 * $scale, $tagOy + (self::CANVAS_H - 306.5) * $scale, 'Download on the', 'F2', 7.8 * $scale, '0.122 0.161 0.216');
+        $ops[] = $this->pdfText($backOx + 269.0 * $scale, $tagOy + (self::CANVAS_H - 323.5) * $scale, 'App Store', 'F1', 15.2 * $scale, '0.067 0.094 0.153');
 
-        // Close back tag clip + inner seam stroke
+        // Close pure back artwork clip (NO outer acrylic shell)
         $ops[] = 'Q';
-        $ops[] = 'q 0.937 0.902 0.867 RG ' . $this->f(1.8 * $scale) . ' w ' . $this->svgPathToPdfOps(self::ACRYLIC_INNER_BODY_PATH, $backOx, $tagOy, $scale) . ' S Q';
 
-        // Back label beneath tag
-        $ops[] = $this->pdfCenteredText($backOx + $tagW / 2.0, 74.0, 'Sisi Belakang - Branding Meowtopia', 'F1', 11.5, '0.110 0.098 0.090');
-        $ops[] = $this->pdfCenteredText($backOx + $tagW / 2.0, 58.0, 'Akrilik Bening 3mm | UV Print 2 Sisi | Lubang Ring Atas', 'F2', 8.5, '0.471 0.443 0.424');
+        // Back label beneath artwork
+        $backCenterX = ($startX + $pureW + $gap) + $pureW / 2.0;
+        $ops[] = $this->pdfCenteredText($backCenterX, 82.0, 'Sisi Belakang - Meowtopia', 'F1', 12.0, '0.180 0.145 0.125');
 
-        // Footer spec line
-        $ops[] = '0.918 0.886 0.843 RG 0.6 w 36 38 m 805.89 38 l S';
-        $ops[] = $this->pdfText(36.0, 23.0, 'Payload QR: ' . $this->pdfAscii($payload), 'F2', 8.0, '0.471 0.443 0.424');
-        $ops[] = $this->pdfText(618.0, 23.0, 'Meowtopia Campus Cat Ecosystem | Telkom University', 'F2', 8.0, '0.471 0.443 0.424');
+        // Subtle bottom divider & minimal brand footer
+        $ops[] = '0.824 0.784 0.733 RG 0.6 w 36 38 m 805.89 38 l S';
+        $ops[] = $this->pdfText(36.0, 23.0, $this->pdfAscii($payload), 'F2', 8.0, '0.431 0.396 0.365');
+        $ops[] = $this->pdfText(686.0, 23.0, 'Meowtopia - Telkom University', 'F2', 8.0, '0.431 0.396 0.365');
 
         $stream = implode("\n", $ops) . "\n";
 
@@ -479,54 +583,50 @@ SVG;
     }
 
     /**
-     * Draw outer clear acrylic shell, keyring hole, clipped inner warm cream face,
-     * calico orange waves, and rounded coral-peach ears into PDF operators.
+     * Draw ONLY the pure printed cat-head artwork face (clipped to ACRYLIC_INNER_BODY_PATH),
+     * with NO outer clear acrylic border and NO keyring tab/hole.
      * Leaves the inner body clipping group (`q ... W n`) open so caller adds front/back artwork then `Q`.
      */
-    private function buildAcrylicTagBasePdf(float $ox, float $oy, float $s): string
+    private function buildPureTagBasePdf(float $ox, float $oy, float $s, bool $isFront): string
     {
         $out = [];
 
-        // Clean clear acrylic outer contour (matching reference photo border)
-        $out[] = 'q 0.980 0.973 0.965 rg 0.855 0.824 0.796 RG ' . $this->f(2.6 * $s) . ' w ' . $this->svgPathToPdfOps(self::ACRYLIC_OUTER_CUT_PATH, $ox, $oy, $s) . ' B Q';
-
-        // Keyring punch hole (cx=200, cy=46, r=15)
-        $hx = $ox + 200.0 * $s;
-        $hy = $oy + (430.0 - 46.0) * $s;
-        $hr = 15.0 * $s;
-        $out[] = 'q 0.945 0.925 0.906 rg 0.820 0.780 0.745 RG ' . $this->f(2.0 * $s) . ' w ' . $this->pdfCirclePath($hx, $hy, $hr) . ' B Q';
-
-        // Begin inner printed face clip (caller closes with Q)
+        // Begin pure printed face clip (caller closes with Q)
         $out[] = 'q ' . $this->svgPathToPdfOps(self::ACRYLIC_INNER_BODY_PATH, $ox, $oy, $s) . ' W n';
 
         // Warm cream base
-        $out[] = '1.000 0.992 0.973 rg ' . $this->f($ox) . ' ' . $this->f($oy) . ' ' . $this->f(400.0 * $s) . ' ' . $this->f(430.0 * $s) . ' re f';
+        $out[] = '1.000 0.992 0.973 rg ' . $this->f($ox) . ' ' . $this->f($oy) . ' ' . $this->f(self::CANVAS_W * $s) . ' ' . $this->f(self::CANVAS_H * $s) . ' re f';
 
-        // Calico orange waves (left ear + bottom waves matching reference photo)
-        $out[] = '0.976 0.451 0.086 rg ' . $this->svgPathToPdfOps(self::PATCH_TOP_LEFT_MAIN, $ox, $oy, $s) . ' f';
-        $out[] = '0.984 0.573 0.235 rg ' . $this->svgPathToPdfOps(self::PATCH_TOP_LEFT_HIGHLIGHT, $ox, $oy, $s) . ' f';
-        $out[] = '0.945 0.392 0.067 rg ' . $this->svgPathToPdfOps(self::PATCH_BOTTOM_LEFT_MAIN, $ox, $oy, $s) . ' f';
-        $out[] = '0.984 0.573 0.235 rg ' . $this->svgPathToPdfOps(self::PATCH_BOTTOM_LEFT_LIGHT, $ox, $oy, $s) . ' f';
-        $out[] = '0.976 0.451 0.086 rg ' . $this->svgPathToPdfOps(self::PATCH_BOTTOM_RIGHT_MAIN, $ox, $oy, $s) . ' f';
-        $out[] = '0.984 0.573 0.235 rg ' . $this->svgPathToPdfOps(self::PATCH_BOTTOM_RIGHT_LIGHT, $ox, $oy, $s) . ' f';
+        // Calico orange waves matching reference photo
+        $out[] = '0.969 0.510 0.106 rg ' . $this->svgPathToPdfOps(self::PATCH_TOP_LEFT_MAIN, $ox, $oy, $s) . ' f';
+        $out[] = '1.000 0.620 0.173 rg ' . $this->svgPathToPdfOps(self::PATCH_TOP_LEFT_HIGHLIGHT, $ox, $oy, $s) . ' f';
+        if ($isFront) {
+            $out[] = '0.945 0.451 0.082 rg ' . $this->svgPathToPdfOps(self::PATCH_BOTTOM_FRONT_MAIN, $ox, $oy, $s) . ' f';
+            $out[] = '0.992 0.592 0.196 rg ' . $this->svgPathToPdfOps(self::PATCH_BOTTOM_FRONT_LIGHT, $ox, $oy, $s) . ' f';
+        } else {
+            $out[] = '0.925 0.431 0.075 rg ' . $this->svgPathToPdfOps(self::PATCH_BOTTOM_BACK_LEFT_MAIN, $ox, $oy, $s) . ' f';
+            $out[] = '0.988 0.580 0.184 rg ' . $this->svgPathToPdfOps(self::PATCH_BOTTOM_BACK_LEFT_LIGHT, $ox, $oy, $s) . ' f';
+            $out[] = '0.969 0.510 0.106 rg ' . $this->svgPathToPdfOps(self::PATCH_BOTTOM_BACK_RIGHT_MAIN, $ox, $oy, $s) . ' f';
+            $out[] = '0.988 0.580 0.184 rg ' . $this->svgPathToPdfOps(self::PATCH_BOTTOM_BACK_RIGHT_LIGHT, $ox, $oy, $s) . ' f';
+        }
 
-        // Rounded white outer ear frames & coral-peach inner ears
+        // Rounded white outer ear frames & coral-salmon inner ears
         $out[] = '1 1 1 rg ' . $this->svgPathToPdfOps(self::EAR_LEFT_WHITE, $ox, $oy, $s) . ' f';
-        $out[] = '0.980 0.604 0.522 rg ' . $this->svgPathToPdfOps(self::EAR_LEFT_PINK, $ox, $oy, $s) . ' f';
+        $out[] = '0.969 0.557 0.455 rg ' . $this->svgPathToPdfOps(self::EAR_LEFT_PINK, $ox, $oy, $s) . ' f';
         $out[] = '1 1 1 rg ' . $this->svgPathToPdfOps(self::EAR_RIGHT_WHITE, $ox, $oy, $s) . ' f';
-        $out[] = '0.980 0.604 0.522 rg ' . $this->svgPathToPdfOps(self::EAR_RIGHT_PINK, $ox, $oy, $s) . ' f';
+        $out[] = '0.969 0.557 0.455 rg ' . $this->svgPathToPdfOps(self::EAR_RIGHT_PINK, $ox, $oy, $s) . ' f';
 
         return implode("\n", $out);
     }
 
     /**
-     * Convert SVG path string (M, L, C, Q, Z) in 400x430 space into PDF vector path commands.
+     * Convert SVG path string (M, L, C, Q, Z) in 440x430 space into PDF vector path commands.
      */
     private function svgPathToPdfOps(string $path, float $ox, float $oy, float $scale): string
     {
         return $this->convertPathTokens($path, fn (float $x, float $y): array => [
             $ox + $x * $scale,
-            $oy + (430.0 - $y) * $scale,
+            $oy + (self::CANVAS_H - $y) * $scale,
         ]);
     }
 
@@ -605,36 +705,6 @@ SVG;
         }
 
         return implode(' ', $out);
-    }
-
-    /**
-     * @param  array<int, array{0: float|int, 1: float|int}>  $points
-     */
-    private function svgPolyToPdfOps(array $points, float $ox, float $oy, float $scale): string
-    {
-        $parts = [];
-        foreach ($points as $idx => $pt) {
-            $px = $ox + $pt[0] * $scale;
-            $py = $oy + (430.0 - $pt[1]) * $scale;
-            $parts[] = $this->f($px) . ' ' . $this->f($py) . ($idx === 0 ? ' m' : ' l');
-        }
-        $parts[] = 'h';
-
-        return implode(' ', $parts);
-    }
-
-    private function pdfCirclePath(float $cx, float $cy, float $r): string
-    {
-        $k = 0.5522847498 * $r;
-
-        return implode(' ', [
-            $this->f($cx + $r) . ' ' . $this->f($cy) . ' m',
-            $this->f($cx + $r) . ' ' . $this->f($cy + $k) . ' ' . $this->f($cx + $k) . ' ' . $this->f($cy + $r) . ' ' . $this->f($cx) . ' ' . $this->f($cy + $r) . ' c',
-            $this->f($cx - $k) . ' ' . $this->f($cy + $r) . ' ' . $this->f($cx - $r) . ' ' . $this->f($cy + $k) . ' ' . $this->f($cx - $r) . ' ' . $this->f($cy) . ' c',
-            $this->f($cx - $r) . ' ' . $this->f($cy - $k) . ' ' . $this->f($cx - $k) . ' ' . $this->f($cy - $r) . ' ' . $this->f($cx) . ' ' . $this->f($cy - $r) . ' c',
-            $this->f($cx + $k) . ' ' . $this->f($cy - $r) . ' ' . $this->f($cx + $r) . ' ' . $this->f($cy - $k) . ' ' . $this->f($cx + $r) . ' ' . $this->f($cy) . ' c',
-            'h',
-        ]);
     }
 
     private function pdfRoundedRectPath(float $x, float $y, float $w, float $h, float $r): string
@@ -773,24 +843,34 @@ SVG;
         return self::PATCH_TOP_LEFT_HIGHLIGHT;
     }
 
-    private function patchBottomLeftMain(): string
+    private function patchBottomFrontMain(): string
     {
-        return self::PATCH_BOTTOM_LEFT_MAIN;
+        return self::PATCH_BOTTOM_FRONT_MAIN;
     }
 
-    private function patchBottomLeftLight(): string
+    private function patchBottomFrontLight(): string
     {
-        return self::PATCH_BOTTOM_LEFT_LIGHT;
+        return self::PATCH_BOTTOM_FRONT_LIGHT;
     }
 
-    private function patchBottomRightMain(): string
+    private function patchBottomBackLeftMain(): string
     {
-        return self::PATCH_BOTTOM_RIGHT_MAIN;
+        return self::PATCH_BOTTOM_BACK_LEFT_MAIN;
     }
 
-    private function patchBottomRightLight(): string
+    private function patchBottomBackLeftLight(): string
     {
-        return self::PATCH_BOTTOM_RIGHT_LIGHT;
+        return self::PATCH_BOTTOM_BACK_LEFT_LIGHT;
+    }
+
+    private function patchBottomBackRightMain(): string
+    {
+        return self::PATCH_BOTTOM_BACK_RIGHT_MAIN;
+    }
+
+    private function patchBottomBackRightLight(): string
+    {
+        return self::PATCH_BOTTOM_BACK_RIGHT_LIGHT;
     }
 
     private function earLeftWhite(): string

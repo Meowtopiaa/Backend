@@ -274,9 +274,8 @@ class CatCatalogTest extends TestCase
             ->assertOk();
     }
 
-    public function test_qr_regeneration_revokes_old_token_syncs_scan_resolver_and_renders_acrylic_svg(): void
+    public function test_cat_qr_is_permanent_across_updates_no_regenerate_and_renders_pure_vs_acrylic_tag(): void
     {
-        $editorOnly = $this->makeUser(['cat.edit'], 'editoronly');
         $qrAdmin = $this->makeUser(['cat.edit', 'cat.qr.regenerate'], 'qradmin');
 
         Sanctum::actingAs($qrAdmin);
@@ -286,74 +285,86 @@ class CatCatalogTest extends TestCase
         ], ['Idempotency-Key' => 'qr-cat-1'])->assertStatus(201);
 
         $catId = $createRes->json('data.id');
-        $oldPayload = $createRes->json('data.qr_payload');
-        $oldToken = substr($oldPayload, strlen('MTP1.C.'));
+        $originalPayload = (string) $createRes->json('data.qr_payload');
+        $originalToken = substr($originalPayload, strlen('MTP1.C.'));
 
-        // User tanpa izin cat.qr.regenerate ditolak (403)
-        Sanctum::actingAs($editorOnly);
-        $this->postJson("/api/v1/admin/cats/{$catId}/qr/regenerate", ['reason' => 'Hilang'])
-            ->assertStatus(403);
+        // Endpoint regenerate QR kucing telah dihapus agar cetakan akrilik selalu valid (FIX)
+        $this->assertContains(
+            $this->postJson("/api/v1/admin/cats/{$catId}/qr/regenerate", ['reason' => 'Hilang'])->getStatusCode(),
+            [404, 405]
+        );
+        $this->assertContains(
+            $this->postJson("/api/v1/admin/cats/{$catId}/qr", ['reason' => 'Hilang'])->getStatusCode(),
+            [404, 405]
+        );
+        $this->assertContains(
+            $this->actingAs($qrAdmin, 'web')->post("/admin/cats/{$catId}/qr", ['reason' => 'Hilang'])->getStatusCode(),
+            [404, 405]
+        );
 
-        // User berizin cat.qr.regenerate berhasil mencabut token lama & terbitkan token baru
+        // Update data kucing TIDAK mengubah token QR yang sudah terbit
         Sanctum::actingAs($qrAdmin);
-        $regenRes = $this->postJson("/api/v1/admin/cats/{$catId}/qr/regenerate", [
-            'reason' => 'Kalung lama rusak tergores',
+        $updateRes = $this->putJson("/api/v1/admin/cats/{$catId}", [
+            'name' => 'Mochi Update',
+            'temperament' => 'Sangat ramah',
+            'health_status' => 'UNDER_CARE',
+            'status_reason' => 'Pemeriksaan rutin',
         ])->assertOk();
 
-        $newPayload = $regenRes->json('data.qr_payload');
-        $newToken = substr($newPayload, strlen('MTP1.C.'));
-        $this->assertNotSame($oldPayload, $newPayload);
-
+        $this->assertSame($originalPayload, $updateRes->json('data.qr_payload'));
         $this->assertDatabaseHas('cat_qr_tokens', [
             'cat_id' => $catId,
-            'token' => $oldToken,
-            'status' => 'REVOKED',
-        ]);
-        $this->assertDatabaseHas('cat_qr_tokens', [
-            'cat_id' => $catId,
-            'token' => $newToken,
+            'token' => $originalToken,
             'status' => 'ACTIVE',
         ]);
 
-        // Audit log tidak menyimpan raw token lama/baru
-        $auditReasons = DB::table('audit_logs')->where('subject_id', $catId)->pluck('reason')->implode(' ');
-        $this->assertStringNotContainsString($oldToken, $auditReasons);
-        $this->assertStringNotContainsString($newToken, $auditReasons);
-
-        // ScanResolver menerima token baru & manual code lowercase, menolak token lama dengan QR_REVOKED
+        // ScanResolver menerima token permanen & manual code lowercase
         $resolver = app(ScanResolver::class);
-        $resolvedNew = $resolver->resolve($newPayload);
-        $this->assertSame('cat', $resolvedNew['type']);
-        $this->assertSame($catId, $resolvedNew['id']);
+        $resolved = $resolver->resolve($originalPayload);
+        $this->assertSame('cat', $resolved['type']);
+        $this->assertSame($catId, $resolved['id']);
 
         $resolvedManual = $resolver->resolve('cat777');
         $this->assertSame($catId, $resolvedManual['id']);
         $this->assertTrue($resolvedManual['is_manual']);
 
+        // Data historis token REVOKED tetap ditolak oleh ScanResolver dengan QR_REVOKED
+        $legacyRevokedToken = Str::random(32);
+        CatQrToken::create([
+            'cat_id' => $catId,
+            'token' => $legacyRevokedToken,
+            'status' => 'REVOKED',
+            'revoked_at' => now(),
+            'revoked_reason' => 'Data historis lama',
+        ]);
         try {
-            $resolver->resolve($oldPayload);
-            $this->fail('Token QR lama yang REVOKED seharusnya ditolak oleh ScanResolver.');
+            $resolver->resolve('MTP1.C.' . $legacyRevokedToken);
+            $this->fail('Token QR historis yang REVOKED seharusnya ditolak oleh ScanResolver.');
         } catch (BadRequestHttpException $e) {
             $this->assertStringContainsString('QR_REVOKED', $e->getMessage());
         }
 
-        // Download Tag Akrilik Depan (tanpa ID kucing), Belakang (tanpa teks tambahan), PDF Landscape, & PNG
+        // Download SVG Depan & Belakang berupa PURE artwork (TANPA bingkai akrilik & lubang ring)
         $frontSvg = $this->get("/api/v1/admin/cats/{$catId}/qr-download?format=acrylic_front")
             ->assertOk()
             ->assertHeader('Content-Type', 'image/svg+xml; charset=UTF-8')
             ->getContent();
         $this->assertStringContainsString('<svg', $frontSvg);
-        $this->assertStringContainsString('Mochi', $frontSvg);
+        $this->assertStringContainsString('data-layer="pure-artwork"', $frontSvg);
+        $this->assertStringNotContainsString('data-layer="acrylic-shell"', $frontSvg);
+        $this->assertStringContainsString('Mochi Update', $frontSvg);
         $this->assertStringNotContainsString('CAT777', $frontSvg);
 
         $backSvg = $this->get("/api/v1/admin/cats/{$catId}/qr-download?format=acrylic_back")
             ->assertOk()
             ->getContent();
+        $this->assertStringContainsString('data-layer="pure-artwork"', $backSvg);
+        $this->assertStringNotContainsString('data-layer="acrylic-shell"', $backSvg);
         $this->assertStringContainsString('Meowtopia', $backSvg);
         $this->assertStringContainsString('Google Play', $backSvg);
         $this->assertStringContainsString('App Store', $backSvg);
-        $this->assertStringNotContainsString('Pindai QR di sisi depan', $backSvg);
 
+        // Ekspor PDF Landscape berisi pure artwork tanpa pinggiran akrilik
         $pdfRes = $this->get("/api/v1/admin/cats/{$catId}/qr-download?format=acrylic_pdf")
             ->assertOk()
             ->assertHeader('Content-Type', 'application/pdf');
@@ -432,6 +443,9 @@ class CatCatalogTest extends TestCase
             ->assertOk()
             ->assertSee('openDetailModal')
             ->assertSee('Cari kucing atau ID...')
+            ->assertSee('data-layer="acrylic-shell"', false)
+            ->assertDontSee('Regenerate QR Baru')
+            ->assertDontSee('qrRegenerateForm')
             ->assertDontSee('Cetak Semua Tag Akrilik')
             ->assertDontSee('Master data tunggal')
             ->assertSee('10 per halaman')
@@ -485,5 +499,85 @@ class CatCatalogTest extends TestCase
             ->get('/admin/cats/qr-sheet')
             ->assertOk()
             ->assertSee('Comel');
+    }
+
+    public function test_multi_photo_gallery_upload_set_primary_and_delete_web_and_api(): void
+    {
+        Storage::fake('local');
+        config(['filesystems.default' => 'local']);
+
+        $admin = $this->makeUser(['cat.edit'], 'galleryadmin');
+        $viewer = $this->makeUser([], 'galleryviewer');
+        $pngBytes = base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=');
+
+        // 1. Tambah kucing via Web Admin beserta 1 foto utama + 2 foto tambahan sekaligus
+        $this->actingAs($admin, 'web')
+            ->post('/admin/cats', [
+                'name' => 'Neko Galeri',
+                'gender' => 'FEMALE',
+                'age_group' => 'ADULT',
+                'presence_status' => 'ON_CAMPUS',
+                'health_status' => 'HEALTHY',
+                'adoption_status' => 'READY',
+                'photo_angle' => 'front',
+                'photo' => UploadedFile::fake()->createWithContent('main.png', $pngBytes),
+                'photos' => [
+                    UploadedFile::fake()->createWithContent('left.png', $pngBytes),
+                    UploadedFile::fake()->createWithContent('tail.png', $pngBytes),
+                ],
+                'photo_angles' => ['left', 'tail'],
+            ])->assertRedirect();
+
+        $cat = Cat::where('name', 'Neko Galeri')->firstOrFail();
+        $photos = $cat->photos()->orderBy('sort_order')->get();
+        $this->assertCount(3, $photos);
+        $this->assertSame($photos[0]->media_id, $cat->primary_photo_media_id);
+        $this->assertSame(['front', 'left', 'tail'], $photos->pluck('angle')->all());
+
+        // 2. Upload foto tambahan via AJAX quick-uploader di Modal Detail Web Admin
+        $uploadRes = $this->actingAs($admin, 'web')
+            ->withHeaders(['X-Requested-With' => 'XMLHttpRequest', 'Accept' => 'application/json'])
+            ->post("/admin/cats/{$cat->id}/photos", [
+                'photos' => [
+                    UploadedFile::fake()->createWithContent('face.png', $pngBytes),
+                ],
+                'photo_angles' => ['face'],
+            ])
+            ->assertOk()
+            ->assertJsonPath('success', true);
+        $this->assertCount(4, $uploadRes->json('data.photos'));
+
+        // 3. Jadikan foto ke-2 sebagai Foto Utama via Web AJAX
+        $secondPhoto = $cat->photos()->where('angle', 'left')->firstOrFail();
+        $this->actingAs($admin, 'web')
+            ->withHeaders(['X-Requested-With' => 'XMLHttpRequest', 'Accept' => 'application/json'])
+            ->post("/admin/cats/{$cat->id}/photos/{$secondPhoto->id}/primary")
+            ->assertOk()
+            ->assertJsonPath('data.primary_photo_media_id', $secondPhoto->media_id);
+        $this->assertSame($secondPhoto->media_id, $cat->fresh()->primary_photo_media_id);
+
+        // 4. Hapus foto utama via Web AJAX -> otomatis mempromosikan foto tersisa pertama
+        $this->actingAs($admin, 'web')
+            ->withHeaders(['X-Requested-With' => 'XMLHttpRequest', 'Accept' => 'application/json'])
+            ->post("/admin/cats/{$cat->id}/photos/{$secondPhoto->id}/delete")
+            ->assertOk();
+        $cat->refresh();
+        $this->assertCount(3, $cat->photos);
+        $this->assertNotNull($cat->primary_photo_media_id);
+        $this->assertNotSame($secondPhoto->media_id, $cat->primary_photo_media_id);
+
+        // 5. Endpoint API set primary & delete bekerja untuk admin, ditolak untuk user biasa (403)
+        $tailPhoto = $cat->photos()->where('angle', 'tail')->firstOrFail();
+        Sanctum::actingAs($viewer);
+        $this->patchJson("/api/v1/admin/cats/{$cat->id}/photos/{$tailPhoto->id}/primary")->assertStatus(403);
+        $this->deleteJson("/api/v1/admin/cats/{$cat->id}/photos/{$tailPhoto->id}")->assertStatus(403);
+
+        Sanctum::actingAs($admin);
+        $this->patchJson("/api/v1/admin/cats/{$cat->id}/photos/{$tailPhoto->id}/primary")
+            ->assertOk()
+            ->assertJsonPath('data.primary_photo_media_id', $tailPhoto->media_id);
+        $this->deleteJson("/api/v1/admin/cats/{$cat->id}/photos/{$tailPhoto->id}")
+            ->assertOk();
+        $this->assertCount(2, $cat->fresh()->photos);
     }
 }

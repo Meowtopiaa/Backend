@@ -208,22 +208,13 @@ paths:
       responses:
         '201': { description: Foto berhasil diunggah }
 
-  /admin/cats/{id}/qr/regenerate:
-    post:
-      summary: Cabut token QR lama (REVOKED) dan terbitkan token baru (permission cat.qr.regenerate)
-      security: [{ sanctumAuth: [] }]
-      parameters:
-        - { name: id, in: path, required: true, schema: { type: string } }
-      responses:
-        '200': { description: Token QR baru diterbitkan }
-        '403': { description: Tidak memiliki izin cat.qr.regenerate }
-
   /admin/cats/{id}/qr-download:
     get:
-      summary: Unduh aset QR kalung (format acrylic_front, acrylic_back, svg, atau png)
+      summary: Unduh aset QR kalung permanen (artwork murni tanpa pinggiran akrilik untuk acrylic_front, acrylic_back, acrylic_pdf, svg, atau png)
+      description: Token QR kucing bersifat permanen (FIX) sejak diterbitkan dan tidak menyediakan endpoint regenerasi agar tag akrilik tercetak tetap berlaku walau profil kucing diperbarui.
       security: [{ sanctumAuth: [] }]
       parameters:
         - { name: id, in: path, required: true, schema: { type: string } }
-        - { name: format, in: query, schema: { type: string, enum: [acrylic_front, acrylic_back, svg, png], default: acrylic_front } }
+        - { name: format, in: query, schema: { type: string, enum: [acrylic_front, acrylic_back, acrylic_pdf, pdf, svg, png], default: acrylic_front } }
       responses:
-        '200': { description: Berkas SVG atau PNG siap cetak }
+        '200': { description: Berkas SVG murni, PDF siap cetak, atau QR PNG }

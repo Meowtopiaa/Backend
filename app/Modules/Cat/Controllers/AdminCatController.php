@@ -148,6 +148,50 @@ class AdminCatController extends Controller
     }
 
     /**
+     * PATCH /api/v1/admin/cats/{id}/photos/{photoId}/primary
+     */
+    public function setPrimaryPhoto(Request $request, string $id, string $photoId): JsonResponse
+    {
+        $cat = Cat::find($id);
+        if (!$cat) {
+            return ApiResponse::error('Kucing tidak ditemukan.', 404, 'NOT_FOUND');
+        }
+
+        if (!$cat->photos()->where('id', $photoId)->exists()) {
+            return ApiResponse::error('Foto kucing tidak ditemukan.', 404, 'NOT_FOUND');
+        }
+
+        $updated = $this->catService->setPrimaryPhoto($cat, $photoId, $request->user());
+
+        return ApiResponse::success(
+            $this->catService->getAdminCatDetail($updated),
+            'Foto utama profil kucing berhasil diperbarui.'
+        );
+    }
+
+    /**
+     * DELETE /api/v1/admin/cats/{id}/photos/{photoId}
+     */
+    public function deletePhoto(Request $request, string $id, string $photoId): JsonResponse
+    {
+        $cat = Cat::find($id);
+        if (!$cat) {
+            return ApiResponse::error('Kucing tidak ditemukan.', 404, 'NOT_FOUND');
+        }
+
+        if (!$cat->photos()->where('id', $photoId)->exists()) {
+            return ApiResponse::error('Foto kucing tidak ditemukan.', 404, 'NOT_FOUND');
+        }
+
+        $updated = $this->catService->deletePhoto($cat, $photoId, $request->user());
+
+        return ApiResponse::success(
+            $this->catService->getAdminCatDetail($updated),
+            'Foto kucing berhasil dihapus dari galeri.'
+        );
+    }
+
+    /**
      * DELETE /api/v1/admin/cats/{id} (Soft delete)
      */
     public function destroy(Request $request, string $id): JsonResponse
@@ -188,38 +232,7 @@ class AdminCatController extends Controller
     }
 
     /**
-     * POST /api/v1/admin/cats/{id}/qr/regenerate
-     * Permission: cat.qr.regenerate
-     */
-    public function regenerateQr(Request $request, string $id): JsonResponse
-    {
-        $cat = Cat::find($id);
-        if (!$cat) {
-            return ApiResponse::error('Kucing tidak ditemukan.', 404, 'NOT_FOUND');
-        }
-
-        $validated = $request->validate([
-            'reason' => ['nullable', 'string', 'max:500'],
-        ]);
-
-        $newToken = $this->catService->regenerateQrToken(
-            $cat,
-            $request->user(),
-            $validated['reason'] ?? null
-        );
-
-        return ApiResponse::success([
-            'cat_id' => $cat->id,
-            'unique_code' => $cat->unique_code,
-            'token_id' => $newToken->id,
-            'qr_status' => $newToken->status,
-            'qr_payload' => $this->qrCodeService->formatQrPayload($newToken->token),
-            'issued_at' => $newToken->issued_at?->toIso8601String(),
-        ], 'Token QR kalung kucing berhasil diperbarui dan token lama telah dicabut.');
-    }
-
-    /**
-     * GET /api/v1/admin/cats/{id}/qr-download?format=svg|png|acrylic_front|acrylic_back
+     * GET /api/v1/admin/cats/{id}/qr-download?format=svg|png|acrylic_front|acrylic_back|acrylic_pdf
      */
     public function downloadQr(Request $request, string $id): Response
     {
@@ -257,24 +270,24 @@ class AdminCatController extends Controller
 
             return response($pdf, 200, [
                 'Content-Type' => 'application/pdf',
-                'Content-Disposition' => 'attachment; filename="tag-akrilik-' . $safeName . '-' . $safeCode . '.pdf"',
+                'Content-Disposition' => 'attachment; filename="desain-tag-' . $safeName . '-' . $safeCode . '.pdf"',
             ]);
         }
 
         if ($format === 'acrylic_back') {
-            $svg = $this->qrCodeService->renderAcrylicBackSvg($this->resolveLogoDataUri());
+            $svg = $this->qrCodeService->renderAcrylicBackSvg($this->resolveLogoDataUri(), false, false);
 
             return response($svg, 200, [
                 'Content-Type' => 'image/svg+xml; charset=UTF-8',
-                'Content-Disposition' => 'attachment; filename="tag-akrilik-belakang-meowtopia.svg"',
+                'Content-Disposition' => 'attachment; filename="tag-belakang-meowtopia.svg"',
             ]);
         }
 
-        $svg = $this->qrCodeService->renderAcrylicFrontSvg($cat, $activeToken->token);
+        $svg = $this->qrCodeService->renderAcrylicFrontSvg($cat, $activeToken->token, false, false);
 
         return response($svg, 200, [
             'Content-Type' => 'image/svg+xml; charset=UTF-8',
-            'Content-Disposition' => 'attachment; filename="tag-akrilik-depan-' . $safeCode . '.svg"',
+            'Content-Disposition' => 'attachment; filename="tag-depan-' . $safeCode . '.svg"',
         ]);
     }
 
