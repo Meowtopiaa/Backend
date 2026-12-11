@@ -140,10 +140,10 @@ class FeedingRuleEngine
             'rule' => 'R4_PHOTO_UNIQUE',
             'result' => !$hasCountValid ? 'FAIL' : ($r4Pass ? 'PASS' : 'REVIEW'),
             'detail' => $r4Pass
-                ? "Bukti {$photoCount} foto unik tervalidasi melalui SHA-256."
+                ? "Bukti {$photoCount} foto belum pernah digunakan sebelumnya."
                 : (!$hasCountValid
                     ? 'Jumlah foto wajib 1 sampai 3.'
-                    : "Berkas foto identik (SHA-256 sama persis) dengan pengajuan sebelumnya ({$reusedRef})."),
+                    : "Foto yang diunggah sama persis dengan foto pada pengajuan sebelumnya ({$reusedRef})."),
         ];
 
         // R7 (P1): Deteksi Kemiripan Visual 64-bit pHash (Hamming <= 8 dalam 90 hari)
@@ -208,15 +208,15 @@ class FeedingRuleEngine
             $results[] = [
                 'rule' => 'R7_PHOTO_SIMILAR',
                 'result' => 'REVIEW',
-                'detail' => "Foto terdeteksi sangat mirip secara visual (jarak pHash {$similarMatch['distance']}/64, ambang <= " . self::PHASH_HAMMING_THRESHOLD . ") dengan pengajuan {$similarMatch['ref']}.",
+                'detail' => "Foto terlihat sangat mirip dengan foto pada pengajuan {$similarMatch['ref']}.",
             ];
         } else {
             $results[] = [
                 'rule' => 'R7_PHOTO_SIMILAR',
                 'result' => 'PASS',
                 'detail' => $computedPhashes > 0
-                    ? "Sidik visual pHash ({$computedPhashes} foto) tidak memiliki kemiripan mencurigakan dalam 90 hari terakhir."
-                    : 'Sidik visual pHash tidak menemukan duplikasi foto serupa.',
+                    ? "Tidak ditemukan kemiripan mencurigakan pada {$computedPhashes} foto dalam 90 hari terakhir."
+                    : 'Foto tidak terdeteksi mirip dengan pengajuan lainnya.',
             ];
         }
 
@@ -242,7 +242,7 @@ class FeedingRuleEngine
                 $exifCheckedCount++;
                 $diffMinutes = (int) round(abs($exifTime->diffInMinutes($referenceTime, false)));
                 if ($diffMinutes > $exifToleranceMinutes) {
-                    $exifMismatchDetail = "Jam pengambilan foto EXIF ({$exifTime->format('d M Y, H:i')} WIB) berselisih {$diffMinutes} menit dari waktu sesi ({$referenceTime->format('d M Y, H:i')} WIB; batas toleransi {$exifToleranceMinutes} menit).";
+                    $exifMismatchDetail = "Waktu pengambilan foto ({$exifTime->format('d M Y, H:i')} WIB) berbeda {$diffMinutes} menit dari waktu pemberian makan ({$referenceTime->format('d M Y, H:i')} WIB, batas wajar {$exifToleranceMinutes} menit).";
                     break;
                 }
                 $maxValidDiff = max($maxValidDiff, $diffMinutes);
@@ -261,8 +261,8 @@ class FeedingRuleEngine
                 'rule' => 'R8_EXIF_TIME_MATCH',
                 'result' => 'PASS',
                 'detail' => $exifCheckedCount > 0
-                    ? "Metadata jam EXIF pada {$exifCheckedCount} foto sesuai dengan waktu sesi (selisih maks {$maxValidDiff} menit)."
-                    : 'Metadata waktu EXIF tidak tersedia pada berkas foto; tetap menunggu verifikasi visual reviewer.',
+                    ? "Waktu pengambilan pada {$exifCheckedCount} foto sesuai dengan waktu pemberian makan (selisih maks {$maxValidDiff} menit)."
+                    : 'Waktu pengambilan tidak tercatat di foto; pastikan kesesuaian secara visual.',
             ];
         }
 
