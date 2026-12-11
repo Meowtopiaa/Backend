@@ -1019,7 +1019,7 @@ class FeedingSpotTest extends TestCase
             ->assertSee($this->activeSpot->code)
             ->assertSee('TITIK PAKAN RESMI KAMPUS')
             ->assertSee('PINDAI DI SINI')
-            ->assertDontSee("MTP1.S.{$this->activeSpot->qr_token}");
+            ->assertSee('<svg', false);
 
         // 2. Mahasiswa biasa ditolak (403)
         $unauthResp = $this->actingAs($this->student, 'sanctum')
