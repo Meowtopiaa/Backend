@@ -2,6 +2,7 @@
 
 use Illuminate\Support\Facades\Route;
 use App\Modules\Cat\Controllers\AdminCatWebController;
+use App\Modules\CatHunter\Controllers\AdminCatHunterWebController;
 use App\Modules\FeedingSpot\Controllers\AdminFeedingSpotController;
 
 Route::get('/', function () {
@@ -20,6 +21,9 @@ Route::get('/admin', function () {
     }
     if ($user && ($user->can('cat.edit') || $user->can('cat.curate'))) {
         return redirect('/admin/cats');
+    }
+    if ($user && $user->can('game.config')) {
+        return redirect('/admin/cat-hunter');
     }
 
     return redirect('/admin/login');
@@ -60,4 +64,9 @@ Route::middleware('auth')->prefix('admin/feeding')->group(function () {
         Route::get('/reviews/{id}', [AdminFeedingSpotController::class, 'adminPreviewReview']);
         Route::post('/activities/{id}/review', [AdminFeedingSpotController::class, 'adminPreviewSubmitReview']);
     });
+});
+
+Route::middleware(['auth', 'can:game.config'])->prefix('admin/cat-hunter')->group(function () {
+    Route::get('/', [AdminCatHunterWebController::class, 'index'])->name('admin.cat-hunter.index');
+    Route::post('/cats/{id}/reset-name', [AdminCatHunterWebController::class, 'resetCatName'])->name('admin.cat-hunter.reset-name');
 });

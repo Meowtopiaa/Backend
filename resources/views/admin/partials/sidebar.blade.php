@@ -3,6 +3,7 @@
     $navCanCats = $navUser && ($navUser->can('cat.edit') || $navUser->can('cat.curate'));
     $navCanSpots = $navUser && $navUser->can('spot.manage');
     $navCanReviews = $navUser && $navUser->can('feeding.review');
+    $navCanGame = $navUser && $navUser->can('game.config');
     $activeKey = $activeNav ?? '';
 
     $navUserName = $navUser?->name ?? 'Administrator';
@@ -70,11 +71,35 @@
         'items' => [],
     ];
 
+    $catHunterItems = [];
+    if ($navCanGame) {
+        $catHunterItems = [
+            [
+                'key' => 'cathunter-overview',
+                'label' => 'Ringkasan & Zona',
+                'href' => '/admin/cat-hunter?tab=overview',
+                'icon' => '<circle cx="12" cy="12" r="10"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/>',
+            ],
+            [
+                'key' => 'cathunter-encounters',
+                'label' => 'Log Pertemuan',
+                'href' => '/admin/cat-hunter?tab=encounters',
+                'icon' => '<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/>',
+            ],
+            [
+                'key' => 'cathunter-dex',
+                'label' => 'Nama Kucing & Pemain',
+                'href' => '/admin/cat-hunter?tab=dex',
+                'icon' => '<path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/>',
+            ],
+        ];
+    }
+
     $moduleMenus[] = [
         'id' => 'cathunter',
         'label' => 'CatHunter',
         'icon' => '<circle cx="12" cy="12" r="10"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/>',
-        'items' => [],
+        'items' => $catHunterItems,
     ];
 
     $moduleMenus[] = [
