@@ -154,6 +154,15 @@ class AdminFeedingSpotController extends Controller
             'cat_ids.*' => ['required', 'string', 'size:26', 'exists:cats,id'],
         ]);
 
+        if (!FeedingSpotManagementService::isPointInsideTelkomCampus((float) $validated['latitude'], (float) $validated['longitude'])) {
+            return ApiResponse::error(
+                'Titik lokasi ditolak: Koordinat berada di luar batas wilayah Kampus Telkom University.',
+                422,
+                'OUTSIDE_CAMPUS_BOUNDARY',
+                ['latitude' => ['Koordinat berada di luar batas wilayah Kampus Telkom University.']]
+            );
+        }
+
         if ($request->hasFile('photo')) {
             $validated['photo'] = $request->file('photo');
         }
@@ -211,6 +220,19 @@ class AdminFeedingSpotController extends Controller
             'cat_ids' => ['nullable', 'array'],
             'cat_ids.*' => ['required', 'string', 'size:26', 'exists:cats,id'],
         ]);
+
+        if (array_key_exists('latitude', $validated) || array_key_exists('longitude', $validated)) {
+            $targetLat = array_key_exists('latitude', $validated) ? (float) $validated['latitude'] : (float) $spot->latitude;
+            $targetLng = array_key_exists('longitude', $validated) ? (float) $validated['longitude'] : (float) $spot->longitude;
+            if (!FeedingSpotManagementService::isPointInsideTelkomCampus($targetLat, $targetLng)) {
+                return ApiResponse::error(
+                    'Titik lokasi ditolak: Koordinat berada di luar batas wilayah Kampus Telkom University.',
+                    422,
+                    'OUTSIDE_CAMPUS_BOUNDARY',
+                    ['latitude' => ['Koordinat berada di luar batas wilayah Kampus Telkom University.']]
+                );
+            }
+        }
 
         if ($request->hasFile('photo')) {
             $validated['photo'] = $request->file('photo');
@@ -1019,8 +1041,10 @@ class AdminFeedingSpotController extends Controller
             $validated['remove_photo'] = true;
         }
 
-        if (isset($validated['latitude'], $validated['longitude'])) {
-            if (!FeedingSpotManagementService::isPointInsideTelkomCampus((float) $validated['latitude'], (float) $validated['longitude'])) {
+        if (array_key_exists('latitude', $validated) || array_key_exists('longitude', $validated)) {
+            $targetLat = array_key_exists('latitude', $validated) ? (float) $validated['latitude'] : (float) $spot->latitude;
+            $targetLng = array_key_exists('longitude', $validated) ? (float) $validated['longitude'] : (float) $spot->longitude;
+            if (!FeedingSpotManagementService::isPointInsideTelkomCampus($targetLat, $targetLng)) {
                 return redirect('/admin/feeding?tab=spots&error=' . urlencode('Titik lokasi ditolak: Koordinat berada di luar batas wilayah Kampus Telkom University.'));
             }
         }
@@ -1173,7 +1197,7 @@ class AdminFeedingSpotController extends Controller
         $dailyCap = max(1, (int) FeedingSetting::getFloat('daily_reward_cap', FeedingSetting::getFloat('daily_reward_cap_count', 3.0)));
         $rewardPreview = app(\App\Modules\FeedingSpot\Services\FeedingRewardService::class)->calculateRewardSnapshot($activity, now());
         $isRewardCapped = (bool) ($rewardPreview['reward_capped'] ?? false);
-        $suggestedPoints = $isRewardCapped ? 0 : (int) ($rewardPreview['dynamic_points'] ?? 10);
+        $suggestedPoints = $isRewardCapped ? 0 : (int) ($rewardPreview['dynamic_points'] ?? 0);
 
         return view('feeding-spot::filament.review-evidence', [
             'activity' => $activity,

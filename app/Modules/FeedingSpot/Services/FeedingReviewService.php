@@ -239,7 +239,7 @@ class FeedingReviewService
             if ($decision === 'VERIFIED') {
                 $formulaSnapshot = $this->rewardService->calculateRewardSnapshot($locked, now());
                 $isFormulaCapped = (bool) ($formulaSnapshot['reward_capped'] ?? false);
-                $suggestedPoints = $isFormulaCapped ? 0 : (int) ($formulaSnapshot['dynamic_points'] ?? 10);
+                $suggestedPoints = $isFormulaCapped ? 0 : (int) ($formulaSnapshot['dynamic_points'] ?? 0);
                 $targetPoints = $isFormulaCapped
                     ? 0
                     : ($manualPoints !== null ? $manualPoints : $suggestedPoints);
