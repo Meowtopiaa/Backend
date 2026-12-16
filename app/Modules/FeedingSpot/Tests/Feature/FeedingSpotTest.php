@@ -3032,4 +3032,130 @@ class FeedingSpotTest extends TestCase
         $this->assertSame('YELLOW', $items[$spotYellow->id]['heatmap_level']);
         $this->assertSame('RED', $items[$spotRed->id]['heatmap_level']);
     }
+
+    public function test_backend_sync_dynamic_potential_points_location_fields_and_api_campus_boundary(): void
+    {
+        // 1. Endpoint API admin spot menolak koordinat di luar batas kampus Telkom University (422)
+        $this->actingAs($this->spotAdmin, 'sanctum')
+            ->postJson('/api/v1/admin/feeding/spots', [
+                'code' => 'SPOT-OUTSIDE-API',
+                'name' => 'Spot Luar Kampus',
+                'latitude' => -6.9600000,
+                'longitude' => 107.6100000,
+            ])
+            ->assertStatus(422)
+            ->assertJsonPath('code', 'OUTSIDE_CAMPUS_BOUNDARY');
+
+        // PATCH parsial (hanya latitude atau keduanya di luar kampus) juga ditolak 422
+        $this->actingAs($this->spotAdmin, 'sanctum')
+            ->patchJson("/api/v1/admin/feeding/spots/{$this->activeSpot->id}", [
+                'latitude' => -6.9500000,
+            ])
+            ->assertStatus(422)
+            ->assertJsonPath('code', 'OUTSIDE_CAMPUS_BOUNDARY');
+
+        // 2. Endpoint publik spots, detail, dan heatmap selalu mengirim location_name & location_number
+        $this->getJson('/api/v1/feeding/spots')
+            ->assertStatus(200)
+            ->assertJsonStructure([
+                'data' => [
+                    '*' => ['id', 'code', 'name', 'location_name', 'location_number'],
+                ],
+            ]);
+
+        $this->getJson("/api/v1/feeding/spots/{$this->activeSpot->id}")
+            ->assertStatus(200)
+            ->assertJsonStructure([
+                'data' => ['id', 'code', 'name', 'location_name', 'location_number'],
+            ]);
+
+        $this->getJson('/api/v1/feeding/heatmap')
+            ->assertStatus(200)
+            ->assertJsonStructure([
+                'data' => [
+                    '*' => ['spot_id', 'code', 'name', 'location_name', 'location_number'],
+                ],
+            ]);
+
+        // 3. startSession, confirmIntent, finalizeSession (dan replay), serta myActivities mengirim potential_points dinamis
+        FeedingSetting::updateMany(['base_points' => 12], $this->spotAdmin);
+
+        $startResp = $this->actingAs($this->student, 'sanctum')
+            ->withHeader('Idempotency-Key', 'idem-sync-start-01')
+            ->postJson('/api/v1/feeding/activities', [
+                'qr_token' => "MTP1.S.{$this->activeSpot->qr_token}",
+            ]);
+
+        $startResp->assertStatus(201)
+            ->assertJsonPath('data.reward_status', 'PENDING')
+            ->assertJsonPath('data.reward_capped', false)
+            ->assertJsonStructure([
+                'data' => [
+                    'activity_id',
+                    'potential_points',
+                    'reward_status',
+                    'reward_capped',
+                    'spot' => ['id', 'location_name', 'location_number'],
+                ],
+            ]);
+
+        $activityId = $startResp->json('data.activity_id');
+        $startPotential = (int) $startResp->json('data.potential_points');
+        // Dengan base_p0 = 12 dan spot belum diberi makan hari ini (Sp=1, St=1, Sq=0), nilai tidak boleh hardcode 10
+        $this->assertGreaterThan(10, $startPotential);
+        $this->assertLessThanOrEqual(20, $startPotential);
+
+        $intentResp = $this->actingAs($this->student, 'sanctum')
+            ->withHeader('Idempotency-Key', 'idem-sync-intent-01')
+            ->postJson("/api/v1/feeding/activities/{$activityId}/intent");
+
+        $intentResp->assertStatus(200)
+            ->assertJsonPath('data.potential_points', $startPotential)
+            ->assertJsonPath('data.reward_status', 'PENDING');
+
+        $mediaId = $this->createMediaRecord($this->student, hash('sha256', 'sync-proof-1'));
+
+        $finalResp = $this->actingAs($this->student, 'sanctum')
+            ->withHeader('Idempotency-Key', 'idem-sync-final-01')
+            ->postJson("/api/v1/feeding/activities/{$activityId}/finalize", [
+                'media_ids' => [$mediaId],
+                'food_type' => 'dry_food',
+                'food_amount' => '1 mangkuk',
+            ]);
+
+        $finalResp->assertStatus(200)
+            ->assertJsonPath('data.status', 'UNDER_REVIEW')
+            ->assertJsonPath('data.points_awarded', 0);
+
+        $finalPotential = (int) $finalResp->json('data.potential_points');
+        $this->assertGreaterThan(10, $finalPotential);
+
+        // Replay finalize (idempotency key baru terhadap aktivitas yang sudah difinalisasi) tetap mengembalikan potential_points dan points_awarded = 0
+        $replayResp = $this->actingAs($this->student, 'sanctum')
+            ->withHeader('Idempotency-Key', 'idem-sync-final-replay-02')
+            ->postJson("/api/v1/feeding/activities/{$activityId}/finalize", [
+                'media_ids' => [$mediaId],
+                'food_type' => 'dry_food',
+                'food_amount' => '1 mangkuk',
+            ]);
+
+        $replayResp->assertStatus(200)
+            ->assertJsonPath('data.is_replay', true)
+            ->assertJsonPath('data.points_awarded', 0)
+            ->assertJsonPath('data.potential_points', $finalPotential)
+            ->assertJsonPath('data.food_type', 'dry_food')
+            ->assertJsonPath('data.food_amount', '1 mangkuk');
+
+        // myActivities menyertakan potential_points, cat_id, & spot.location_name/location_number
+        $mineResp = $this->actingAs($this->student, 'sanctum')
+            ->getJson('/api/v1/feeding/activities/mine');
+
+        $mineResp->assertStatus(200);
+        $mineItem = collect($mineResp->json('data'))->firstWhere('id', $activityId);
+        $this->assertNotNull($mineItem);
+        $this->assertArrayHasKey('cat_id', $mineItem);
+        $this->assertSame($finalPotential, (int) $mineItem['potential_points']);
+        $this->assertNotEmpty($mineItem['spot']['location_name']);
+        $this->assertNotNull($mineItem['spot']['location_number']);
+    }
 }
