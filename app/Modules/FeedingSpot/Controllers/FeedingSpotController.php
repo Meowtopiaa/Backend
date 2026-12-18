@@ -97,6 +97,81 @@ class FeedingSpotController extends Controller
     }
 
     /**
+     * GET /api/v1/feeding/favorites
+     * Mengembalikan daftar ID spot favorit aktif milik pengguna yang sedang login.
+     */
+    public function listFavorites(Request $request): JsonResponse
+    {
+        $spotIds = DB::table('feeding_spot_favorites')
+            ->join('feeding_spots', 'feeding_spots.id', '=', 'feeding_spot_favorites.spot_id')
+            ->where('feeding_spot_favorites.user_id', $request->user()->id)
+            ->where('feeding_spots.status', '!=', 'INACTIVE')
+            ->orderByDesc('feeding_spot_favorites.created_at')
+            ->pluck('feeding_spot_favorites.spot_id')
+            ->values();
+
+        return ApiResponse::success($spotIds, 'Daftar spot favorit berhasil diambil.');
+    }
+
+    /**
+     * POST /api/v1/feeding/spots/{id}/favorite
+     * Menambahkan spot aktif ke daftar favorit pengguna (idempoten).
+     */
+    public function addFavorite(Request $request, string $id): JsonResponse
+    {
+        $spot = FeedingSpot::query()
+            ->where(function ($q) use ($id) {
+                $q->where('id', $id)->orWhere('code', $id);
+            })
+            ->first();
+
+        if (!$spot || $spot->status === 'INACTIVE') {
+            return ApiResponse::error('Titik feeding spot tidak ditemukan atau sudah tidak aktif.', 404, 'SPOT_NOT_FOUND');
+        }
+
+        $now = now();
+        DB::table('feeding_spot_favorites')->insertOrIgnore([
+            'id' => (string) Str::ulid(),
+            'user_id' => $request->user()->id,
+            'spot_id' => $spot->id,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+
+        return ApiResponse::success(
+            ['spot_id' => $spot->id, 'is_favorite' => true],
+            'Spot ditambahkan ke favorit.'
+        );
+    }
+
+    /**
+     * DELETE /api/v1/feeding/spots/{id}/favorite
+     * Menghapus spot dari daftar favorit pengguna (idempoten).
+     */
+    public function removeFavorite(Request $request, string $id): JsonResponse
+    {
+        $spot = FeedingSpot::query()
+            ->where(function ($q) use ($id) {
+                $q->where('id', $id)->orWhere('code', $id);
+            })
+            ->first();
+
+        if (!$spot) {
+            return ApiResponse::error('Titik feeding spot tidak ditemukan.', 404, 'SPOT_NOT_FOUND');
+        }
+
+        DB::table('feeding_spot_favorites')
+            ->where('user_id', $request->user()->id)
+            ->where('spot_id', $spot->id)
+            ->delete();
+
+        return ApiResponse::success(
+            ['spot_id' => $spot->id, 'is_favorite' => false],
+            'Spot dihapus dari favorit.'
+        );
+    }
+
+    /**
      * GET /api/v1/feeding/spots/{id}
      * Detail spot pemberian pakan beserta waktu terakhir diberi makan (last_fed_at),
      * agregat 14 hari, dan aktivitas terverifikasi terbaru (AFS-02, MEOW-6).
@@ -673,7 +748,7 @@ class FeedingSpotController extends Controller
         $query = FeedingActivity::query()
             ->where('user_id', $user->id)
             ->with([
-                'spot:id,code,name,latitude,longitude,status',
+                'spot:id,code,name,latitude,longitude,status,photo_media_id,photo_path',
                 'cat:id,unique_code,name',
                 'evidences',
                 'latestReview',
@@ -714,6 +789,8 @@ class FeedingSpotController extends Controller
                     'latitude' => (float) $a->spot->latitude,
                     'longitude' => (float) $a->spot->longitude,
                     'status' => $a->spot->status,
+                    'photo_url' => $a->spot->image_url,
+                    'image_url' => $a->spot->image_url,
                 ] : null,
                 'status' => $a->status,
                 'reward_status' => $a->reward_status,

@@ -31,6 +31,9 @@ Route::prefix('feeding')->group(function () {
     // Authenticated User Endpoints
     Route::middleware('auth:sanctum')->group(function () {
         Route::get('/activities/mine', [FeedingSpotController::class, 'myActivities']);
+        Route::get('/favorites', [FeedingSpotController::class, 'listFavorites']);
+        Route::post('/spots/{id}/favorite', [FeedingSpotController::class, 'addFavorite']);
+        Route::delete('/spots/{id}/favorite', [FeedingSpotController::class, 'removeFavorite']);
 
         // Idempotent Write Endpoints (†) (MEOW-8, MEOW-9, MEOW-11, AFS-12)
         Route::middleware(RequireIdempotencyKey::class)->group(function () {
