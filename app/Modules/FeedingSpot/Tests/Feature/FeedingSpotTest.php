@@ -3230,4 +3230,167 @@ class FeedingSpotTest extends TestCase
             ->assertStatus(200)
             ->assertJsonPath('data', []);
     }
+
+    public function test_review_queue_oldest_first_risk_filter_and_table_pagination(): void
+    {
+        $cleanOlder = FeedingActivity::create([
+            'id' => (string) Str::ulid(),
+            'feeding_record_ref' => 'REF-FLT-OLD-CLEAN',
+            'user_id' => $this->student->id,
+            'spot_id' => $this->activeSpot->id,
+            'location_lat' => (float) $this->activeSpot->latitude,
+            'location_lng' => (float) $this->activeSpot->longitude,
+            'status' => 'UNDER_REVIEW',
+            'reward_status' => 'PENDING',
+            'potential_points' => 10,
+            'flags' => ['RANDOM_SAMPLE'],
+            'food_type' => 'dry_food',
+            'food_amount' => '1 mangkuk',
+            'scanned_at' => now()->subHours(5),
+            'finalized_at' => now()->subHours(4),
+        ]);
+
+        $suspiciousMid = FeedingActivity::create([
+            'id' => (string) Str::ulid(),
+            'feeding_record_ref' => 'REF-FLT-MID-SUSP',
+            'user_id' => $this->student->id,
+            'spot_id' => $this->activeSpot->id,
+            'location_lat' => (float) $this->activeSpot->latitude,
+            'location_lng' => (float) $this->activeSpot->longitude,
+            'status' => 'UNDER_REVIEW',
+            'reward_status' => 'PENDING',
+            'potential_points' => 10,
+            'flags' => ['PHOTO_REUSED'],
+            'food_type' => 'dry_food',
+            'food_amount' => '1 mangkuk',
+            'scanned_at' => now()->subHours(3),
+            'finalized_at' => now()->subHours(2),
+        ]);
+
+        $cleanNewer = FeedingActivity::create([
+            'id' => (string) Str::ulid(),
+            'feeding_record_ref' => 'REF-FLT-NEW-CLEAN',
+            'user_id' => $this->student->id,
+            'spot_id' => $this->activeSpot->id,
+            'location_lat' => (float) $this->activeSpot->latitude,
+            'location_lng' => (float) $this->activeSpot->longitude,
+            'status' => 'UNDER_REVIEW',
+            'reward_status' => 'PENDING',
+            'potential_points' => 10,
+            'flags' => [],
+            'food_type' => 'wet_food',
+            'food_amount' => '1 sachet',
+            'scanned_at' => now()->subMinutes(20),
+            'finalized_at' => now()->subMinutes(10),
+        ]);
+
+        // 1. Default: terlama lebih dulu
+        $this->actingAs($this->spotAdmin, 'web')
+            ->get('/admin/feeding?tab=reviews')
+            ->assertStatus(200)
+            ->assertSeeInOrder(['REF-FLT-OLD-CLEAN', 'REF-FLT-MID-SUSP', 'REF-FLT-NEW-CLEAN']);
+
+        // 2. Filter Mencurigakan saja
+        $this->actingAs($this->spotAdmin, 'web')
+            ->get('/admin/feeding?tab=reviews&review_risk=suspicious')
+            ->assertStatus(200)
+            ->assertSee('REF-FLT-MID-SUSP')
+            ->assertDontSee('REF-FLT-OLD-CLEAN')
+            ->assertDontSee('REF-FLT-NEW-CLEAN');
+
+        // 3. Filter Tidak Mencurigakan saja (tetap terlama lebih dulu)
+        $this->actingAs($this->spotAdmin, 'web')
+            ->get('/admin/feeding?tab=reviews&review_risk=normal')
+            ->assertStatus(200)
+            ->assertSeeInOrder(['REF-FLT-OLD-CLEAN', 'REF-FLT-NEW-CLEAN'])
+            ->assertDontSee('REF-FLT-MID-SUSP');
+
+        // 4. Paginasi per halaman di Antrean Review & Tab Audit
+        $this->actingAs($this->spotAdmin, 'web')
+            ->get('/admin/feeding?tab=reviews&review_per_page=5&review_page=1')
+            ->assertStatus(200)
+            ->assertSee('Menampilkan');
+
+        $this->actingAs($this->spotAdmin, 'web')
+            ->get('/admin/feeding?tab=audit&audit_per_page=5&spot_history_page=1&review_history_page=1')
+            ->assertStatus(200);
+
+        // 5. API review-queue juga mendukung filter risk & paginasi opsional
+        $this->actingAs($this->spotAdmin, 'sanctum')
+            ->getJson('/api/v1/admin/feeding/review-queue?risk=suspicious&per_page=5')
+            ->assertStatus(200)
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.feeding_record_ref', 'REF-FLT-MID-SUSP');
+    }
+
+    public function test_soft_deleted_cats_are_excluded_from_spot_picker_and_attach_and_scan_resolver_is_case_insensitive(): void
+    {
+        $deletedCat = \App\Modules\Cat\Models\Cat::create([
+            'id' => (string) Str::ulid(),
+            'unique_code' => 'CDEL99',
+            'name' => 'Kucing Arsip Terhapus',
+            'presence_status' => 'ON_CAMPUS',
+            'health_status' => 'HEALTHY',
+            'adoption_status' => 'UNREVIEWED',
+            'verification_status' => 'VERIFIED',
+        ]);
+        $deletedCat->delete();
+
+        $this->actingAs($this->spotAdmin, 'web')
+            ->get('/admin/feeding?tab=spots')
+            ->assertStatus(200)
+            ->assertDontSee('Kucing Arsip Terhapus');
+
+        $this->actingAs($this->spotAdmin, 'sanctum')
+            ->postJson("/api/v1/admin/feeding/spots/{$this->activeSpot->id}/cats", [
+                'cat_ids' => [$deletedCat->id],
+            ])
+            ->assertStatus(422);
+
+        $this->actingAs($this->student, 'sanctum')
+            ->getJson('/api/v1/scan/resolve?code=' . strtolower($this->activeSpot->code))
+            ->assertStatus(200)
+            ->assertJsonPath('data.type', 'spot')
+            ->assertJsonPath('data.id', $this->activeSpot->id);
+    }
+
+    public function test_verified_activity_does_not_expose_rejection_reason_and_mine_requires_auth(): void
+    {
+        $this->getJson('/api/v1/feeding/activities/mine')->assertStatus(401);
+
+        $verified = FeedingActivity::create([
+            'id' => (string) Str::ulid(),
+            'feeding_record_ref' => 'REF-VER-NOREJ',
+            'user_id' => $this->student->id,
+            'spot_id' => $this->activeSpot->id,
+            'location_lat' => (float) $this->activeSpot->latitude,
+            'location_lng' => (float) $this->activeSpot->longitude,
+            'status' => 'VERIFIED',
+            'reward_status' => 'CREDITED',
+            'potential_points' => 10,
+            'reward_snapshot' => [
+                'points_awarded' => 10,
+                'rejection_reason' => 'Catatan lama sebelum banding',
+            ],
+            'food_type' => 'dry_food',
+            'scanned_at' => now()->subHour(),
+            'finalized_at' => now()->subMinutes(50),
+        ]);
+
+        \App\Modules\FeedingSpot\Models\FeedingReview::create([
+            'id' => (string) Str::ulid(),
+            'activity_id' => $verified->id,
+            'reviewer_id' => $this->spotAdmin->id,
+            'decision' => 'VERIFIED',
+            'reason' => 'Bukti mangkuk terlihat jelas.',
+        ]);
+
+        $response = $this->actingAs($this->student, 'sanctum')
+            ->getJson('/api/v1/feeding/activities/mine')
+            ->assertStatus(200);
+
+        $row = collect($response->json('data'))->firstWhere('id', $verified->id);
+        $this->assertNotNull($row);
+        $this->assertNull($row['rejection_reason']);
+    }
 }

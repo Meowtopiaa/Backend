@@ -57,6 +57,45 @@ class FeedingReviewService
     }
 
     /**
+     * Urutkan antrean dari pengajuan paling lama menunggu lebih dulu (oldest first / FIFO).
+     */
+    public function applyOldestFirstOrder(Builder $query): Builder
+    {
+        return $query
+            ->orderByRaw('COALESCE(finalized_at, created_at) ASC')
+            ->orderBy('created_at', 'asc')
+            ->orderBy('id', 'asc');
+    }
+
+    /**
+     * Filter antrean berdasarkan indikator mencurigakan (suspicious vs normal).
+     */
+    public function applySuspiciousFilter(Builder $query, ?string $riskFilter): Builder
+    {
+        $normalized = strtolower(trim((string) $riskFilter));
+        if (in_array($normalized, ['suspicious', 'flagged', 'mencurigakan'], true)) {
+            return $query->where(function (Builder $q): void {
+                foreach (FeedingRuleEngine::SUSPICIOUS_FLAGS as $flag) {
+                    $q->orWhereJsonContains('flags', $flag);
+                }
+            });
+        }
+
+        if (in_array($normalized, ['normal', 'clean', 'unflagged', 'tidak_mencurigakan'], true)) {
+            return $query->where(function (Builder $q): void {
+                $q->whereNull('flags')
+                    ->orWhere(function (Builder $sub): void {
+                        foreach (FeedingRuleEngine::SUSPICIOUS_FLAGS as $flag) {
+                            $sub->whereJsonDoesntContain('flags', $flag);
+                        }
+                    });
+            });
+        }
+
+        return $query;
+    }
+
+    /**
      * Format satu item aktivitas dalam antrean review beserta signed URL foto 10 menit,
      * flags sistem, dan hasil feeding_rule_results, tanpa data pribadi pengguna.
      */

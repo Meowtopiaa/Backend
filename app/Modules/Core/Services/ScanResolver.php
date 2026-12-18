@@ -48,8 +48,8 @@ class ScanResolver
             ];
         }
 
-        // Check if matches feeding spot code
-        $spot = DB::table('feeding_spots')->where('code', $code)->first();
+        // Check if matches feeding spot code (case-insensitive)
+        $spot = DB::table('feeding_spots')->whereRaw('UPPER(code) = ?', [strtoupper($code)])->first();
         if ($spot) {
             return [
                 'type' => 'spot',

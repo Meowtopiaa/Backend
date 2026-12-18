@@ -151,7 +151,7 @@ class AdminFeedingSpotController extends Controller
             'photo' => ['nullable', 'file', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
             'photo_media_id' => ['nullable', 'string', 'size:26', 'exists:media_files,id'],
             'cat_ids' => ['nullable', 'array'],
-            'cat_ids.*' => ['required', 'string', 'size:26', 'exists:cats,id'],
+            'cat_ids.*' => ['required', 'string', 'size:26', Rule::exists('cats', 'id')->whereNull('deleted_at')],
         ]);
 
         if (!FeedingSpotManagementService::isPointInsideTelkomCampus((float) $validated['latitude'], (float) $validated['longitude'])) {
@@ -218,7 +218,7 @@ class AdminFeedingSpotController extends Controller
             'photo_media_id' => ['nullable', 'string', 'size:26', 'exists:media_files,id'],
             'remove_photo' => ['nullable', 'boolean'],
             'cat_ids' => ['nullable', 'array'],
-            'cat_ids.*' => ['required', 'string', 'size:26', 'exists:cats,id'],
+            'cat_ids.*' => ['required', 'string', 'size:26', Rule::exists('cats', 'id')->whereNull('deleted_at')],
         ]);
 
         if (array_key_exists('latitude', $validated) || array_key_exists('longitude', $validated)) {
@@ -266,11 +266,26 @@ class AdminFeedingSpotController extends Controller
             : 'UNDER_REVIEW';
 
         $excludeSelf = $request->boolean('exclude_self', false);
+        $risk = $request->query('risk');
 
-        $items = $this->reviewService
-            ->getReviewQueueQuery($request->user(), excludeSelf: $excludeSelf, status: $status)
-            ->orderBy('finalized_at')
-            ->get()
+        $query = $this->reviewService->applyOldestFirstOrder(
+            $this->reviewService->applySuspiciousFilter(
+                $this->reviewService->getReviewQueueQuery($request->user(), excludeSelf: $excludeSelf, status: $status),
+                is_string($risk) ? $risk : null
+            )
+        );
+
+        if ($request->filled('per_page')) {
+            $perPage = max(1, min(50, (int) $request->query('per_page', 10)));
+            $paginator = $query->paginate($perPage);
+            $paginator->setCollection(
+                $paginator->getCollection()->map(fn (FeedingActivity $a) => $this->reviewService->formatQueueItem($a))->values()
+            );
+
+            return ApiResponse::paginated($paginator, 'Antrean review pemberian pakan berhasil diambil.');
+        }
+
+        $items = $query->get()
             ->map(fn (FeedingActivity $a) => $this->reviewService->formatQueueItem($a))
             ->values();
 
@@ -510,7 +525,7 @@ class AdminFeedingSpotController extends Controller
 
         $validated = $request->validate([
             'cat_ids' => ['required', 'array', 'min:1'],
-            'cat_ids.*' => ['required', 'string', 'size:26', 'exists:cats,id'],
+            'cat_ids.*' => ['required', 'string', 'size:26', Rule::exists('cats', 'id')->whereNull('deleted_at')],
         ]);
 
         $spot->cats()->syncWithoutDetaching($validated['cat_ids']);
@@ -779,16 +794,32 @@ class AdminFeedingSpotController extends Controller
             $activeTab = $defaultTab;
         }
 
-        // MEOW-22: Antrean review diurutkan dari pengajuan terlama lebih dulu (oldest first)
-        $pendingActivities = $canReview ? FeedingReviewQueueResource::getEloquentQuery($actor)
-            ->with(['evidence', 'cat:id,unique_code,name', 'ruleResults'])
-            ->orderBy('finalized_at')
-            ->get() : collect();
+        // MEOW-22: Antrean review diurutkan dari pengajuan paling lama menunggu lebih dulu (FIFO) + filter risiko + paginasi
+        $rawReviewRisk = strtolower(trim((string) $request->query('review_risk', '')));
+        $reviewRisk = in_array($rawReviewRisk, ['suspicious', 'normal'], true) ? $rawReviewRisk : '';
+        $reviewPerPage = max(1, min(50, (int) $request->query('review_per_page', 10)));
+
+        $baseReviewQuery = $canReview
+            ? FeedingReviewQueueResource::getEloquentQuery($actor)
+            : null;
+        $pendingCount = $baseReviewQuery ? (clone $baseReviewQuery)->count() : 0;
+        $pendingSuspiciousCount = $baseReviewQuery
+            ? $this->reviewService->applySuspiciousFilter(clone $baseReviewQuery, 'suspicious')->count()
+            : 0;
+        $pendingNormalCount = max(0, $pendingCount - $pendingSuspiciousCount);
+
+        $reviewsPaginator = $baseReviewQuery
+            ? $this->reviewService->applyOldestFirstOrder(
+                $this->reviewService->applySuspiciousFilter(
+                    (clone $baseReviewQuery)->with(['evidence', 'cat:id,unique_code,name', 'ruleResults']),
+                    $reviewRisk
+                )
+            )->paginate($reviewPerPage, ['*'], 'review_page')->appends($request->query())
+            : FeedingActivity::query()->whereRaw('1 = 0')->paginate($reviewPerPage, ['*'], 'review_page');
 
         $spotHistoryFilters = [
             'spot_id' => (string) $request->query('history_spot_id', ''),
             'action' => (string) $request->query('history_action', ''),
-            'actor_id' => (string) $request->query('history_actor_id', ''),
             'date_from' => (string) $request->query('history_date_from', ''),
             'date_to' => (string) $request->query('history_date_to', ''),
         ];
@@ -800,24 +831,22 @@ class AdminFeedingSpotController extends Controller
             'date_to' => (string) $request->query('review_date_to', ''),
         ];
 
+        $auditPerPage = max(1, min(50, (int) $request->query('audit_per_page', 10)));
         $reviewHistoryCount = $canReview ? FeedingReview::query()->count() : 0;
-        $reviewHistory = $canReview && $activeTab === 'audit'
-            ? $this->reviewService->getReviewHistoryQuery($reviewHistoryFilters)->limit(50)->get()
-            : collect();
+        $reviewHistoryPaginator = ($canReview && $activeTab === 'audit')
+            ? $this->reviewService->getReviewHistoryQuery($reviewHistoryFilters)
+                ->paginate($auditPerPage, ['*'], 'review_history_page')
+                ->appends($request->query())
+            : FeedingReview::query()->whereRaw('1 = 0')->paginate($auditPerPage, ['*'], 'review_history_page');
         $spotHistoryCount = $canManageSpots ? FeedingSpotHistory::query()->count() : 0;
-        $spotHistory = $canManageSpots && $activeTab === 'audit'
-            ? $this->spotService->getSpotHistoryQuery($spotHistoryFilters)->limit(50)->get()
-            : collect();
+        $spotHistoryPaginator = ($canManageSpots && $activeTab === 'audit')
+            ? $this->spotService->getSpotHistoryQuery($spotHistoryFilters)
+                ->paginate($auditPerPage, ['*'], 'spot_history_page')
+                ->appends($request->query())
+            : FeedingSpotHistory::query()->whereRaw('1 = 0')->paginate($auditPerPage, ['*'], 'spot_history_page');
 
         $filterSpots = ($canManageSpots || $canReview)
             ? FeedingSpot::query()->select(['id', 'code', 'name'])->orderBy('name')->get()
-            : collect();
-        $filterActors = $canManageSpots
-            ? User::query()
-                ->whereIn('id', FeedingSpotHistory::query()->whereNotNull('actor_id')->distinct()->pluck('actor_id'))
-                ->select(['id', 'name'])
-                ->orderBy('name')
-                ->get()
             : collect();
         $filterReviewers = $canReview
             ? User::query()
@@ -848,6 +877,7 @@ class AdminFeedingSpotController extends Controller
         $allSpotsCount = array_sum($statusCounts);
         $existingSpotCodes = $canManageSpots ? FeedingSpot::query()->pluck('code')->all() : [];
         $availableCats = $canManageSpots ? DB::table('cats')
+            ->whereNull('deleted_at')
             ->select(['id', 'unique_code', 'name', 'color_pattern', 'primary_photo_media_id', 'presence_status', 'health_status'])
             ->orderBy('name')
             ->get()
@@ -882,21 +912,30 @@ class AdminFeedingSpotController extends Controller
         }
 
         return view('feeding-spot::filament.admin-panel', [
-            'pendingActivities' => $pendingActivities,
-            'reviewHistory' => $reviewHistory,
+            'pendingActivities' => collect($reviewsPaginator->items()),
+            'reviewsPaginator' => $reviewsPaginator,
+            'pendingCount' => $pendingCount,
+            'pendingSuspiciousCount' => $pendingSuspiciousCount,
+            'pendingNormalCount' => $pendingNormalCount,
+            'reviewRisk' => $reviewRisk,
+            'reviewHistory' => collect($reviewHistoryPaginator->items()),
+            'reviewHistoryPaginator' => $reviewHistoryPaginator,
             'reviewHistoryCount' => $reviewHistoryCount,
             'spots' => $pageSpotItems,
             'spotQrPreviewMap' => $spotQrPreviewMap,
             'spotsPaginator' => $spotsPaginator,
             'statusCounts' => $statusCounts,
             'allSpotsCount' => $allSpotsCount,
-            'spotHistory' => $spotHistory,
+            'spotHistory' => collect($spotHistoryPaginator->items()),
+            'spotHistoryPaginator' => $spotHistoryPaginator,
             'spotHistoryCount' => $spotHistoryCount,
             'spotHistoryFilters' => $spotHistoryFilters,
             'reviewHistoryFilters' => $reviewHistoryFilters,
             'filterSpots' => $filterSpots,
-            'filterActors' => $filterActors,
             'filterReviewers' => $filterReviewers,
+            'territoryNames' => ($canManageSpots && $activeTab === 'audit')
+                ? DB::table('territories')->pluck('name', 'id')->all()
+                : [],
             'settings' => $settings,
             'existingSpotCodes' => $existingSpotCodes,
             'availableCats' => $availableCats,
@@ -987,12 +1026,12 @@ class AdminFeedingSpotController extends Controller
         if (is_array($rawCatIds)) {
             $cleanIds = array_values(array_unique(array_filter(array_map('trim', $rawCatIds))));
             if (!empty($cleanIds)) {
-                $validIds = DB::table('cats')->whereIn('id', $cleanIds)->pluck('id')->all();
+                $validIds = DB::table('cats')->whereNull('deleted_at')->whereIn('id', $cleanIds)->pluck('id')->all();
                 $spot->cats()->sync($validIds);
             }
         } elseif ($request->filled('cat_id')) {
             $catId = trim((string) $request->input('cat_id'));
-            if (DB::table('cats')->where('id', $catId)->exists()) {
+            if (DB::table('cats')->whereNull('deleted_at')->where('id', $catId)->exists()) {
                 $spot->cats()->sync([$catId]);
             }
         }
@@ -1066,14 +1105,14 @@ class AdminFeedingSpotController extends Controller
                 ? array_values(array_unique(array_filter(array_map('trim', $rawCatIds))))
                 : [];
             $validIds = !empty($cleanIds)
-                ? DB::table('cats')->whereIn('id', $cleanIds)->pluck('id')->all()
+                ? DB::table('cats')->whereNull('deleted_at')->whereIn('id', $cleanIds)->pluck('id')->all()
                 : [];
             $updated->cats()->sync($validIds);
         } elseif ($request->has('cat_id')) {
             $catId = trim((string) $request->input('cat_id', ''));
             if ($catId === '') {
                 $updated->cats()->detach();
-            } elseif (DB::table('cats')->where('id', $catId)->exists()) {
+            } elseif (DB::table('cats')->whereNull('deleted_at')->where('id', $catId)->exists()) {
                 $updated->cats()->sync([$catId]);
             }
         }
@@ -1091,7 +1130,7 @@ class AdminFeedingSpotController extends Controller
 
         if ($request->filled('add_cat_id')) {
             $addCatId = trim((string) $request->input('add_cat_id'));
-            if (!DB::table('cats')->where('id', $addCatId)->exists()) {
+            if (!DB::table('cats')->whereNull('deleted_at')->where('id', $addCatId)->exists()) {
                 if ($request->expectsJson()) {
                     return ApiResponse::error('Pilih data kucing kampus yang valid.', 422, 'INVALID_CAT');
                 }
@@ -1104,14 +1143,14 @@ class AdminFeedingSpotController extends Controller
                 ? array_values(array_unique(array_filter(array_map('trim', $rawCatIds))))
                 : [];
             $validIds = !empty($cleanIds)
-                ? DB::table('cats')->whereIn('id', $cleanIds)->pluck('id')->all()
+                ? DB::table('cats')->whereNull('deleted_at')->whereIn('id', $cleanIds)->pluck('id')->all()
                 : [];
             $spot->cats()->sync($validIds);
         } else {
             $catId = trim((string) $request->input('cat_id', ''));
             if ($catId === '') {
                 $spot->cats()->detach();
-            } elseif (!DB::table('cats')->where('id', $catId)->exists()) {
+            } elseif (!DB::table('cats')->whereNull('deleted_at')->where('id', $catId)->exists()) {
                 if ($request->expectsJson()) {
                     return ApiResponse::error('Pilih data kucing kampus yang valid.', 422, 'INVALID_CAT');
                 }
