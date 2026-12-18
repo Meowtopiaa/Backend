@@ -3158,4 +3158,76 @@ class FeedingSpotTest extends TestCase
         $this->assertNotEmpty($mineItem['spot']['location_name']);
         $this->assertNotNull($mineItem['spot']['location_number']);
     }
+
+    public function test_user_can_persist_and_remove_favorite_spots_with_isolation(): void
+    {
+        // 1. Belum login ditolak (401)
+        $this->getJson('/api/v1/feeding/favorites')->assertStatus(401);
+        $this->postJson("/api/v1/feeding/spots/{$this->activeSpot->id}/favorite")->assertStatus(401);
+        $this->deleteJson("/api/v1/feeding/spots/{$this->activeSpot->id}/favorite")->assertStatus(401);
+
+        // 2. Spot nonaktif / tidak ada ditolak (404)
+        $this->actingAs($this->student, 'sanctum')
+            ->postJson("/api/v1/feeding/spots/{$this->inactiveSpot->id}/favorite")
+            ->assertStatus(404)
+            ->assertJsonPath('code', 'SPOT_NOT_FOUND');
+
+        $this->actingAs($this->student, 'sanctum')
+            ->postJson('/api/v1/feeding/spots/01NONEXISTENTSPOT0000000000/favorite')
+            ->assertStatus(404);
+
+        // 3. Tambah favorit (termasuk idempoten jika dipanggil dua kali)
+        $this->actingAs($this->student, 'sanctum')
+            ->postJson("/api/v1/feeding/spots/{$this->activeSpot->id}/favorite")
+            ->assertStatus(200)
+            ->assertJsonPath('success', true)
+            ->assertJsonPath('data.is_favorite', true);
+
+        $this->actingAs($this->student, 'sanctum')
+            ->postJson("/api/v1/feeding/spots/{$this->activeSpot->id}/favorite")
+            ->assertStatus(200);
+
+        $this->assertSame(
+            1,
+            DB::table('feeding_spot_favorites')
+                ->where('user_id', $this->student->id)
+                ->where('spot_id', $this->activeSpot->id)
+                ->count()
+        );
+
+        $this->actingAs($this->student, 'sanctum')
+            ->getJson('/api/v1/feeding/favorites')
+            ->assertStatus(200)
+            ->assertJsonPath('data', [$this->activeSpot->id]);
+
+        // 4. Isolasi lintas pengguna
+        $this->actingAs($this->spotAdmin, 'sanctum')
+            ->getJson('/api/v1/feeding/favorites')
+            ->assertStatus(200)
+            ->assertJsonPath('data', []);
+
+        $this->actingAs($this->spotAdmin, 'sanctum')
+            ->deleteJson("/api/v1/feeding/spots/{$this->activeSpot->id}/favorite")
+            ->assertStatus(200);
+
+        $this->assertDatabaseHas('feeding_spot_favorites', [
+            'user_id' => $this->student->id,
+            'spot_id' => $this->activeSpot->id,
+        ]);
+
+        // 5. Hapus favorit & replay idempoten
+        $this->actingAs($this->student, 'sanctum')
+            ->deleteJson("/api/v1/feeding/spots/{$this->activeSpot->id}/favorite")
+            ->assertStatus(200)
+            ->assertJsonPath('data.is_favorite', false);
+
+        $this->actingAs($this->student, 'sanctum')
+            ->deleteJson("/api/v1/feeding/spots/{$this->activeSpot->id}/favorite")
+            ->assertStatus(200);
+
+        $this->actingAs($this->student, 'sanctum')
+            ->getJson('/api/v1/feeding/favorites')
+            ->assertStatus(200)
+            ->assertJsonPath('data', []);
+    }
 }
