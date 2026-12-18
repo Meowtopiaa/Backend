@@ -227,20 +227,198 @@
         .tab-section { display: none; }
         .tab-section.active { display: block; }
 
-        .audit-filter-form {
+        /* ================= AUDIT TAB (RIWAYAT SPOT & REVIEW) ================= */
+        .bento-hero--audit {
+            background: linear-gradient(135deg, #FFFFFF 0%, #FAF6F0 58%, #F2EAE0 100%);
+            border-color: var(--border-strong);
+        }
+        .bento-hero--audit .bento-hero-watermark { color: #8C7A6B; opacity: 0.12; }
+
+        .audit-panel + .audit-panel { margin-top: 22px; }
+
+        .audit-panel-head {
             display: flex;
-            flex-wrap: wrap;
-            gap: 8px;
             align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+        .audit-panel-meta {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex-wrap: wrap;
         }
 
-        .audit-filter-form .select-control,
-        .audit-filter-form .input-control {
-            height: 34px;
+        .audit-filter-bar {
+            padding: 14px 20px 16px;
+            background: var(--surface-subtle);
+            border-bottom: 1px solid var(--border);
+        }
+        .audit-filter-grid {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr)) repeat(2, minmax(136px, 0.85fr)) auto;
+            gap: 10px 12px;
+            align-items: end;
+        }
+        .audit-filter-grid.audit-filter-grid--4 {
+            grid-template-columns: repeat(2, minmax(0, 1fr)) repeat(2, minmax(136px, 0.85fr)) auto;
+        }
+        .audit-field {
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+            min-width: 0;
+        }
+        .audit-field label {
+            font-size: 11.5px;
+            font-weight: 600;
+            color: var(--text-secondary);
+            line-height: 1.2;
+        }
+        .audit-field .select-control,
+        .audit-field .input-control {
+            width: 100%;
+            min-width: 0;
+            height: 36px;
             font-size: 12.5px;
-            padding-top: 0;
-            padding-bottom: 0;
-            width: auto;
+            padding: 0 11px;
+            background: var(--surface);
+            border-radius: 9px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+        .audit-field .select-control {
+            padding-right: 30px;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='15' height='15' viewBox='0 0 24 24' fill='none' stroke='%2357534E' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
+            background-repeat: no-repeat;
+            background-position: right 9px center;
+            background-size: 14px 14px;
+        }
+        .audit-filter-actions {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .audit-filter-actions .btn {
+            height: 36px;
+            padding: 0 14px;
+            font-size: 12.5px;
+            border-radius: 9px;
+        }
+
+        .audit-table td { vertical-align: top; }
+        .audit-time {
+            white-space: nowrap;
+            font-variant-numeric: tabular-nums;
+            font-size: 12.5px;
+            font-weight: 600;
+            color: var(--text-primary);
+        }
+        .audit-sub {
+            font-size: 12px;
+            color: var(--text-muted);
+            margin-top: 3px;
+            line-height: 1.4;
+        }
+        .audit-primary {
+            font-size: 13px;
+            font-weight: 600;
+            color: var(--text-primary);
+            line-height: 1.35;
+        }
+        .audit-diff-list {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            font-size: 12.5px;
+            line-height: 1.4;
+            min-width: 190px;
+        }
+        .audit-diff-row {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: baseline;
+            gap: 4px;
+        }
+        .audit-diff-key {
+            font-weight: 600;
+            color: var(--text-secondary);
+        }
+        .audit-diff-old {
+            color: var(--text-muted);
+            text-decoration: line-through;
+            font-variant-numeric: tabular-nums;
+        }
+        .audit-diff-new {
+            color: var(--text-primary);
+            font-weight: 600;
+            font-variant-numeric: tabular-nums;
+        }
+        .audit-diff-arrow {
+            color: var(--text-muted);
+            font-size: 11px;
+        }
+        .audit-flags {
+            margin-top: 6px;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 4px;
+        }
+        .audit-flag-tag {
+            display: inline-flex;
+            align-items: center;
+            padding: 2px 8px;
+            border-radius: 6px;
+            font-size: 11px;
+            font-weight: 600;
+            background: var(--surface-subtle);
+            color: var(--text-secondary);
+            border: 1px solid var(--border);
+        }
+        .audit-flag-tag.is-risk {
+            background: var(--danger-bg);
+            color: #B91C1C;
+            border-color: var(--danger-border);
+        }
+        .audit-flag-tag.is-appeal {
+            background: var(--warning-bg);
+            color: #92400E;
+            border-color: var(--warning-border);
+        }
+        .audit-reward-line {
+            font-size: 12px;
+            color: var(--text-secondary);
+            font-weight: 500;
+            margin-top: 4px;
+            font-variant-numeric: tabular-nums;
+        }
+
+        @media (max-width: 1220px) {
+            .audit-filter-grid {
+                grid-template-columns: repeat(3, minmax(0, 1fr));
+            }
+            .audit-filter-grid.audit-filter-grid--4 {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+            }
+            .audit-filter-actions {
+                justify-content: flex-start;
+            }
+        }
+        @media (max-width: 720px) {
+            .audit-filter-bar { padding: 12px 14px 14px; }
+            .audit-filter-grid {
+                grid-template-columns: 1fr;
+            }
+            .audit-filter-actions .btn {
+                flex: 1;
+                height: 44px;
+            }
+            .audit-field .select-control,
+            .audit-field .input-control {
+                height: 44px;
+            }
         }
 
         .setting-card {
@@ -294,6 +472,52 @@
             background: #FEF3C7;
             color: #B45309;
             border: 1px solid #FDE68A;
+        }
+        .review-filter-pills {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            align-items: center;
+        }
+        .review-filter-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 6px 12px;
+            border-radius: 999px;
+            font-size: 12.5px;
+            font-weight: 600;
+            color: var(--text-secondary);
+            background: var(--surface);
+            border: 1px solid var(--border);
+            text-decoration: none;
+            transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+        }
+        .review-filter-pill:hover {
+            border-color: var(--primary-border);
+            color: var(--text-primary);
+            background: var(--surface-subtle);
+        }
+        .review-filter-pill.is-active {
+            background: var(--primary);
+            border-color: var(--primary);
+            color: #FFFFFF;
+        }
+        .review-filter-pill.is-danger.is-active {
+            background: #DC2626;
+            border-color: #DC2626;
+            color: #FFFFFF;
+        }
+        .review-filter-count {
+            font-size: 11px;
+            font-weight: 700;
+            padding: 1px 7px;
+            border-radius: 999px;
+            background: rgba(28, 25, 23, 0.08);
+        }
+        .review-filter-pill.is-active .review-filter-count {
+            background: rgba(255, 255, 255, 0.22);
+            color: #FFFFFF;
         }
 
         .upload-dropcard {
@@ -546,7 +770,10 @@
     $activeCount = (int) ($statusCounts['ACTIVE'] ?? 0);
     $tempCount = (int) ($statusCounts['TEMPORARILY_UNAVAILABLE'] ?? 0);
     $inactiveCount = (int) ($statusCounts['INACTIVE'] ?? 0);
-    $pendingCount = $pendingActivities->count();
+    $pendingCount = (int) ($pendingCount ?? $pendingActivities->count());
+    $pendingSuspiciousCount = (int) ($pendingSuspiciousCount ?? 0);
+    $pendingNormalCount = (int) ($pendingNormalCount ?? 0);
+    $activeReviewRisk = $reviewRisk ?? '';
 
     $statusLabels = [
         'ACTIVE' => 'Aktif',
@@ -832,22 +1059,10 @@
                             </table>
                         </div>
 
-                        @if($spotsPaginator->total() > 0)
-                        <div class="pagination-bar">
-                            <div class="pagination-info">
-                                Menampilkan <strong>{{ $spotsPaginator->firstItem() }}&ndash;{{ $spotsPaginator->lastItem() }}</strong> dari <strong>{{ $spotsPaginator->total() }}</strong> spot
-                            </div>
-                            @if($spotsPaginator->hasPages())
-                            <div class="pagination-links">
-                                <a href="{{ $spotsPaginator->previousPageUrl() ?? '#' }}" class="page-btn {{ $spotsPaginator->onFirstPage() ? 'disabled' : '' }}">&larr; Sebelumnya</a>
-                                @for($page = 1; $page <= $spotsPaginator->lastPage(); $page++)
-                                    <a href="{{ $spotsPaginator->url($page) }}" class="page-btn {{ $spotsPaginator->currentPage() === $page ? 'active' : '' }}">{{ $page }}</a>
-                                @endfor
-                                <a href="{{ $spotsPaginator->nextPageUrl() ?? '#' }}" class="page-btn {{ !$spotsPaginator->hasMorePages() ? 'disabled' : '' }}">Berikutnya &rarr;</a>
-                            </div>
-                            @endif
-                        </div>
-                        @endif
+                        @include('feeding-spot::filament.partials.pagination', [
+                            'paginator' => $spotsPaginator,
+                            'itemLabel' => 'spot',
+                        ])
 
                         @foreach(($spotQrPreviewMap ?? []) as $spotId => $qrData)
                             <template id="spot-qr-svg-{{ $spotId }}">{!! $qrData['qr_svg'] !!}</template>
@@ -886,8 +1101,30 @@
 
                 <div class="panel">
                     <div class="panel-header">
-                        <h2 class="panel-title">Antrean Menunggu Pemeriksaan (FIFO)</h2>
-                        <span class="badge badge-neutral">{{ $pendingCount }} antrean</span>
+                        <div>
+                            <h2 class="panel-title">Antrean Menunggu Pemeriksaan (Terlama di atas)</h2>
+                        </div>
+                        <span class="badge badge-neutral">{{ $reviewsPaginator->total() }} antrean</span>
+                    </div>
+
+                    <div class="toolbar">
+                        <div class="review-filter-pills" role="navigation" aria-label="Filter status risiko antrean review">
+                            <a href="/admin/feeding?tab=reviews" class="review-filter-pill {{ $activeReviewRisk === '' ? 'is-active' : '' }}">
+                                <span>Semua</span>
+                                <span class="review-filter-count">{{ $pendingCount }}</span>
+                            </a>
+                            <a href="/admin/feeding?tab=reviews&review_risk=suspicious" class="review-filter-pill is-danger {{ $activeReviewRisk === 'suspicious' ? 'is-active' : '' }}">
+                                <span>Mencurigakan</span>
+                                <span class="review-filter-count">{{ $pendingSuspiciousCount }}</span>
+                            </a>
+                            <a href="/admin/feeding?tab=reviews&review_risk=normal" class="review-filter-pill {{ $activeReviewRisk === 'normal' ? 'is-active' : '' }}">
+                                <span>Tidak Mencurigakan</span>
+                                <span class="review-filter-count">{{ $pendingNormalCount }}</span>
+                            </a>
+                        </div>
+                        @if($activeReviewRisk !== '')
+                            <a href="/admin/feeding?tab=reviews" class="btn btn-neutral btn-sm">Reset Filter</a>
+                        @endif
                     </div>
 
                     <div class="table-scroll">
@@ -908,6 +1145,7 @@
                                         $matchedSuspicious = array_values(array_intersect($itemFlags, array_keys($suspiciousFlagMap)));
                                         $isRowFlagged = !empty($matchedSuspicious);
                                         $isAppeal = ($item->appeal_status ?? 'NONE') === 'PENDING' || in_array('USER_APPEAL', $itemFlags, true);
+                                        $submittedAt = $item->finalized_at ?? $item->created_at;
                                     @endphp
                                     <tr class="{{ $isRowFlagged ? 'row-flagged' : '' }}">
                                         <td>
@@ -927,7 +1165,12 @@
                                             <div style="font-weight: 600;">{{ $item->user?->name ?? 'Relawan' }}</div>
                                         </td>
                                         <td>{{ $item->spot?->name ?? '-' }}</td>
-                                        <td>{{ $item->finalized_at?->format('d M Y, H:i') ?? '-' }}</td>
+                                        <td>
+                                            <div>{{ $submittedAt?->format('d M Y, H:i') ?? '-' }}</div>
+                                            @if($submittedAt)
+                                                <div style="font-size: 11.5px; color: var(--text-muted); margin-top: 2px;">{{ $submittedAt->diffForHumans() }}</div>
+                                            @endif
+                                        </td>
                                         <td>
                                             <a href="/admin/feeding/reviews/{{ $item->id }}" class="btn {{ $isRowFlagged ? 'btn-danger-solid' : 'btn-primary' }} btn-sm">
                                                 Periksa Detail
@@ -938,8 +1181,22 @@
                                     <tr>
                                         <td colspan="5">
                                             <div class="empty-state">
-                                                <div class="empty-state-title">Semua antrean sudah diperiksa.</div>
-                                                <p class="empty-state-desc">Tidak ada antrean review yang menunggu pemeriksaan saat ini.</p>
+                                                @if($activeReviewRisk === 'suspicious')
+                                                    <div class="empty-state-title">Tidak ada pengajuan mencurigakan.</div>
+                                                    <p class="empty-state-desc">Semua pengajuan yang menunggu pemeriksaan saat ini tidak memiliki peringatan dini.</p>
+                                                    <div style="margin-top: 14px;">
+                                                        <a href="/admin/feeding?tab=reviews" class="btn btn-neutral btn-sm">Tampilkan Semua</a>
+                                                    </div>
+                                                @elseif($activeReviewRisk === 'normal')
+                                                    <div class="empty-state-title">Tidak ada pengajuan normal.</div>
+                                                    <p class="empty-state-desc">Seluruh antrean yang tersisa saat ini memiliki peringatan dini.</p>
+                                                    <div style="margin-top: 14px;">
+                                                        <a href="/admin/feeding?tab=reviews" class="btn btn-neutral btn-sm">Tampilkan Semua</a>
+                                                    </div>
+                                                @else
+                                                    <div class="empty-state-title">Semua antrean sudah diperiksa.</div>
+                                                    <p class="empty-state-desc">Tidak ada antrean review yang menunggu pemeriksaan saat ini.</p>
+                                                @endif
                                             </div>
                                         </td>
                                     </tr>
@@ -947,11 +1204,72 @@
                             </tbody>
                         </table>
                     </div>
+
+                    @include('feeding-spot::filament.partials.pagination', [
+                        'paginator' => $reviewsPaginator,
+                        'itemLabel' => 'pengajuan',
+                    ])
                 </div>
             </section>
             @endif
 
-            <!-- ================= TAB 3: RIWAYAT SPOT & REVIEW (SOFT LAVENDER THEME) ================= -->
+            <!-- ================= TAB 3: RIWAYAT SPOT & REVIEW ================= -->
+            @php
+                $hasSpotHistoryFilters = collect($sFilters)->contains(fn ($v) => trim((string) $v) !== '');
+                $hasReviewHistoryFilters = collect($rFilters)->contains(fn ($v) => trim((string) $v) !== '');
+                $resetSpotHistoryQuery = array_filter([
+                    'tab' => 'audit',
+                    'review_decision' => $rFilters['decision'] ?? '',
+                    'review_spot_id' => $rFilters['spot_id'] ?? '',
+                    'review_reviewer_id' => $rFilters['reviewer_id'] ?? '',
+                    'review_date_from' => $rFilters['date_from'] ?? '',
+                    'review_date_to' => $rFilters['date_to'] ?? '',
+                ], fn ($v) => $v !== '');
+                $resetReviewHistoryQuery = array_filter([
+                    'tab' => 'audit',
+                    'history_spot_id' => $sFilters['spot_id'] ?? '',
+                    'history_action' => $sFilters['action'] ?? '',
+                    'history_date_from' => $sFilters['date_from'] ?? '',
+                    'history_date_to' => $sFilters['date_to'] ?? '',
+                ], fn ($v) => $v !== '');
+                $spotActionBadgeMap = [
+                    'CREATED' => 'status-active',
+                    'REACTIVATED' => 'status-active',
+                    'DEACTIVATED' => 'status-rejected',
+                    'MARKED_UNAVAILABLE' => 'status-temp',
+                    'QR_REGENERATED' => 'badge-info',
+                    'UPDATED' => 'status-inactive',
+                ];
+                $auditFlagLabels = [
+                    'PHOTO_REUSED' => 'Foto Duplikat',
+                    'PHOTO_SIMILAR' => 'Foto Mirip',
+                    'TIME_MISMATCH' => 'Waktu Foto Tidak Cocok',
+                    'HIGH_DAILY_FREQUENCY' => 'Pengajuan Terlalu Sering',
+                    'USER_APPEAL' => 'Banding Relawan',
+                    'FIRST_TWO_SUBMISSIONS' => 'Pengajuan Awal Relawan',
+                    'NEW_USER_SAMPLE' => 'Akun Relawan Baru',
+                    'RANDOM_SAMPLE' => 'Pemeriksaan Berkala',
+                    'NIGHT_FEEDING' => 'Pemberian Malam Hari',
+                    'RAPID_RESUBMISSION' => 'Jeda Pengajuan Terlalu Dekat',
+                ];
+                $auditRiskFlags = \App\Modules\FeedingSpot\Services\FeedingRuleEngine::SUSPICIOUS_FLAGS;
+                $auditRewardLabels = [
+                    'PENDING' => 'Menunggu',
+                    'CREDITED' => 'Poin Diberikan',
+                    'GRANTED' => 'Poin Diberikan',
+                    'NOT_ELIGIBLE' => 'Tidak Dapat Poin',
+                    'REVERSED' => 'Poin Dibatalkan',
+                ];
+                $fieldLabels = [
+                    'name' => 'Nama',
+                    'status' => 'Status',
+                    'latitude' => 'Latitude',
+                    'longitude' => 'Longitude',
+                    'territory_id' => 'Zona',
+                    'description' => 'Deskripsi',
+                    'status_reason' => 'Alasan',
+                ];
+            @endphp
             <section id="tabSection-audit" class="tab-section {{ $activeTab === 'audit' ? 'active' : '' }}">
                 <section class="bento-hero bento-hero--audit">
                     <svg class="bento-hero-watermark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -959,197 +1277,321 @@
                     </svg>
                     <div class="bento-hero-left">
                         <h1 class="bento-hero-title">Riwayat Spot &amp; Review</h1>
-                        <p class="bento-hero-sub">Catatan perubahan lokasi feeding spot dan hasil verifikasi relawan bersifat read-only.</p>
+                        <p class="bento-hero-sub">Log perubahan titik pakan dan keputusan verifikasi relawan. Data hanya-baca dan tidak dapat diubah.</p>
                     </div>
                 </section>
 
                 @if($canManageSpots)
-                <div class="panel">
-                    <div class="toolbar">
+                <div class="panel audit-panel">
+                    <div class="panel-header audit-panel-head">
                         <h2 class="panel-title">Riwayat Lokasi Spot (Read-only)</h2>
-                        <form method="GET" action="/admin/feeding" class="audit-filter-form">
-                            <input type="hidden" name="tab" value="audit">
-                            <select name="history_spot_id" class="select-control" style="min-width: 145px;">
-                                <option value="">Semua Spot</option>
-                                @foreach(($filterSpots ?? []) as $fs)
-                                    <option value="{{ $fs->id }}" {{ ($sFilters['spot_id'] ?? '') === $fs->id ? 'selected' : '' }}>{{ $fs->code }} — {{ $fs->name }}</option>
-                                @endforeach
-                            </select>
-                            <select name="history_action" class="select-control" style="min-width: 145px;">
-                                <option value="">Semua Aksi</option>
-                                @foreach($spotActionLabels as $actKey => $actLabel)
-                                    <option value="{{ $actKey }}" {{ ($sFilters['action'] ?? '') === $actKey ? 'selected' : '' }}>{{ $actLabel }}</option>
-                                @endforeach
-                            </select>
-                            <select name="history_actor_id" class="select-control" style="min-width: 135px;">
-                                <option value="">Semua Admin</option>
-                                @foreach(($filterActors ?? []) as $fa)
-                                    <option value="{{ $fa->id }}" {{ ($sFilters['actor_id'] ?? '') === $fa->id ? 'selected' : '' }}>{{ $fa->name }}</option>
-                                @endforeach
-                            </select>
-                            <input type="date" name="history_date_from" class="input-control" value="{{ $sFilters['date_from'] ?? '' }}" title="Dari Tanggal">
-                            <input type="date" name="history_date_to" class="input-control" value="{{ $sFilters['date_to'] ?? '' }}" title="Sampai Tanggal">
-                            <button type="submit" class="btn btn-primary btn-sm">Filter</button>
-                            <a href="/admin/feeding?tab=audit" class="btn btn-neutral btn-sm">Reset</a>
-                        </form>
+                        <div class="audit-panel-meta">
+                            <span class="badge badge-neutral">{{ $spotHistoryPaginator->total() }} catatan</span>
+                        </div>
                     </div>
+                    <form method="GET" action="/admin/feeding" class="audit-filter-bar">
+                        <input type="hidden" name="tab" value="audit">
+                        @foreach($resetSpotHistoryQuery as $qk => $qv)
+                            @if($qk !== 'tab')
+                                <input type="hidden" name="{{ $qk }}" value="{{ $qv }}">
+                            @endif
+                        @endforeach
+                        <div class="audit-filter-grid audit-filter-grid--4">
+                            <div class="audit-field">
+                                <label for="history_spot_id">Spot</label>
+                                <select id="history_spot_id" name="history_spot_id" class="select-control">
+                                    <option value="">Semua Spot</option>
+                                    @foreach(($filterSpots ?? []) as $fs)
+                                        <option value="{{ $fs->id }}" {{ ($sFilters['spot_id'] ?? '') === $fs->id ? 'selected' : '' }}>{{ $fs->code }} - {{ $fs->name }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                            <div class="audit-field">
+                                <label for="history_action">Aksi</label>
+                                <select id="history_action" name="history_action" class="select-control">
+                                    <option value="">Semua Aksi</option>
+                                    @foreach($spotActionLabels as $actKey => $actLabel)
+                                        @continue($actKey === 'QR_REGENERATED')
+                                        <option value="{{ $actKey }}" {{ ($sFilters['action'] ?? '') === $actKey ? 'selected' : '' }}>{{ $actLabel }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                            <div class="audit-field">
+                                <label for="history_date_from">Dari tanggal</label>
+                                <input id="history_date_from" type="date" name="history_date_from" class="input-control" value="{{ $sFilters['date_from'] ?? '' }}">
+                            </div>
+                            <div class="audit-field">
+                                <label for="history_date_to">Sampai tanggal</label>
+                                <input id="history_date_to" type="date" name="history_date_to" class="input-control" value="{{ $sFilters['date_to'] ?? '' }}">
+                            </div>
+                            <div class="audit-filter-actions">
+                                <button type="submit" class="btn btn-primary">Terapkan</button>
+                                @if($hasSpotHistoryFilters)
+                                    <a href="/admin/feeding?{{ http_build_query($resetSpotHistoryQuery) }}" class="btn btn-neutral">Reset</a>
+                                @endif
+                            </div>
+                        </div>
+                    </form>
                     <div class="table-scroll">
-                        <table class="data-table">
+                        <table class="data-table audit-table">
                             <thead>
                                 <tr>
-                                    <th>Waktu</th>
-                                    <th>Aksi</th>
-                                    <th>Spot</th>
-                                    <th>Admin Pelaku</th>
+                                    <th style="width: 150px;">Waktu</th>
+                                    <th style="width: 155px;">Aksi</th>
+                                    <th style="width: 230px;">Spot</th>
                                     <th>Ringkasan Perubahan</th>
-                                    <th>Alasan</th>
+                                    <th style="width: 230px;">Alasan</th>
                                 </tr>
                             </thead>
                             <tbody>
                                 @forelse($spotHistory as $history)
                                     @php
-                                        $old = $history->changes['old'] ?? [];
-                                        $new = $history->changes['new'] ?? [];
-                                        $changed = $history->changes['changed_fields'] ?? [];
-                                        $fieldLabels = ['name' => 'Nama', 'status' => 'Status', 'latitude' => 'Latitude', 'longitude' => 'Longitude', 'territory_id' => 'Zona', 'description' => 'Deskripsi', 'status_reason' => 'Alasan Status'];
+                                        $rawChanges = is_array($history->changes ?? null) ? $history->changes : [];
+                                        $diffEntries = [];
+                                        if (isset($rawChanges['changed_fields']) && is_array($rawChanges['changed_fields'])) {
+                                            $oldMap = is_array($rawChanges['old'] ?? null) ? $rawChanges['old'] : [];
+                                            $newMap = is_array($rawChanges['new'] ?? null) ? $rawChanges['new'] : [];
+                                            foreach ($rawChanges['changed_fields'] as $field) {
+                                                if (isset($fieldLabels[$field])) {
+                                                    $diffEntries[] = ['field' => $field, 'old' => $oldMap[$field] ?? null, 'new' => $newMap[$field] ?? null];
+                                                }
+                                            }
+                                        } else {
+                                            foreach ($rawChanges as $field => $pair) {
+                                                if (isset($fieldLabels[$field]) && is_array($pair) && (array_key_exists('old', $pair) || array_key_exists('new', $pair))) {
+                                                    $diffEntries[] = ['field' => $field, 'old' => $pair['old'] ?? null, 'new' => $pair['new'] ?? null];
+                                                }
+                                            }
+                                        }
+                                        $actionBadgeClass = $spotActionBadgeMap[$history->action] ?? 'status-inactive';
+                                        $zoneMap = $territoryNames ?? [];
+                                        $formatAuditVal = static function (string $field, mixed $val) use ($statusLabels, $zoneMap): string {
+                                            if ($val === null || $val === '') return '-';
+                                            if ($field === 'status') return $statusLabels[(string) $val] ?? (string) $val;
+                                            if ($field === 'territory_id') return $zoneMap[(string) $val] ?? 'Zona lainnya';
+                                            if (($field === 'latitude' || $field === 'longitude') && is_numeric($val)) {
+                                                return number_format((float) $val, 5, '.', '');
+                                            }
+                                            return is_scalar($val) ? (string) $val : json_encode($val);
+                                        };
                                     @endphp
                                     <tr>
-                                        <td style="white-space: nowrap; color: var(--text-secondary);">{{ $history->created_at?->format('d M Y, H:i') }}</td>
-                                        <td><span class="status-label status-inactive">{{ $spotActionLabels[$history->action] ?? $history->action }}</span></td>
                                         <td>
-                                            <div class="spot-code">{{ $history->spot?->code ?? ($new['code'] ?? $old['code'] ?? '-') }}</div>
-                                            <div style="font-size:12.5px; color: var(--text-secondary);">{{ $history->spot?->name ?? ($new['name'] ?? $old['name'] ?? '-') }}</div>
+                                            <div class="audit-time">{{ $history->created_at?->format('d M Y') ?? '-' }}</div>
+                                            <div class="audit-sub" style="font-variant-numeric: tabular-nums;">{{ $history->created_at?->format('H:i') }} WIB</div>
                                         </td>
-                                        <td>{{ $history->actor?->name ?? 'Sistem / Admin' }}</td>
                                         <td>
-                                            @if($history->action === 'QR_REGENERATED')
-                                                <span>Token QR spot diganti (token lama dicabut)</span>
-                                            @else
-                                                @foreach($changed as $field)
-                                                    @if(isset($fieldLabels[$field]))
-                                                        <div><strong>{{ $fieldLabels[$field] }}:</strong> {{ $old[$field] ?? '—' }} &rarr; {{ $new[$field] ?? '—' }}</div>
-                                                    @endif
-                                                @endforeach
-                                            @endif
+                                            <span class="status-label {{ $actionBadgeClass }}">{{ $spotActionLabels[$history->action] ?? $history->action }}</span>
                                         </td>
-                                        <td style="color: var(--text-secondary);">{{ $history->reason ?: '-' }}</td>
+                                        <td>
+                                            @php
+                                                $spotCodeFallback = $rawChanges['new']['code'] ?? $rawChanges['old']['code'] ?? '-';
+                                                $spotNameFallback = $rawChanges['new']['name'] ?? $rawChanges['old']['name'] ?? '-';
+                                            @endphp
+                                            <div class="spot-code">{{ $history->spot?->code ?? $spotCodeFallback }}</div>
+                                            <div class="audit-sub" style="color: var(--text-secondary);">{{ $history->spot?->name ?? $spotNameFallback }}</div>
+                                        </td>
+                                        <td>
+                                            <div class="audit-diff-list">
+                                                @if($history->action === 'QR_REGENERATED')
+                                                    <span style="color: var(--text-secondary);">Token QR diganti (token lama dicabut).</span>
+                                                @elseif(!empty($diffEntries))
+                                                    @foreach($diffEntries as $entry)
+                                                        <div class="audit-diff-row">
+                                                            <span class="audit-diff-key">{{ $fieldLabels[$entry['field']] }}:</span>
+                                                            @if($entry['old'] !== null && $entry['old'] !== '')
+                                                                <span class="audit-diff-old">{{ $formatAuditVal($entry['field'], $entry['old']) }}</span>
+                                                                <span class="audit-diff-arrow" aria-hidden="true">&rarr;</span>
+                                                            @endif
+                                                            <span class="audit-diff-new">{{ $formatAuditVal($entry['field'], $entry['new']) }}</span>
+                                                        </div>
+                                                    @endforeach
+                                                @else
+                                                    <span style="color: var(--text-muted);">-</span>
+                                                @endif
+                                            </div>
+                                        </td>
+                                        <td>
+                                            <div class="clamp-2" style="font-size: 12.5px; color: var(--text-secondary);" title="{{ $history->reason ?: '' }}">{{ $history->reason ?: '-' }}</div>
+                                        </td>
                                     </tr>
                                 @empty
-                                    <tr><td colspan="6" style="text-align: center; padding: 36px; color: var(--text-muted);">Belum ada riwayat perubahan lokasi.</td></tr>
+                                    <tr>
+                                        <td colspan="5">
+                                            <div class="empty-state">
+                                                @if($hasSpotHistoryFilters)
+                                                    <div class="empty-state-title">Tidak ada riwayat yang cocok.</div>
+                                                    <p class="empty-state-desc">Ubah atau atur ulang filter untuk melihat catatan perubahan spot lainnya.</p>
+                                                    <div style="margin-top: 14px;">
+                                                        <a href="/admin/feeding?{{ http_build_query($resetSpotHistoryQuery) }}" class="btn btn-neutral btn-sm">Reset Filter</a>
+                                                    </div>
+                                                @else
+                                                    <div class="empty-state-title">Belum ada riwayat perubahan lokasi.</div>
+                                                    <p class="empty-state-desc">Setiap penambahan, pembaruan, atau penggantian QR spot akan tercatat otomatis di sini.</p>
+                                                @endif
+                                            </div>
+                                        </td>
+                                    </tr>
                                 @endforelse
                             </tbody>
                         </table>
                     </div>
+                    @include('feeding-spot::filament.partials.pagination', [
+                        'paginator' => $spotHistoryPaginator,
+                        'itemLabel' => 'riwayat spot',
+                    ])
                 </div>
                 @endif
 
                 @if($canReview)
-                <div class="panel" style="margin-top: 18px;">
-                    <div class="toolbar">
+                <div class="panel audit-panel">
+                    <div class="panel-header audit-panel-head">
                         <h2 class="panel-title">Riwayat Keputusan Review (Read-only)</h2>
-                        <form method="GET" action="/admin/feeding" class="audit-filter-form">
-                            <input type="hidden" name="tab" value="audit">
-                            <select name="review_decision" class="select-control" style="min-width: 135px;">
-                                <option value="">Semua Keputusan</option>
-                                <option value="VERIFIED" {{ ($rFilters['decision'] ?? '') === 'VERIFIED' ? 'selected' : '' }}>Disetujui</option>
-                                <option value="REJECTED" {{ ($rFilters['decision'] ?? '') === 'REJECTED' ? 'selected' : '' }}>Ditolak</option>
-                            </select>
-                            <select name="review_spot_id" class="select-control" style="min-width: 145px;">
-                                <option value="">Semua Spot</option>
-                                @foreach(($filterSpots ?? []) as $fs)
-                                    <option value="{{ $fs->id }}" {{ ($rFilters['spot_id'] ?? '') === $fs->id ? 'selected' : '' }}>{{ $fs->code }} — {{ $fs->name }}</option>
-                                @endforeach
-                            </select>
-                            <select name="review_reviewer_id" class="select-control" style="min-width: 140px;">
-                                <option value="">Semua Reviewer</option>
-                                @foreach(($filterReviewers ?? []) as $fr)
-                                    <option value="{{ $fr->id }}" {{ ($rFilters['reviewer_id'] ?? '') === $fr->id ? 'selected' : '' }}>{{ $fr->name }}</option>
-                                @endforeach
-                            </select>
-                            <input type="date" name="review_date_from" class="input-control" value="{{ $rFilters['date_from'] ?? '' }}" title="Dari Tanggal">
-                            <input type="date" name="review_date_to" class="input-control" value="{{ $rFilters['date_to'] ?? '' }}" title="Sampai Tanggal">
-                            <button type="submit" class="btn btn-primary btn-sm">Filter</button>
-                            <a href="/admin/feeding?tab=audit" class="btn btn-neutral btn-sm">Reset</a>
-                        </form>
+                        <div class="audit-panel-meta">
+                            <span class="badge badge-neutral">{{ $reviewHistoryPaginator->total() }} catatan</span>
+                        </div>
                     </div>
+                    <form method="GET" action="/admin/feeding" class="audit-filter-bar">
+                        <input type="hidden" name="tab" value="audit">
+                        @foreach($resetReviewHistoryQuery as $qk => $qv)
+                            @if($qk !== 'tab')
+                                <input type="hidden" name="{{ $qk }}" value="{{ $qv }}">
+                            @endif
+                        @endforeach
+                        <div class="audit-filter-grid">
+                            <div class="audit-field">
+                                <label for="review_decision">Keputusan</label>
+                                <select id="review_decision" name="review_decision" class="select-control">
+                                    <option value="">Semua Keputusan</option>
+                                    <option value="VERIFIED" {{ ($rFilters['decision'] ?? '') === 'VERIFIED' ? 'selected' : '' }}>Disetujui</option>
+                                    <option value="REJECTED" {{ ($rFilters['decision'] ?? '') === 'REJECTED' ? 'selected' : '' }}>Ditolak</option>
+                                </select>
+                            </div>
+                            <div class="audit-field">
+                                <label for="review_spot_id">Spot</label>
+                                <select id="review_spot_id" name="review_spot_id" class="select-control">
+                                    <option value="">Semua Spot</option>
+                                    @foreach(($filterSpots ?? []) as $fs)
+                                        <option value="{{ $fs->id }}" {{ ($rFilters['spot_id'] ?? '') === $fs->id ? 'selected' : '' }}>{{ $fs->code }} - {{ $fs->name }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                            <div class="audit-field">
+                                <label for="review_reviewer_id">Reviewer</label>
+                                <select id="review_reviewer_id" name="review_reviewer_id" class="select-control">
+                                    <option value="">Semua Reviewer</option>
+                                    @foreach(($filterReviewers ?? []) as $fr)
+                                        <option value="{{ $fr->id }}" {{ ($rFilters['reviewer_id'] ?? '') === $fr->id ? 'selected' : '' }}>{{ $fr->name }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                            <div class="audit-field">
+                                <label for="review_date_from">Dari tanggal</label>
+                                <input id="review_date_from" type="date" name="review_date_from" class="input-control" value="{{ $rFilters['date_from'] ?? '' }}">
+                            </div>
+                            <div class="audit-field">
+                                <label for="review_date_to">Sampai tanggal</label>
+                                <input id="review_date_to" type="date" name="review_date_to" class="input-control" value="{{ $rFilters['date_to'] ?? '' }}">
+                            </div>
+                            <div class="audit-filter-actions">
+                                <button type="submit" class="btn btn-primary">Terapkan</button>
+                                @if($hasReviewHistoryFilters)
+                                    <a href="/admin/feeding?{{ http_build_query($resetReviewHistoryQuery) }}" class="btn btn-neutral">Reset</a>
+                                @endif
+                            </div>
+                        </div>
+                    </form>
                     <div class="table-scroll">
-                        <table class="data-table">
+                        <table class="data-table audit-table">
                             <thead>
                                 <tr>
-                                    <th>Referensi &amp; Waktu</th>
-                                    <th>Spot &amp; Relawan</th>
-                                    <th>Keputusan &amp; Info</th>
+                                    <th style="width: 195px;">Referensi &amp; Waktu</th>
+                                    <th style="width: 220px;">Spot &amp; Relawan</th>
+                                    <th style="width: 215px;">Keputusan &amp; Poin</th>
                                     <th>Reviewer &amp; Catatan</th>
-                                    <th style="width: 120px;">Aksi</th>
+                                    <th style="width: 118px;">Aksi</th>
                                 </tr>
                             </thead>
                             <tbody>
                                 @forelse($reviewHistory as $review)
+                                    @php
+                                        $rwStatus = strtoupper((string) ($review->activity?->reward_status ?? ''));
+                                        $awardedPts = (int) ($review->activity?->points_awarded ?? 0);
+                                        $rwLabel = $auditRewardLabels[$rwStatus] ?? ($rwStatus !== '' ? ucwords(strtolower(str_replace('_', ' ', $rwStatus))) : '-');
+                                        if ($review->decision === 'VERIFIED' && $awardedPts > 0) {
+                                            $rwLabel .= ' (+' . $awardedPts . ' poin)';
+                                        }
+                                        $rowFlags = is_array($review->activity?->flags) ? $review->activity->flags : [];
+                                    @endphp
                                     <tr>
-                                        <td style="white-space: nowrap;">
+                                        <td>
                                             <div class="spot-code">{{ $review->activity?->feeding_record_ref ?? '-' }}</div>
-                                            <div style="font-size:12px; color: var(--text-muted); margin-top: 2px;">{{ $review->created_at?->format('d M Y, H:i') }}</div>
+                                            <div class="audit-sub" style="font-variant-numeric: tabular-nums;">{{ $review->created_at?->format('d M Y, H:i') }} WIB</div>
                                         </td>
                                         <td>
-                                            <div style="font-weight: 600;">{{ $review->activity?->spot?->name ?? '-' }}</div>
-                                            <div style="font-size:12px; color: var(--text-muted); margin-top: 2px;">{{ $review->activity?->user?->name ?? 'Relawan' }}</div>
+                                            <div class="audit-primary">{{ $review->activity?->spot?->name ?? '-' }}</div>
+                                            <div class="audit-sub">{{ $review->activity?->user?->name ?? 'Relawan' }}</div>
                                         </td>
                                         <td>
-                                            @php
-                                                $auditFlagLabels = [
-                                                    'PHOTO_REUSED' => 'Foto Duplikat',
-                                                    'PHOTO_SIMILAR' => 'Foto Mirip',
-                                                    'TIME_MISMATCH' => 'Waktu Foto Tidak Cocok',
-                                                    'HIGH_DAILY_FREQUENCY' => 'Pengajuan Terlalu Sering',
-                                                    'USER_APPEAL' => 'Banding Relawan',
-                                                    'FIRST_TWO_SUBMISSIONS' => 'Pengajuan Awal Relawan',
-                                                    'NEW_USER_SAMPLE' => 'Akun Relawan Baru',
-                                                    'RANDOM_SAMPLE' => 'Pemeriksaan Berkala',
-                                                    'NIGHT_FEEDING' => 'Pemberian Malam Hari',
-                                                    'RAPID_RESUBMISSION' => 'Jeda Pengajuan Terlalu Dekat',
-                                                ];
-                                                $auditRewardLabels = [
-                                                    'PENDING' => 'Menunggu',
-                                                    'GRANTED' => 'Poin Diberikan',
-                                                    'NOT_ELIGIBLE' => 'Tidak Dapat Poin',
-                                                    'REVERSED' => 'Poin Dibatalkan',
-                                                ];
-                                                $rwStatus = $review->activity?->reward_status ?? '';
-                                            @endphp
-                                            <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+                                            <div>
                                                 @if($review->decision === 'REJECTED')
                                                     <span class="status-label status-rejected">Ditolak</span>
                                                 @else
                                                     <span class="status-label status-active">Disetujui</span>
                                                 @endif
-                                                <span style="font-size: 11.5px; color: var(--text-muted);">{{ $auditRewardLabels[$rwStatus] ?? ($rwStatus ?: '-') }}</span>
                                             </div>
-                                            @if(!empty($review->activity?->flags))
-                                                <div style="margin-top: 5px; display: flex; flex-wrap: wrap; gap: 4px;">
-                                                    @foreach($review->activity->flags as $fl)
-                                                        <span class="status-label status-temp" style="font-size: 10.5px;">{{ $auditFlagLabels[$fl] ?? ucwords(strtolower(str_replace('_', ' ', (string) $fl))) }}</span>
+                                            <div class="audit-reward-line">{{ $rwLabel }}</div>
+                                            @if(!empty($rowFlags))
+                                                <div class="audit-flags">
+                                                    @foreach($rowFlags as $fl)
+                                                        @php
+                                                            $flKey = (string) $fl;
+                                                            $flClass = in_array($flKey, $auditRiskFlags, true)
+                                                                ? 'is-risk'
+                                                                : ($flKey === 'USER_APPEAL' ? 'is-appeal' : '');
+                                                        @endphp
+                                                        <span class="audit-flag-tag {{ $flClass }}">{{ $auditFlagLabels[$flKey] ?? ucwords(strtolower(str_replace('_', ' ', $flKey))) }}</span>
                                                     @endforeach
                                                 </div>
                                             @endif
                                         </td>
                                         <td>
-                                            <div style="font-weight: 600; font-size: 13px;">{{ $review->reviewer?->name ?? '-' }}</div>
-                                            <div class="clamp-2" style="color: var(--text-secondary); font-size: 12.5px; margin-top: 2px;" title="{{ $review->reason ?: '-' }}">{{ $review->reason ?: '-' }}</div>
+                                            <div class="audit-primary">{{ $review->reviewer?->name ?? '-' }}</div>
+                                            <div class="clamp-2 audit-sub" style="color: var(--text-secondary); font-size: 12.5px;" title="{{ $review->reason ?: '' }}">{{ $review->reason ?: '-' }}</div>
                                         </td>
                                         <td>
                                             @if($review->activity_id)
                                                 <a href="/admin/feeding/reviews/{{ $review->activity_id }}?from=audit" class="btn btn-neutral btn-sm">Lihat Detail</a>
                                             @else
-                                                -
+                                                <span style="color: var(--text-muted);">-</span>
                                             @endif
                                         </td>
                                     </tr>
                                 @empty
-                                    <tr><td colspan="5" style="text-align: center; padding: 36px; color: var(--text-muted);">Belum ada keputusan review.</td></tr>
+                                    <tr>
+                                        <td colspan="5">
+                                            <div class="empty-state">
+                                                @if($hasReviewHistoryFilters)
+                                                    <div class="empty-state-title">Tidak ada keputusan review yang cocok.</div>
+                                                    <p class="empty-state-desc">Ubah atau atur ulang filter untuk melihat riwayat keputusan lainnya.</p>
+                                                    <div style="margin-top: 14px;">
+                                                        <a href="/admin/feeding?{{ http_build_query($resetReviewHistoryQuery) }}" class="btn btn-neutral btn-sm">Reset Filter</a>
+                                                    </div>
+                                                @else
+                                                    <div class="empty-state-title">Belum ada keputusan review.</div>
+                                                    <p class="empty-state-desc">Pengajuan yang disetujui atau ditolak dari Antrean Review akan muncul di sini.</p>
+                                                @endif
+                                            </div>
+                                        </td>
+                                    </tr>
                                 @endforelse
                             </tbody>
                         </table>
                     </div>
+                    @include('feeding-spot::filament.partials.pagination', [
+                        'paginator' => $reviewHistoryPaginator,
+                        'itemLabel' => 'riwayat review',
+                    ])
                 </div>
                 @endif
             </section>
@@ -1675,7 +2117,7 @@
                 opt.addEventListener('click', function () {
                     hiddenInput.value = opt.dataset.value || '';
                     closeAllDropdowns();
-                    const form = document.getElementById('spotFilterForm');
+                    const form = dd.closest('form');
                     if (form) form.submit();
                 });
             });

@@ -182,6 +182,15 @@ paths:
         '200': { description: Profil kucing diperbarui }
         '409': { description: Transisi status tidak valid }
         '422': { description: Validasi gagal }
+    patch:
+      summary: Perbarui sebagian profil kucing (status dimensi diubah lewat CatStatusService::change)
+      security: [{ sanctumAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        '200': { description: Profil kucing diperbarui }
+        '409': { description: Transisi status tidak valid }
+        '422': { description: Validasi gagal }
     delete:
       summary: Nonaktifkan (soft delete) kucing tanpa menghapus riwayat/ledger
       security: [{ sanctumAuth: [] }]
@@ -207,6 +216,28 @@ paths:
         - { name: id, in: path, required: true, schema: { type: string } }
       responses:
         '201': { description: Foto berhasil diunggah }
+
+  /admin/cats/{id}/photos/{photoId}/primary:
+    patch:
+      summary: Tetapkan foto referensi kucing sebagai foto utama
+      security: [{ sanctumAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+        - { name: photoId, in: path, required: true, schema: { type: string } }
+      responses:
+        '200': { description: Foto utama diperbarui }
+        '404': { description: Kucing atau foto tidak ditemukan }
+
+  /admin/cats/{id}/photos/{photoId}:
+    delete:
+      summary: Hapus foto referensi kucing
+      security: [{ sanctumAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+        - { name: photoId, in: path, required: true, schema: { type: string } }
+      responses:
+        '200': { description: Foto dihapus }
+        '404': { description: Kucing atau foto tidak ditemukan }
 
   /admin/cats/{id}/qr-download:
     get:

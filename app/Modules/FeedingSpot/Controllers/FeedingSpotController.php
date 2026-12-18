@@ -21,6 +21,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 
 class FeedingSpotController extends Controller
 {
@@ -520,7 +521,7 @@ class FeedingSpotController extends Controller
             'media_ids.*' => ['required', 'string', 'size:26', 'exists:media_files,id'],
             'food_type' => ['nullable', 'string', 'max:64'],
             'food_amount' => ['nullable', 'string', 'max:64'],
-            'cat_id' => ['nullable', 'string', 'size:26', 'exists:cats,id'],
+            'cat_id' => ['nullable', 'string', 'size:26', Rule::exists('cats', 'id')->whereNull('deleted_at')],
             'cat_code' => ['nullable', 'string', 'max:64'],
             'notes' => ['nullable', 'string', 'max:500'],
         ]);

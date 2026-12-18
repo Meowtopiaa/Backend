@@ -594,6 +594,7 @@
     $rewardStatusLabels = [
         'PENDING' => 'Menunggu Keputusan',
         'GRANTED' => 'Poin Diberikan',
+        'CREDITED' => 'Poin Diberikan',
         'NOT_ELIGIBLE' => 'Tidak Dapat Poin',
         'REVERSED' => 'Poin Dibatalkan',
     ];
