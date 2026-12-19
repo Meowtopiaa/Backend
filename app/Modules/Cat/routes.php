@@ -36,14 +36,11 @@ Route::prefix('admin/cats')->middleware('auth:sanctum')->group(function () {
         Route::put('/{id}', [AdminCatController::class, 'update']);
         Route::patch('/{id}', [AdminCatController::class, 'update']);
         Route::post('/{id}/photos', [AdminCatController::class, 'uploadPhoto']);
+        Route::patch('/{id}/photos/{photoId}/primary', [AdminCatController::class, 'setPrimaryPhoto']);
+        Route::delete('/{id}/photos/{photoId}', [AdminCatController::class, 'deletePhoto']);
         Route::get('/{id}/qr-download', [AdminCatController::class, 'downloadQr'])->name('api.admin.cats.qr-download');
         Route::delete('/{id}', [AdminCatController::class, 'destroy']);
         Route::post('/{id}/restore', [AdminCatController::class, 'restore']);
-    });
-
-    Route::middleware('can:cat.qr.regenerate')->group(function () {
-        Route::post('/{id}/qr', [AdminCatController::class, 'regenerateQr']);
-        Route::post('/{id}/qr/regenerate', [AdminCatController::class, 'regenerateQr']);
     });
 });
 

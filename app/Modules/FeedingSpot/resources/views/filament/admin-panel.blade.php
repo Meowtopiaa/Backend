@@ -227,20 +227,198 @@
         .tab-section { display: none; }
         .tab-section.active { display: block; }
 
-        .audit-filter-form {
+        /* ================= AUDIT TAB (RIWAYAT SPOT & REVIEW) ================= */
+        .bento-hero--audit {
+            background: linear-gradient(135deg, #FFFFFF 0%, #FAF6F0 58%, #F2EAE0 100%);
+            border-color: var(--border-strong);
+        }
+        .bento-hero--audit .bento-hero-watermark { color: #8C7A6B; opacity: 0.12; }
+
+        .audit-panel + .audit-panel { margin-top: 22px; }
+
+        .audit-panel-head {
             display: flex;
-            flex-wrap: wrap;
-            gap: 8px;
             align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+        .audit-panel-meta {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex-wrap: wrap;
         }
 
-        .audit-filter-form .select-control,
-        .audit-filter-form .input-control {
-            height: 34px;
+        .audit-filter-bar {
+            padding: 14px 20px 16px;
+            background: var(--surface-subtle);
+            border-bottom: 1px solid var(--border);
+        }
+        .audit-filter-grid {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr)) repeat(2, minmax(136px, 0.85fr)) auto;
+            gap: 10px 12px;
+            align-items: end;
+        }
+        .audit-filter-grid.audit-filter-grid--4 {
+            grid-template-columns: repeat(2, minmax(0, 1fr)) repeat(2, minmax(136px, 0.85fr)) auto;
+        }
+        .audit-field {
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+            min-width: 0;
+        }
+        .audit-field label {
+            font-size: 11.5px;
+            font-weight: 600;
+            color: var(--text-secondary);
+            line-height: 1.2;
+        }
+        .audit-field .select-control,
+        .audit-field .input-control {
+            width: 100%;
+            min-width: 0;
+            height: 36px;
             font-size: 12.5px;
-            padding-top: 0;
-            padding-bottom: 0;
-            width: auto;
+            padding: 0 11px;
+            background: var(--surface);
+            border-radius: 9px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+        .audit-field .select-control {
+            padding-right: 30px;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='15' height='15' viewBox='0 0 24 24' fill='none' stroke='%2357534E' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
+            background-repeat: no-repeat;
+            background-position: right 9px center;
+            background-size: 14px 14px;
+        }
+        .audit-filter-actions {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .audit-filter-actions .btn {
+            height: 36px;
+            padding: 0 14px;
+            font-size: 12.5px;
+            border-radius: 9px;
+        }
+
+        .audit-table td { vertical-align: top; }
+        .audit-time {
+            white-space: nowrap;
+            font-variant-numeric: tabular-nums;
+            font-size: 12.5px;
+            font-weight: 600;
+            color: var(--text-primary);
+        }
+        .audit-sub {
+            font-size: 12px;
+            color: var(--text-muted);
+            margin-top: 3px;
+            line-height: 1.4;
+        }
+        .audit-primary {
+            font-size: 13px;
+            font-weight: 600;
+            color: var(--text-primary);
+            line-height: 1.35;
+        }
+        .audit-diff-list {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            font-size: 12.5px;
+            line-height: 1.4;
+            min-width: 190px;
+        }
+        .audit-diff-row {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: baseline;
+            gap: 4px;
+        }
+        .audit-diff-key {
+            font-weight: 600;
+            color: var(--text-secondary);
+        }
+        .audit-diff-old {
+            color: var(--text-muted);
+            text-decoration: line-through;
+            font-variant-numeric: tabular-nums;
+        }
+        .audit-diff-new {
+            color: var(--text-primary);
+            font-weight: 600;
+            font-variant-numeric: tabular-nums;
+        }
+        .audit-diff-arrow {
+            color: var(--text-muted);
+            font-size: 11px;
+        }
+        .audit-flags {
+            margin-top: 6px;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 4px;
+        }
+        .audit-flag-tag {
+            display: inline-flex;
+            align-items: center;
+            padding: 2px 8px;
+            border-radius: 6px;
+            font-size: 11px;
+            font-weight: 600;
+            background: var(--surface-subtle);
+            color: var(--text-secondary);
+            border: 1px solid var(--border);
+        }
+        .audit-flag-tag.is-risk {
+            background: var(--danger-bg);
+            color: #B91C1C;
+            border-color: var(--danger-border);
+        }
+        .audit-flag-tag.is-appeal {
+            background: var(--warning-bg);
+            color: #92400E;
+            border-color: var(--warning-border);
+        }
+        .audit-reward-line {
+            font-size: 12px;
+            color: var(--text-secondary);
+            font-weight: 500;
+            margin-top: 4px;
+            font-variant-numeric: tabular-nums;
+        }
+
+        @media (max-width: 1220px) {
+            .audit-filter-grid {
+                grid-template-columns: repeat(3, minmax(0, 1fr));
+            }
+            .audit-filter-grid.audit-filter-grid--4 {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+            }
+            .audit-filter-actions {
+                justify-content: flex-start;
+            }
+        }
+        @media (max-width: 720px) {
+            .audit-filter-bar { padding: 12px 14px 14px; }
+            .audit-filter-grid {
+                grid-template-columns: 1fr;
+            }
+            .audit-filter-actions .btn {
+                flex: 1;
+                height: 44px;
+            }
+            .audit-field .select-control,
+            .audit-field .input-control {
+                height: 44px;
+            }
         }
 
         .setting-card {
@@ -295,6 +473,52 @@
             color: #B45309;
             border: 1px solid #FDE68A;
         }
+        .review-filter-pills {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            align-items: center;
+        }
+        .review-filter-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 6px 12px;
+            border-radius: 999px;
+            font-size: 12.5px;
+            font-weight: 600;
+            color: var(--text-secondary);
+            background: var(--surface);
+            border: 1px solid var(--border);
+            text-decoration: none;
+            transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+        }
+        .review-filter-pill:hover {
+            border-color: var(--primary-border);
+            color: var(--text-primary);
+            background: var(--surface-subtle);
+        }
+        .review-filter-pill.is-active {
+            background: var(--primary);
+            border-color: var(--primary);
+            color: #FFFFFF;
+        }
+        .review-filter-pill.is-danger.is-active {
+            background: #DC2626;
+            border-color: #DC2626;
+            color: #FFFFFF;
+        }
+        .review-filter-count {
+            font-size: 11px;
+            font-weight: 700;
+            padding: 1px 7px;
+            border-radius: 999px;
+            background: rgba(28, 25, 23, 0.08);
+        }
+        .review-filter-pill.is-active .review-filter-count {
+            background: rgba(255, 255, 255, 0.22);
+            color: #FFFFFF;
+        }
 
         .upload-dropcard {
             border: 1px dashed var(--border-strong);
@@ -310,6 +534,214 @@
             border-radius: 14px;
             border: 1px solid var(--border);
             display: block;
+        }
+
+        /* Modal Preview Poster QR Spot (Pure white body, paw accents on orange header only, plain manual code, viewfinder QR) */
+        .modal-box.modal-spot-qr { max-width: 820px; }
+        .spot-poster-preview {
+            background: #FFFFFF;
+            border: 1.5px solid #E6DFD6;
+            border-radius: 18px;
+            overflow: hidden;
+            box-shadow: 0 12px 28px rgba(28, 25, 23, 0.09);
+        }
+        .spot-poster-head {
+            background: #EA580C;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='360' height='80' viewBox='0 0 360 80'%3E%3Cg fill='%23FFFFFF' fill-opacity='0.14'%3E%3Cg transform='translate(38,56) rotate(-18) scale(0.9)'%3E%3Cpath d='M0 -5 C7.5 -5 11.5 1 10.5 6.5 C9.6 10.8 5.4 11.6 0 9.8 C-5.4 11.6 -9.6 10.8 -10.5 6.5 C-11.5 1 -7.5 -5 0 -5 Z'/%3E%3Cellipse cx='-11.2' cy='-8.2' rx='3.6' ry='4.8'/%3E%3Cellipse cx='-4' cy='-13.2' rx='3.8' ry='5.1'/%3E%3Cellipse cx='4' cy='-13.2' rx='3.8' ry='5.1'/%3E%3Cellipse cx='11.2' cy='-8.2' rx='3.6' ry='4.8'/%3E%3C/g%3E%3Cg transform='translate(106,24) rotate(22) scale(1.05)'%3E%3Cpath d='M0 -5 C7.5 -5 11.5 1 10.5 6.5 C9.6 10.8 5.4 11.6 0 9.8 C-5.4 11.6 -9.6 10.8 -10.5 6.5 C-11.5 1 -7.5 -5 0 -5 Z'/%3E%3Cellipse cx='-11.2' cy='-8.2' rx='3.6' ry='4.8'/%3E%3Cellipse cx='-4' cy='-13.2' rx='3.8' ry='5.1'/%3E%3Cellipse cx='4' cy='-13.2' rx='3.8' ry='5.1'/%3E%3Cellipse cx='11.2' cy='-8.2' rx='3.6' ry='4.8'/%3E%3C/g%3E%3Cg transform='translate(178,52) rotate(-24) scale(1.18)'%3E%3Cpath d='M0 -5 C7.5 -5 11.5 1 10.5 6.5 C9.6 10.8 5.4 11.6 0 9.8 C-5.4 11.6 -9.6 10.8 -10.5 6.5 C-11.5 1 -7.5 -5 0 -5 Z'/%3E%3Cellipse cx='-11.2' cy='-8.2' rx='3.6' ry='4.8'/%3E%3Cellipse cx='-4' cy='-13.2' rx='3.8' ry='5.1'/%3E%3Cellipse cx='4' cy='-13.2' rx='3.8' ry='5.1'/%3E%3Cellipse cx='11.2' cy='-8.2' rx='3.6' ry='4.8'/%3E%3C/g%3E%3Cg transform='translate(248,24) rotate(16) scale(1.02)'%3E%3Cpath d='M0 -5 C7.5 -5 11.5 1 10.5 6.5 C9.6 10.8 5.4 11.6 0 9.8 C-5.4 11.6 -9.6 10.8 -10.5 6.5 C-11.5 1 -7.5 -5 0 -5 Z'/%3E%3Cellipse cx='-11.2' cy='-8.2' rx='3.6' ry='4.8'/%3E%3Cellipse cx='-4' cy='-13.2' rx='3.8' ry='5.1'/%3E%3Cellipse cx='4' cy='-13.2' rx='3.8' ry='5.1'/%3E%3Cellipse cx='11.2' cy='-8.2' rx='3.6' ry='4.8'/%3E%3C/g%3E%3Cg transform='translate(314,54) rotate(-14) scale(1.25)'%3E%3Cpath d='M0 -5 C7.5 -5 11.5 1 10.5 6.5 C9.6 10.8 5.4 11.6 0 9.8 C-5.4 11.6 -9.6 10.8 -10.5 6.5 C-11.5 1 -7.5 -5 0 -5 Z'/%3E%3Cellipse cx='-11.2' cy='-8.2' rx='3.6' ry='4.8'/%3E%3Cellipse cx='-4' cy='-13.2' rx='3.8' ry='5.1'/%3E%3Cellipse cx='4' cy='-13.2' rx='3.8' ry='5.1'/%3E%3Cellipse cx='11.2' cy='-8.2' rx='3.6' ry='4.8'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E");
+            background-repeat: no-repeat;
+            background-position: right center;
+            padding: 15px 22px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+        }
+        .spot-poster-brand {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+        .spot-poster-logo {
+            width: 44px;
+            height: 44px;
+            border-radius: 11px;
+            overflow: hidden;
+            background: #FFFFFF;
+            border: 2px solid #FFFFFF;
+            flex-shrink: 0;
+        }
+        .spot-poster-logo img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            transform: scale(1.30);
+            display: block;
+        }
+        .spot-poster-title {
+            font-size: 18px;
+            font-weight: 800;
+            color: #FFFFFF;
+            line-height: 1.1;
+            letter-spacing: -0.02em;
+        }
+        .spot-poster-sub {
+            font-size: 10px;
+            font-weight: 700;
+            color: #FFEDD5;
+            letter-spacing: 0.08em;
+            margin-top: 2px;
+        }
+        .spot-poster-body {
+            display: grid;
+            grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+            gap: 26px;
+            padding: 24px 26px 26px 26px;
+            align-items: center;
+        }
+        .spot-poster-name {
+            font-size: 22px;
+            font-weight: 800;
+            color: #1C1917;
+            letter-spacing: -0.02em;
+            line-height: 1.2;
+        }
+        .spot-poster-loc {
+            font-size: 12.5px;
+            font-weight: 600;
+            color: #78716C;
+            margin-top: 4px;
+        }
+        .spot-poster-divider {
+            height: 1px;
+            background: #EADFD2;
+            margin: 14px 0;
+        }
+        .spot-poster-steps-title {
+            font-size: 10.5px;
+            font-weight: 800;
+            color: #EA580C;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+            margin-bottom: 10px;
+        }
+        .spot-poster-steps {
+            list-style: none;
+            margin: 0;
+            padding: 0;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+        .spot-poster-steps li {
+            display: flex;
+            align-items: flex-start;
+            gap: 10px;
+        }
+        .spot-poster-num {
+            width: 24px;
+            height: 24px;
+            border-radius: 999px;
+            background: #EA580C;
+            color: #FFFFFF;
+            font-size: 12px;
+            font-weight: 800;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+            margin-top: 1px;
+        }
+        .spot-poster-step-t { font-size: 13px; font-weight: 700; color: #1C1917; line-height: 1.25; }
+        .spot-poster-step-d { font-size: 11.5px; color: #57534E; margin-top: 1px; line-height: 1.35; }
+        .spot-poster-manual {
+            margin-top: 16px;
+            padding-top: 14px;
+            border-top: 1px solid #EAE4DC;
+        }
+        .spot-poster-manual-label {
+            font-size: 9.5px;
+            font-weight: 800;
+            color: #78716C;
+            letter-spacing: 0.06em;
+            text-transform: uppercase;
+        }
+        .spot-poster-manual-val {
+            font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+            font-size: 19px;
+            font-weight: 800;
+            color: #1C1917;
+            letter-spacing: 0.04em;
+            margin-top: 2px;
+        }
+        .spot-poster-qr-col {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            text-align: center;
+        }
+        .spot-poster-scan-label {
+            font-size: 11.5px;
+            font-weight: 800;
+            color: #EA580C;
+            letter-spacing: 0.09em;
+            margin-bottom: 6px;
+        }
+        .spot-poster-qr-frame {
+            position: relative;
+            padding: 10px;
+            background: #FFFFFF;
+            border-radius: 12px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .spot-poster-qr-frame .vf {
+            position: absolute;
+            width: 24px;
+            height: 24px;
+            border-color: #EA580C;
+            border-style: solid;
+            pointer-events: none;
+        }
+        .spot-poster-qr-frame .vf-tl { top: -2px; left: -2px; border-width: 3.5px 0 0 3.5px; border-top-left-radius: 10px; }
+        .spot-poster-qr-frame .vf-tr { top: -2px; right: -2px; border-width: 3.5px 3.5px 0 0; border-top-right-radius: 10px; }
+        .spot-poster-qr-frame .vf-bl { bottom: -2px; left: -2px; border-width: 0 0 3.5px 3.5px; border-bottom-left-radius: 10px; }
+        .spot-poster-qr-frame .vf-br { bottom: -2px; right: -2px; border-width: 0 3.5px 3.5px 0; border-bottom-right-radius: 10px; }
+        .spot-poster-qr-slot svg {
+            width: 196px;
+            height: 196px;
+            display: block;
+        }
+        .spot-poster-qr-cap {
+            margin-top: 10px;
+            font-size: 11px;
+            font-weight: 600;
+            color: #78716C;
+        }
+        .spot-poster-stores {
+            margin-top: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+        .store-badge-chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+            padding: 6px 10px;
+            border-radius: 8px;
+            background: #FAF9F7;
+            border: 1px solid #E2DBD2;
+            color: #111827;
+            text-align: left;
+            line-height: 1.1;
+        }
+        .store-badge-sub { display: block; font-size: 7.5px; font-weight: 600; color: #57534E; }
+        .store-badge-main { display: block; font-size: 12px; font-weight: 700; color: #111827; letter-spacing: -0.02em; }
+        @media (max-width: 720px) {
+            .spot-poster-body { grid-template-columns: 1fr; }
         }
 
         .detail-spot-head {
@@ -338,7 +770,10 @@
     $activeCount = (int) ($statusCounts['ACTIVE'] ?? 0);
     $tempCount = (int) ($statusCounts['TEMPORARILY_UNAVAILABLE'] ?? 0);
     $inactiveCount = (int) ($statusCounts['INACTIVE'] ?? 0);
-    $pendingCount = $pendingActivities->count();
+    $pendingCount = (int) ($pendingCount ?? $pendingActivities->count());
+    $pendingSuspiciousCount = (int) ($pendingSuspiciousCount ?? 0);
+    $pendingNormalCount = (int) ($pendingNormalCount ?? 0);
+    $activeReviewRisk = $reviewRisk ?? '';
 
     $statusLabels = [
         'ACTIVE' => 'Aktif',
@@ -369,17 +804,7 @@
         <main class="page-content">
             @if(request()->filled('notice'))
                 <div class="alert alert-success" id="noticeBanner">
-                    <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
-                        <span>{{ request()->query('notice') }}</span>
-                        @if(request()->filled('regenerated_spot'))
-                            <a href="/admin/feeding/spots/{{ request()->query('regenerated_spot') }}/qr-download?format=pdf" download class="btn btn-primary btn-sm">
-                                Unduh QR Baru (PDF)
-                            </a>
-                            <a href="/admin/feeding/spots/{{ request()->query('regenerated_spot') }}/qr-download?format=png" download class="btn btn-neutral btn-sm">
-                                Unduh QR (PNG)
-                            </a>
-                        @endif
-                    </div>
+                    <span>{{ request()->query('notice') }}</span>
                     <button type="button" class="alert-close" onclick="this.closest('.alert').remove()" title="Tutup" aria-label="Tutup">&times;</button>
                 </div>
             @endif
@@ -588,9 +1013,9 @@
                                                     <button type="button" class="icon-btn icon-btn-edit" title="Edit spot" aria-label="Edit {{ $spot['code'] }}" onclick='openEditSpotModal(@json($spot))'>
                                                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/><path d="m15 5 4 4"/></svg>
                                                     </button>
-                                                    <a href="/admin/feeding/spots/{{ $spot['id'] }}/qr-download?format=pdf" download class="icon-btn icon-btn-qr" title="Unduh QR Spot (PDF Landscape)" aria-label="Unduh PDF QR {{ $spot['code'] }}">
+                                                    <button type="button" class="icon-btn icon-btn-qr" title="Pratinjau QR Spot" aria-label="Pratinjau QR {{ $spot['code'] }}" onclick='openSpotQrModal(@json($spot))'>
                                                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="5" height="5" x="3" y="3" rx="1"/><rect width="5" height="5" x="16" y="3" rx="1"/><rect width="5" height="5" x="3" y="16" rx="1"/><path d="M21 16h-3a2 2 0 0 0-2 2v3"/><path d="M21 21v.01"/><path d="M12 7v3a2 2 0 0 1-2 2H7"/><path d="M3 12h.01"/><path d="M12 3h.01"/><path d="M12 16v.01"/><path d="M16 12h1"/><path d="M21 12v.01"/><path d="M12 21v-1"/></svg>
-                                                    </a>
+                                                    </button>
                                                     @if($spot['status'] !== 'INACTIVE')
                                                         <form method="POST" action="/admin/feeding/spots/{{ $spot['id'] }}/update" onsubmit="return confirm('Nonaktifkan spot {{ $spot['code'] }}?');" style="display:inline;">
                                                             @csrf
@@ -634,22 +1059,15 @@
                             </table>
                         </div>
 
-                        @if($spotsPaginator->total() > 0)
-                        <div class="pagination-bar">
-                            <div class="pagination-info">
-                                Menampilkan <strong>{{ $spotsPaginator->firstItem() }}&ndash;{{ $spotsPaginator->lastItem() }}</strong> dari <strong>{{ $spotsPaginator->total() }}</strong> spot
-                            </div>
-                            @if($spotsPaginator->hasPages())
-                            <div class="pagination-links">
-                                <a href="{{ $spotsPaginator->previousPageUrl() ?? '#' }}" class="page-btn {{ $spotsPaginator->onFirstPage() ? 'disabled' : '' }}">&larr; Sebelumnya</a>
-                                @for($page = 1; $page <= $spotsPaginator->lastPage(); $page++)
-                                    <a href="{{ $spotsPaginator->url($page) }}" class="page-btn {{ $spotsPaginator->currentPage() === $page ? 'active' : '' }}">{{ $page }}</a>
-                                @endfor
-                                <a href="{{ $spotsPaginator->nextPageUrl() ?? '#' }}" class="page-btn {{ !$spotsPaginator->hasMorePages() ? 'disabled' : '' }}">Berikutnya &rarr;</a>
-                            </div>
-                            @endif
-                        </div>
-                        @endif
+                        @include('feeding-spot::filament.partials.pagination', [
+                            'paginator' => $spotsPaginator,
+                            'itemLabel' => 'spot',
+                        ])
+
+                        @foreach(($spotQrPreviewMap ?? []) as $spotId => $qrData)
+                            <template id="spot-qr-svg-{{ $spotId }}">{!! $qrData['qr_svg'] !!}</template>
+                            <div id="spot-qr-meta-{{ $spotId }}" data-location="{{ $qrData['location_name'] }}" style="display:none;"></div>
+                        @endforeach
                     </div>
                 </div>
             </section>
@@ -661,8 +1079,8 @@
                 $suspiciousFlagMap = [
                     'PHOTO_REUSED' => 'Foto Duplikat',
                     'PHOTO_SIMILAR' => 'Foto Mirip',
-                    'TIME_MISMATCH' => 'Selisih Jam Foto',
-                    'HIGH_DAILY_FREQUENCY' => 'Frekuensi Tinggi',
+                    'TIME_MISMATCH' => 'Waktu Foto Tidak Cocok',
+                    'HIGH_DAILY_FREQUENCY' => 'Pengajuan Terlalu Sering',
                 ];
             @endphp
             <section id="tabSection-reviews" class="tab-section {{ $activeTab === 'reviews' ? 'active' : '' }}">
@@ -683,8 +1101,30 @@
 
                 <div class="panel">
                     <div class="panel-header">
-                        <h2 class="panel-title">Antrean Menunggu Pemeriksaan (FIFO)</h2>
-                        <span class="badge badge-neutral">{{ $pendingCount }} antrean</span>
+                        <div>
+                            <h2 class="panel-title">Antrean Menunggu Pemeriksaan (Terlama di atas)</h2>
+                        </div>
+                        <span class="badge badge-neutral">{{ $reviewsPaginator->total() }} antrean</span>
+                    </div>
+
+                    <div class="toolbar">
+                        <div class="review-filter-pills" role="navigation" aria-label="Filter status risiko antrean review">
+                            <a href="/admin/feeding?tab=reviews" class="review-filter-pill {{ $activeReviewRisk === '' ? 'is-active' : '' }}">
+                                <span>Semua</span>
+                                <span class="review-filter-count">{{ $pendingCount }}</span>
+                            </a>
+                            <a href="/admin/feeding?tab=reviews&review_risk=suspicious" class="review-filter-pill is-danger {{ $activeReviewRisk === 'suspicious' ? 'is-active' : '' }}">
+                                <span>Mencurigakan</span>
+                                <span class="review-filter-count">{{ $pendingSuspiciousCount }}</span>
+                            </a>
+                            <a href="/admin/feeding?tab=reviews&review_risk=normal" class="review-filter-pill {{ $activeReviewRisk === 'normal' ? 'is-active' : '' }}">
+                                <span>Tidak Mencurigakan</span>
+                                <span class="review-filter-count">{{ $pendingNormalCount }}</span>
+                            </a>
+                        </div>
+                        @if($activeReviewRisk !== '')
+                            <a href="/admin/feeding?tab=reviews" class="btn btn-neutral btn-sm">Reset Filter</a>
+                        @endif
                     </div>
 
                     <div class="table-scroll">
@@ -705,6 +1145,7 @@
                                         $matchedSuspicious = array_values(array_intersect($itemFlags, array_keys($suspiciousFlagMap)));
                                         $isRowFlagged = !empty($matchedSuspicious);
                                         $isAppeal = ($item->appeal_status ?? 'NONE') === 'PENDING' || in_array('USER_APPEAL', $itemFlags, true);
+                                        $submittedAt = $item->finalized_at ?? $item->created_at;
                                     @endphp
                                     <tr class="{{ $isRowFlagged ? 'row-flagged' : '' }}">
                                         <td>
@@ -724,7 +1165,12 @@
                                             <div style="font-weight: 600;">{{ $item->user?->name ?? 'Relawan' }}</div>
                                         </td>
                                         <td>{{ $item->spot?->name ?? '-' }}</td>
-                                        <td>{{ $item->finalized_at?->format('d M Y, H:i') ?? '-' }}</td>
+                                        <td>
+                                            <div>{{ $submittedAt?->format('d M Y, H:i') ?? '-' }}</div>
+                                            @if($submittedAt)
+                                                <div style="font-size: 11.5px; color: var(--text-muted); margin-top: 2px;">{{ $submittedAt->diffForHumans() }}</div>
+                                            @endif
+                                        </td>
                                         <td>
                                             <a href="/admin/feeding/reviews/{{ $item->id }}" class="btn {{ $isRowFlagged ? 'btn-danger-solid' : 'btn-primary' }} btn-sm">
                                                 Periksa Detail
@@ -735,8 +1181,22 @@
                                     <tr>
                                         <td colspan="5">
                                             <div class="empty-state">
-                                                <div class="empty-state-title">Semua antrean sudah diperiksa.</div>
-                                                <p class="empty-state-desc">Tidak ada antrean review yang menunggu pemeriksaan saat ini.</p>
+                                                @if($activeReviewRisk === 'suspicious')
+                                                    <div class="empty-state-title">Tidak ada pengajuan mencurigakan.</div>
+                                                    <p class="empty-state-desc">Semua pengajuan yang menunggu pemeriksaan saat ini tidak memiliki peringatan dini.</p>
+                                                    <div style="margin-top: 14px;">
+                                                        <a href="/admin/feeding?tab=reviews" class="btn btn-neutral btn-sm">Tampilkan Semua</a>
+                                                    </div>
+                                                @elseif($activeReviewRisk === 'normal')
+                                                    <div class="empty-state-title">Tidak ada pengajuan normal.</div>
+                                                    <p class="empty-state-desc">Seluruh antrean yang tersisa saat ini memiliki peringatan dini.</p>
+                                                    <div style="margin-top: 14px;">
+                                                        <a href="/admin/feeding?tab=reviews" class="btn btn-neutral btn-sm">Tampilkan Semua</a>
+                                                    </div>
+                                                @else
+                                                    <div class="empty-state-title">Semua antrean sudah diperiksa.</div>
+                                                    <p class="empty-state-desc">Tidak ada antrean review yang menunggu pemeriksaan saat ini.</p>
+                                                @endif
                                             </div>
                                         </td>
                                     </tr>
@@ -744,11 +1204,72 @@
                             </tbody>
                         </table>
                     </div>
+
+                    @include('feeding-spot::filament.partials.pagination', [
+                        'paginator' => $reviewsPaginator,
+                        'itemLabel' => 'pengajuan',
+                    ])
                 </div>
             </section>
             @endif
 
-            <!-- ================= TAB 3: RIWAYAT SPOT & REVIEW (SOFT LAVENDER THEME) ================= -->
+            <!-- ================= TAB 3: RIWAYAT SPOT & REVIEW ================= -->
+            @php
+                $hasSpotHistoryFilters = collect($sFilters)->contains(fn ($v) => trim((string) $v) !== '');
+                $hasReviewHistoryFilters = collect($rFilters)->contains(fn ($v) => trim((string) $v) !== '');
+                $resetSpotHistoryQuery = array_filter([
+                    'tab' => 'audit',
+                    'review_decision' => $rFilters['decision'] ?? '',
+                    'review_spot_id' => $rFilters['spot_id'] ?? '',
+                    'review_reviewer_id' => $rFilters['reviewer_id'] ?? '',
+                    'review_date_from' => $rFilters['date_from'] ?? '',
+                    'review_date_to' => $rFilters['date_to'] ?? '',
+                ], fn ($v) => $v !== '');
+                $resetReviewHistoryQuery = array_filter([
+                    'tab' => 'audit',
+                    'history_spot_id' => $sFilters['spot_id'] ?? '',
+                    'history_action' => $sFilters['action'] ?? '',
+                    'history_date_from' => $sFilters['date_from'] ?? '',
+                    'history_date_to' => $sFilters['date_to'] ?? '',
+                ], fn ($v) => $v !== '');
+                $spotActionBadgeMap = [
+                    'CREATED' => 'status-active',
+                    'REACTIVATED' => 'status-active',
+                    'DEACTIVATED' => 'status-rejected',
+                    'MARKED_UNAVAILABLE' => 'status-temp',
+                    'QR_REGENERATED' => 'badge-info',
+                    'UPDATED' => 'status-inactive',
+                ];
+                $auditFlagLabels = [
+                    'PHOTO_REUSED' => 'Foto Duplikat',
+                    'PHOTO_SIMILAR' => 'Foto Mirip',
+                    'TIME_MISMATCH' => 'Waktu Foto Tidak Cocok',
+                    'HIGH_DAILY_FREQUENCY' => 'Pengajuan Terlalu Sering',
+                    'USER_APPEAL' => 'Banding Relawan',
+                    'FIRST_TWO_SUBMISSIONS' => 'Pengajuan Awal Relawan',
+                    'NEW_USER_SAMPLE' => 'Akun Relawan Baru',
+                    'RANDOM_SAMPLE' => 'Pemeriksaan Berkala',
+                    'NIGHT_FEEDING' => 'Pemberian Malam Hari',
+                    'RAPID_RESUBMISSION' => 'Jeda Pengajuan Terlalu Dekat',
+                ];
+                $auditRiskFlags = \App\Modules\FeedingSpot\Services\FeedingRuleEngine::SUSPICIOUS_FLAGS;
+                $auditRewardLabels = [
+                    'PENDING' => 'Menunggu',
+                    'CREDITED' => 'Poin Diberikan',
+                    'GRANTED' => 'Poin Diberikan',
+                    'NOT_ELIGIBLE' => 'Tidak Dapat Poin',
+                    'REVERSED' => 'Poin Dibatalkan',
+                ];
+                $fieldLabels = [
+                    'name' => 'Nama',
+                    'status' => 'Status',
+                    'latitude' => 'Latitude',
+                    'longitude' => 'Longitude',
+                    'territory_id' => 'Zona',
+                    'description' => 'Deskripsi',
+                    'status_reason' => 'Alasan',
+                ];
+            @endphp
             <section id="tabSection-audit" class="tab-section {{ $activeTab === 'audit' ? 'active' : '' }}">
                 <section class="bento-hero bento-hero--audit">
                     <svg class="bento-hero-watermark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -756,176 +1277,321 @@
                     </svg>
                     <div class="bento-hero-left">
                         <h1 class="bento-hero-title">Riwayat Spot &amp; Review</h1>
-                        <p class="bento-hero-sub">Catatan perubahan lokasi feeding spot dan hasil verifikasi relawan bersifat read-only.</p>
+                        <p class="bento-hero-sub">Log perubahan titik pakan dan keputusan verifikasi relawan. Data hanya-baca dan tidak dapat diubah.</p>
                     </div>
                 </section>
 
                 @if($canManageSpots)
-                <div class="panel">
-                    <div class="toolbar">
+                <div class="panel audit-panel">
+                    <div class="panel-header audit-panel-head">
                         <h2 class="panel-title">Riwayat Lokasi Spot (Read-only)</h2>
-                        <form method="GET" action="/admin/feeding" class="audit-filter-form">
-                            <input type="hidden" name="tab" value="audit">
-                            <select name="history_spot_id" class="select-control" style="min-width: 145px;">
-                                <option value="">Semua Spot</option>
-                                @foreach(($filterSpots ?? []) as $fs)
-                                    <option value="{{ $fs->id }}" {{ ($sFilters['spot_id'] ?? '') === $fs->id ? 'selected' : '' }}>{{ $fs->code }} — {{ $fs->name }}</option>
-                                @endforeach
-                            </select>
-                            <select name="history_action" class="select-control" style="min-width: 145px;">
-                                <option value="">Semua Aksi</option>
-                                @foreach($spotActionLabels as $actKey => $actLabel)
-                                    <option value="{{ $actKey }}" {{ ($sFilters['action'] ?? '') === $actKey ? 'selected' : '' }}>{{ $actLabel }}</option>
-                                @endforeach
-                            </select>
-                            <select name="history_actor_id" class="select-control" style="min-width: 135px;">
-                                <option value="">Semua Admin</option>
-                                @foreach(($filterActors ?? []) as $fa)
-                                    <option value="{{ $fa->id }}" {{ ($sFilters['actor_id'] ?? '') === $fa->id ? 'selected' : '' }}>{{ $fa->name }}</option>
-                                @endforeach
-                            </select>
-                            <input type="date" name="history_date_from" class="input-control" value="{{ $sFilters['date_from'] ?? '' }}" title="Dari Tanggal">
-                            <input type="date" name="history_date_to" class="input-control" value="{{ $sFilters['date_to'] ?? '' }}" title="Sampai Tanggal">
-                            <button type="submit" class="btn btn-primary btn-sm">Filter</button>
-                            <a href="/admin/feeding?tab=audit" class="btn btn-neutral btn-sm">Reset</a>
-                        </form>
+                        <div class="audit-panel-meta">
+                            <span class="badge badge-neutral">{{ $spotHistoryPaginator->total() }} catatan</span>
+                        </div>
                     </div>
+                    <form method="GET" action="/admin/feeding" class="audit-filter-bar">
+                        <input type="hidden" name="tab" value="audit">
+                        @foreach($resetSpotHistoryQuery as $qk => $qv)
+                            @if($qk !== 'tab')
+                                <input type="hidden" name="{{ $qk }}" value="{{ $qv }}">
+                            @endif
+                        @endforeach
+                        <div class="audit-filter-grid audit-filter-grid--4">
+                            <div class="audit-field">
+                                <label for="history_spot_id">Spot</label>
+                                <select id="history_spot_id" name="history_spot_id" class="select-control">
+                                    <option value="">Semua Spot</option>
+                                    @foreach(($filterSpots ?? []) as $fs)
+                                        <option value="{{ $fs->id }}" {{ ($sFilters['spot_id'] ?? '') === $fs->id ? 'selected' : '' }}>{{ $fs->code }} - {{ $fs->name }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                            <div class="audit-field">
+                                <label for="history_action">Aksi</label>
+                                <select id="history_action" name="history_action" class="select-control">
+                                    <option value="">Semua Aksi</option>
+                                    @foreach($spotActionLabels as $actKey => $actLabel)
+                                        @continue($actKey === 'QR_REGENERATED')
+                                        <option value="{{ $actKey }}" {{ ($sFilters['action'] ?? '') === $actKey ? 'selected' : '' }}>{{ $actLabel }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                            <div class="audit-field">
+                                <label for="history_date_from">Dari tanggal</label>
+                                <input id="history_date_from" type="date" name="history_date_from" class="input-control" value="{{ $sFilters['date_from'] ?? '' }}">
+                            </div>
+                            <div class="audit-field">
+                                <label for="history_date_to">Sampai tanggal</label>
+                                <input id="history_date_to" type="date" name="history_date_to" class="input-control" value="{{ $sFilters['date_to'] ?? '' }}">
+                            </div>
+                            <div class="audit-filter-actions">
+                                <button type="submit" class="btn btn-primary">Terapkan</button>
+                                @if($hasSpotHistoryFilters)
+                                    <a href="/admin/feeding?{{ http_build_query($resetSpotHistoryQuery) }}" class="btn btn-neutral">Reset</a>
+                                @endif
+                            </div>
+                        </div>
+                    </form>
                     <div class="table-scroll">
-                        <table class="data-table">
+                        <table class="data-table audit-table">
                             <thead>
                                 <tr>
-                                    <th>Waktu</th>
-                                    <th>Aksi</th>
-                                    <th>Spot</th>
-                                    <th>Admin Pelaku</th>
+                                    <th style="width: 150px;">Waktu</th>
+                                    <th style="width: 155px;">Aksi</th>
+                                    <th style="width: 230px;">Spot</th>
                                     <th>Ringkasan Perubahan</th>
-                                    <th>Alasan</th>
+                                    <th style="width: 230px;">Alasan</th>
                                 </tr>
                             </thead>
                             <tbody>
                                 @forelse($spotHistory as $history)
                                     @php
-                                        $old = $history->changes['old'] ?? [];
-                                        $new = $history->changes['new'] ?? [];
-                                        $changed = $history->changes['changed_fields'] ?? [];
-                                        $fieldLabels = ['name' => 'Nama', 'status' => 'Status', 'latitude' => 'Latitude', 'longitude' => 'Longitude', 'territory_id' => 'Zona', 'description' => 'Deskripsi', 'status_reason' => 'Alasan Status'];
+                                        $rawChanges = is_array($history->changes ?? null) ? $history->changes : [];
+                                        $diffEntries = [];
+                                        if (isset($rawChanges['changed_fields']) && is_array($rawChanges['changed_fields'])) {
+                                            $oldMap = is_array($rawChanges['old'] ?? null) ? $rawChanges['old'] : [];
+                                            $newMap = is_array($rawChanges['new'] ?? null) ? $rawChanges['new'] : [];
+                                            foreach ($rawChanges['changed_fields'] as $field) {
+                                                if (isset($fieldLabels[$field])) {
+                                                    $diffEntries[] = ['field' => $field, 'old' => $oldMap[$field] ?? null, 'new' => $newMap[$field] ?? null];
+                                                }
+                                            }
+                                        } else {
+                                            foreach ($rawChanges as $field => $pair) {
+                                                if (isset($fieldLabels[$field]) && is_array($pair) && (array_key_exists('old', $pair) || array_key_exists('new', $pair))) {
+                                                    $diffEntries[] = ['field' => $field, 'old' => $pair['old'] ?? null, 'new' => $pair['new'] ?? null];
+                                                }
+                                            }
+                                        }
+                                        $actionBadgeClass = $spotActionBadgeMap[$history->action] ?? 'status-inactive';
+                                        $zoneMap = $territoryNames ?? [];
+                                        $formatAuditVal = static function (string $field, mixed $val) use ($statusLabels, $zoneMap): string {
+                                            if ($val === null || $val === '') return '-';
+                                            if ($field === 'status') return $statusLabels[(string) $val] ?? (string) $val;
+                                            if ($field === 'territory_id') return $zoneMap[(string) $val] ?? 'Zona lainnya';
+                                            if (($field === 'latitude' || $field === 'longitude') && is_numeric($val)) {
+                                                return number_format((float) $val, 5, '.', '');
+                                            }
+                                            return is_scalar($val) ? (string) $val : json_encode($val);
+                                        };
                                     @endphp
                                     <tr>
-                                        <td style="white-space: nowrap; color: var(--text-secondary);">{{ $history->created_at?->format('d M Y, H:i') }}</td>
-                                        <td><span class="status-label status-inactive">{{ $spotActionLabels[$history->action] ?? $history->action }}</span></td>
                                         <td>
-                                            <div class="spot-code">{{ $history->spot?->code ?? ($new['code'] ?? $old['code'] ?? '-') }}</div>
-                                            <div style="font-size:12.5px; color: var(--text-secondary);">{{ $history->spot?->name ?? ($new['name'] ?? $old['name'] ?? '-') }}</div>
+                                            <div class="audit-time">{{ $history->created_at?->format('d M Y') ?? '-' }}</div>
+                                            <div class="audit-sub" style="font-variant-numeric: tabular-nums;">{{ $history->created_at?->format('H:i') }} WIB</div>
                                         </td>
-                                        <td>{{ $history->actor?->name ?? 'Sistem / Admin' }}</td>
                                         <td>
-                                            @if($history->action === 'QR_REGENERATED')
-                                                <span>Token QR spot diganti (token lama dicabut)</span>
-                                            @else
-                                                @foreach($changed as $field)
-                                                    @if(isset($fieldLabels[$field]))
-                                                        <div><strong>{{ $fieldLabels[$field] }}:</strong> {{ $old[$field] ?? '—' }} &rarr; {{ $new[$field] ?? '—' }}</div>
-                                                    @endif
-                                                @endforeach
-                                            @endif
+                                            <span class="status-label {{ $actionBadgeClass }}">{{ $spotActionLabels[$history->action] ?? $history->action }}</span>
                                         </td>
-                                        <td style="color: var(--text-secondary);">{{ $history->reason ?: '-' }}</td>
+                                        <td>
+                                            @php
+                                                $spotCodeFallback = $rawChanges['new']['code'] ?? $rawChanges['old']['code'] ?? '-';
+                                                $spotNameFallback = $rawChanges['new']['name'] ?? $rawChanges['old']['name'] ?? '-';
+                                            @endphp
+                                            <div class="spot-code">{{ $history->spot?->code ?? $spotCodeFallback }}</div>
+                                            <div class="audit-sub" style="color: var(--text-secondary);">{{ $history->spot?->name ?? $spotNameFallback }}</div>
+                                        </td>
+                                        <td>
+                                            <div class="audit-diff-list">
+                                                @if($history->action === 'QR_REGENERATED')
+                                                    <span style="color: var(--text-secondary);">Token QR diganti (token lama dicabut).</span>
+                                                @elseif(!empty($diffEntries))
+                                                    @foreach($diffEntries as $entry)
+                                                        <div class="audit-diff-row">
+                                                            <span class="audit-diff-key">{{ $fieldLabels[$entry['field']] }}:</span>
+                                                            @if($entry['old'] !== null && $entry['old'] !== '')
+                                                                <span class="audit-diff-old">{{ $formatAuditVal($entry['field'], $entry['old']) }}</span>
+                                                                <span class="audit-diff-arrow" aria-hidden="true">&rarr;</span>
+                                                            @endif
+                                                            <span class="audit-diff-new">{{ $formatAuditVal($entry['field'], $entry['new']) }}</span>
+                                                        </div>
+                                                    @endforeach
+                                                @else
+                                                    <span style="color: var(--text-muted);">-</span>
+                                                @endif
+                                            </div>
+                                        </td>
+                                        <td>
+                                            <div class="clamp-2" style="font-size: 12.5px; color: var(--text-secondary);" title="{{ $history->reason ?: '' }}">{{ $history->reason ?: '-' }}</div>
+                                        </td>
                                     </tr>
                                 @empty
-                                    <tr><td colspan="6" style="text-align: center; padding: 36px; color: var(--text-muted);">Belum ada riwayat perubahan lokasi.</td></tr>
+                                    <tr>
+                                        <td colspan="5">
+                                            <div class="empty-state">
+                                                @if($hasSpotHistoryFilters)
+                                                    <div class="empty-state-title">Tidak ada riwayat yang cocok.</div>
+                                                    <p class="empty-state-desc">Ubah atau atur ulang filter untuk melihat catatan perubahan spot lainnya.</p>
+                                                    <div style="margin-top: 14px;">
+                                                        <a href="/admin/feeding?{{ http_build_query($resetSpotHistoryQuery) }}" class="btn btn-neutral btn-sm">Reset Filter</a>
+                                                    </div>
+                                                @else
+                                                    <div class="empty-state-title">Belum ada riwayat perubahan lokasi.</div>
+                                                    <p class="empty-state-desc">Setiap penambahan, pembaruan, atau penggantian QR spot akan tercatat otomatis di sini.</p>
+                                                @endif
+                                            </div>
+                                        </td>
+                                    </tr>
                                 @endforelse
                             </tbody>
                         </table>
                     </div>
+                    @include('feeding-spot::filament.partials.pagination', [
+                        'paginator' => $spotHistoryPaginator,
+                        'itemLabel' => 'riwayat spot',
+                    ])
                 </div>
                 @endif
 
                 @if($canReview)
-                <div class="panel" style="margin-top: 18px;">
-                    <div class="toolbar">
+                <div class="panel audit-panel">
+                    <div class="panel-header audit-panel-head">
                         <h2 class="panel-title">Riwayat Keputusan Review (Read-only)</h2>
-                        <form method="GET" action="/admin/feeding" class="audit-filter-form">
-                            <input type="hidden" name="tab" value="audit">
-                            <select name="review_decision" class="select-control" style="min-width: 135px;">
-                                <option value="">Semua Keputusan</option>
-                                <option value="VERIFIED" {{ ($rFilters['decision'] ?? '') === 'VERIFIED' ? 'selected' : '' }}>Disetujui</option>
-                                <option value="REJECTED" {{ ($rFilters['decision'] ?? '') === 'REJECTED' ? 'selected' : '' }}>Ditolak</option>
-                            </select>
-                            <select name="review_spot_id" class="select-control" style="min-width: 145px;">
-                                <option value="">Semua Spot</option>
-                                @foreach(($filterSpots ?? []) as $fs)
-                                    <option value="{{ $fs->id }}" {{ ($rFilters['spot_id'] ?? '') === $fs->id ? 'selected' : '' }}>{{ $fs->code }} — {{ $fs->name }}</option>
-                                @endforeach
-                            </select>
-                            <select name="review_reviewer_id" class="select-control" style="min-width: 140px;">
-                                <option value="">Semua Reviewer</option>
-                                @foreach(($filterReviewers ?? []) as $fr)
-                                    <option value="{{ $fr->id }}" {{ ($rFilters['reviewer_id'] ?? '') === $fr->id ? 'selected' : '' }}>{{ $fr->name }}</option>
-                                @endforeach
-                            </select>
-                            <input type="date" name="review_date_from" class="input-control" value="{{ $rFilters['date_from'] ?? '' }}" title="Dari Tanggal">
-                            <input type="date" name="review_date_to" class="input-control" value="{{ $rFilters['date_to'] ?? '' }}" title="Sampai Tanggal">
-                            <button type="submit" class="btn btn-primary btn-sm">Filter</button>
-                            <a href="/admin/feeding?tab=audit" class="btn btn-neutral btn-sm">Reset</a>
-                        </form>
+                        <div class="audit-panel-meta">
+                            <span class="badge badge-neutral">{{ $reviewHistoryPaginator->total() }} catatan</span>
+                        </div>
                     </div>
+                    <form method="GET" action="/admin/feeding" class="audit-filter-bar">
+                        <input type="hidden" name="tab" value="audit">
+                        @foreach($resetReviewHistoryQuery as $qk => $qv)
+                            @if($qk !== 'tab')
+                                <input type="hidden" name="{{ $qk }}" value="{{ $qv }}">
+                            @endif
+                        @endforeach
+                        <div class="audit-filter-grid">
+                            <div class="audit-field">
+                                <label for="review_decision">Keputusan</label>
+                                <select id="review_decision" name="review_decision" class="select-control">
+                                    <option value="">Semua Keputusan</option>
+                                    <option value="VERIFIED" {{ ($rFilters['decision'] ?? '') === 'VERIFIED' ? 'selected' : '' }}>Disetujui</option>
+                                    <option value="REJECTED" {{ ($rFilters['decision'] ?? '') === 'REJECTED' ? 'selected' : '' }}>Ditolak</option>
+                                </select>
+                            </div>
+                            <div class="audit-field">
+                                <label for="review_spot_id">Spot</label>
+                                <select id="review_spot_id" name="review_spot_id" class="select-control">
+                                    <option value="">Semua Spot</option>
+                                    @foreach(($filterSpots ?? []) as $fs)
+                                        <option value="{{ $fs->id }}" {{ ($rFilters['spot_id'] ?? '') === $fs->id ? 'selected' : '' }}>{{ $fs->code }} - {{ $fs->name }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                            <div class="audit-field">
+                                <label for="review_reviewer_id">Reviewer</label>
+                                <select id="review_reviewer_id" name="review_reviewer_id" class="select-control">
+                                    <option value="">Semua Reviewer</option>
+                                    @foreach(($filterReviewers ?? []) as $fr)
+                                        <option value="{{ $fr->id }}" {{ ($rFilters['reviewer_id'] ?? '') === $fr->id ? 'selected' : '' }}>{{ $fr->name }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                            <div class="audit-field">
+                                <label for="review_date_from">Dari tanggal</label>
+                                <input id="review_date_from" type="date" name="review_date_from" class="input-control" value="{{ $rFilters['date_from'] ?? '' }}">
+                            </div>
+                            <div class="audit-field">
+                                <label for="review_date_to">Sampai tanggal</label>
+                                <input id="review_date_to" type="date" name="review_date_to" class="input-control" value="{{ $rFilters['date_to'] ?? '' }}">
+                            </div>
+                            <div class="audit-filter-actions">
+                                <button type="submit" class="btn btn-primary">Terapkan</button>
+                                @if($hasReviewHistoryFilters)
+                                    <a href="/admin/feeding?{{ http_build_query($resetReviewHistoryQuery) }}" class="btn btn-neutral">Reset</a>
+                                @endif
+                            </div>
+                        </div>
+                    </form>
                     <div class="table-scroll">
-                        <table class="data-table">
+                        <table class="data-table audit-table">
                             <thead>
                                 <tr>
-                                    <th>Referensi &amp; Waktu</th>
-                                    <th>Spot &amp; Relawan</th>
-                                    <th>Keputusan &amp; Info</th>
+                                    <th style="width: 195px;">Referensi &amp; Waktu</th>
+                                    <th style="width: 220px;">Spot &amp; Relawan</th>
+                                    <th style="width: 215px;">Keputusan &amp; Poin</th>
                                     <th>Reviewer &amp; Catatan</th>
-                                    <th style="width: 120px;">Aksi</th>
+                                    <th style="width: 118px;">Aksi</th>
                                 </tr>
                             </thead>
                             <tbody>
                                 @forelse($reviewHistory as $review)
+                                    @php
+                                        $rwStatus = strtoupper((string) ($review->activity?->reward_status ?? ''));
+                                        $awardedPts = (int) ($review->activity?->points_awarded ?? 0);
+                                        $rwLabel = $auditRewardLabels[$rwStatus] ?? ($rwStatus !== '' ? ucwords(strtolower(str_replace('_', ' ', $rwStatus))) : '-');
+                                        if ($review->decision === 'VERIFIED' && $awardedPts > 0) {
+                                            $rwLabel .= ' (+' . $awardedPts . ' poin)';
+                                        }
+                                        $rowFlags = is_array($review->activity?->flags) ? $review->activity->flags : [];
+                                    @endphp
                                     <tr>
-                                        <td style="white-space: nowrap;">
+                                        <td>
                                             <div class="spot-code">{{ $review->activity?->feeding_record_ref ?? '-' }}</div>
-                                            <div style="font-size:12px; color: var(--text-muted); margin-top: 2px;">{{ $review->created_at?->format('d M Y, H:i') }}</div>
+                                            <div class="audit-sub" style="font-variant-numeric: tabular-nums;">{{ $review->created_at?->format('d M Y, H:i') }} WIB</div>
                                         </td>
                                         <td>
-                                            <div style="font-weight: 600;">{{ $review->activity?->spot?->name ?? '-' }}</div>
-                                            <div style="font-size:12px; color: var(--text-muted); margin-top: 2px;">{{ $review->activity?->user?->name ?? 'Relawan' }}</div>
+                                            <div class="audit-primary">{{ $review->activity?->spot?->name ?? '-' }}</div>
+                                            <div class="audit-sub">{{ $review->activity?->user?->name ?? 'Relawan' }}</div>
                                         </td>
                                         <td>
-                                            <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+                                            <div>
                                                 @if($review->decision === 'REJECTED')
                                                     <span class="status-label status-rejected">Ditolak</span>
                                                 @else
                                                     <span class="status-label status-active">Disetujui</span>
                                                 @endif
-                                                <span style="font-size: 11.5px; color: var(--text-muted);">{{ $review->activity?->reward_status ?? '-' }}</span>
                                             </div>
-                                            @if(!empty($review->activity?->flags))
-                                                <div style="margin-top: 5px; display: flex; flex-wrap: wrap; gap: 4px;">
-                                                    @foreach($review->activity->flags as $fl)
-                                                        <span class="status-label status-temp" style="font-size: 10.5px;">{{ $fl }}</span>
+                                            <div class="audit-reward-line">{{ $rwLabel }}</div>
+                                            @if(!empty($rowFlags))
+                                                <div class="audit-flags">
+                                                    @foreach($rowFlags as $fl)
+                                                        @php
+                                                            $flKey = (string) $fl;
+                                                            $flClass = in_array($flKey, $auditRiskFlags, true)
+                                                                ? 'is-risk'
+                                                                : ($flKey === 'USER_APPEAL' ? 'is-appeal' : '');
+                                                        @endphp
+                                                        <span class="audit-flag-tag {{ $flClass }}">{{ $auditFlagLabels[$flKey] ?? ucwords(strtolower(str_replace('_', ' ', $flKey))) }}</span>
                                                     @endforeach
                                                 </div>
                                             @endif
                                         </td>
                                         <td>
-                                            <div style="font-weight: 600; font-size: 13px;">{{ $review->reviewer?->name ?? '-' }}</div>
-                                            <div class="clamp-2" style="color: var(--text-secondary); font-size: 12.5px; margin-top: 2px;" title="{{ $review->reason ?: '-' }}">{{ $review->reason ?: '-' }}</div>
+                                            <div class="audit-primary">{{ $review->reviewer?->name ?? '-' }}</div>
+                                            <div class="clamp-2 audit-sub" style="color: var(--text-secondary); font-size: 12.5px;" title="{{ $review->reason ?: '' }}">{{ $review->reason ?: '-' }}</div>
                                         </td>
                                         <td>
                                             @if($review->activity_id)
                                                 <a href="/admin/feeding/reviews/{{ $review->activity_id }}?from=audit" class="btn btn-neutral btn-sm">Lihat Detail</a>
                                             @else
-                                                -
+                                                <span style="color: var(--text-muted);">-</span>
                                             @endif
                                         </td>
                                     </tr>
                                 @empty
-                                    <tr><td colspan="5" style="text-align: center; padding: 36px; color: var(--text-muted);">Belum ada keputusan review.</td></tr>
+                                    <tr>
+                                        <td colspan="5">
+                                            <div class="empty-state">
+                                                @if($hasReviewHistoryFilters)
+                                                    <div class="empty-state-title">Tidak ada keputusan review yang cocok.</div>
+                                                    <p class="empty-state-desc">Ubah atau atur ulang filter untuk melihat riwayat keputusan lainnya.</p>
+                                                    <div style="margin-top: 14px;">
+                                                        <a href="/admin/feeding?{{ http_build_query($resetReviewHistoryQuery) }}" class="btn btn-neutral btn-sm">Reset Filter</a>
+                                                    </div>
+                                                @else
+                                                    <div class="empty-state-title">Belum ada keputusan review.</div>
+                                                    <p class="empty-state-desc">Pengajuan yang disetujui atau ditolak dari Antrean Review akan muncul di sini.</p>
+                                                @endif
+                                            </div>
+                                        </td>
+                                    </tr>
                                 @endforelse
                             </tbody>
                         </table>
                     </div>
+                    @include('feeding-spot::filament.partials.pagination', [
+                        'paginator' => $reviewHistoryPaginator,
+                        'itemLabel' => 'riwayat review',
+                    ])
                 </div>
                 @endif
             </section>
@@ -1185,15 +1851,119 @@
                     </div>
                 </div>
             </div>
-            <div class="modal-footer" style="justify-content: space-between;">
-                <form method="POST" action="#" id="detailRegenQrForm" onsubmit="return confirm('Ganti QR Code spot ini? QR Code sebelumnya akan dinonaktifkan.');" style="display:inline;">
-                    @csrf
-                    <button type="submit" class="btn btn-danger btn-sm">Ganti QR</button>
-                </form>
-                <div class="row-actions">
-                    <a href="#" id="detailDownloadQrBtn" download class="btn btn-neutral btn-sm">Unduh PNG</a>
-                    <a href="#" id="detailPrintQrBtn" download class="btn btn-primary btn-sm">Cetak QR (PDF)</a>
+            <div class="modal-footer" style="justify-content: flex-end; gap: 8px;">
+                <button type="button" class="btn btn-neutral btn-sm" onclick="closeDetailSpotModal()">Tutup</button>
+                <button type="button" class="btn btn-neutral btn-sm" id="detailPreviewQrBtn" onclick="openQrFromDetailSpot()">Pratinjau QR</button>
+                <a href="#" id="detailPrintQrBtn" download class="btn btn-primary btn-sm">Unduh PDF</a>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL PRATINJAU POSTER QR SPOT -->
+    <div class="modal-backdrop" id="spotQrModal" role="dialog" aria-modal="true" aria-labelledby="spotQrModalTitle">
+        <div class="modal-box modal-spot-qr">
+            <div class="modal-header">
+                <h2 class="modal-title" id="spotQrModalTitle">Poster QR Feeding Spot</h2>
+                <button type="button" class="btn-icon-close" onclick="closeSpotQrModal()" aria-label="Tutup">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+                </button>
+            </div>
+            <div class="modal-body" style="background: #F4EDE4; padding: 20px;">
+                <div class="spot-poster-preview">
+                    <div class="spot-poster-head">
+                        <div class="spot-poster-brand">
+                            <div class="spot-poster-logo">
+                                <img src="/api/v1/feeding/assets/logo.jpg" alt="Logo Meowtopia">
+                            </div>
+                            <div>
+                                <div class="spot-poster-title">MEOWTOPIA</div>
+                                <div class="spot-poster-sub">TITIK PAKAN RESMI KAMPUS</div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="spot-poster-body">
+                        <div>
+                            <div class="spot-poster-name" id="spotQrName">-</div>
+                            <div class="spot-poster-loc" id="spotQrLocation">Area Kampus</div>
+                            <div class="spot-poster-divider"></div>
+                            <div class="spot-poster-steps-title">Cara Memberi Pakan</div>
+                            <ol class="spot-poster-steps">
+                                <li>
+                                    <span class="spot-poster-num">1</span>
+                                    <div>
+                                        <div class="spot-poster-step-t">Buka aplikasi Meowtopia</div>
+                                        <div class="spot-poster-step-d">Pilih menu Pindai QR di halaman utama.</div>
+                                    </div>
+                                </li>
+                                <li>
+                                    <span class="spot-poster-num">2</span>
+                                    <div>
+                                        <div class="spot-poster-step-t">Pindai QR di samping</div>
+                                        <div class="spot-poster-step-d">Atau ketik kode manual di bawah.</div>
+                                    </div>
+                                </li>
+                                <li>
+                                    <span class="spot-poster-num">3</span>
+                                    <div>
+                                        <div class="spot-poster-step-t">Beri makan &amp; foto buktinya</div>
+                                        <div class="spot-poster-step-d">Ambil foto pakan langsung dari kamera aplikasi.</div>
+                                    </div>
+                                </li>
+                                <li>
+                                    <span class="spot-poster-num">4</span>
+                                    <div>
+                                        <div class="spot-poster-step-t">Dapatkan poin &amp; tukar hadiah</div>
+                                        <div class="spot-poster-step-d">Kumpulkan poin untuk ditukar berbagai hadiah menarik.</div>
+                                    </div>
+                                </li>
+                            </ol>
+                            <div class="spot-poster-manual">
+                                <div class="spot-poster-manual-label">Kode Manual Spot</div>
+                                <div class="spot-poster-manual-val" id="spotQrManualCode">-</div>
+                            </div>
+                        </div>
+                        <div class="spot-poster-qr-col">
+                            <div class="spot-poster-scan-label">PINDAI DI SINI</div>
+                            <div class="spot-poster-qr-frame">
+                                <span class="vf vf-tl"></span>
+                                <span class="vf vf-tr"></span>
+                                <span class="vf vf-bl"></span>
+                                <span class="vf vf-br"></span>
+                                <div class="spot-poster-qr-slot" id="spotQrSvgSlot"></div>
+                            </div>
+                            <div class="spot-poster-qr-cap">Arahkan kamera aplikasi Meowtopia</div>
+                            <div class="spot-poster-stores">
+                                <span class="store-badge-chip">
+                                    <svg width="18" height="20" viewBox="0 0 25 27" aria-hidden="true">
+                                        <path d="M1.4,2.0 C1.0,2.5 0.8,3.2 0.8,4.0 L0.8,23.0 C0.8,23.8 1.0,24.5 1.4,25.0 L13.4,13.5 Z" fill="#00C3FF"/>
+                                        <path d="M1.4,2.0 L13.4,13.5 L18.0,9.0 L3.5,0.9 C2.6,0.4 1.8,0.9 1.4,2.0 Z" fill="#32BB71"/>
+                                        <path d="M1.4,25.0 C1.8,26.1 2.6,26.6 3.5,26.1 L18.0,18.0 L13.4,13.5 Z" fill="#F14336"/>
+                                        <path d="M18.0,9.0 L13.4,13.5 L18.0,18.0 L23.0,15.2 C24.3,14.5 24.3,12.5 23.0,11.8 Z" fill="#FFC800"/>
+                                    </svg>
+                                    <span>
+                                        <span class="store-badge-sub">GET IT ON</span>
+                                        <span class="store-badge-main">Google Play</span>
+                                    </span>
+                                </span>
+                                <span class="store-badge-chip">
+                                    <svg width="17" height="20" viewBox="0 0 20 22" fill="#111827" aria-hidden="true">
+                                        <path d="M12.6 2.2 C13.5 1.1 14.1 0 13.9 0 C12.8 0.1 11.4 0.8 10.6 1.8 C9.9 2.6 9.3 3.9 9.5 5.1 C10.7 5.2 11.9 4.5 12.6 3.5 Z"/>
+                                        <path d="M16.4 12.6 C16.4 10.2 18.4 9.0 18.5 8.9 C17.4 7.2 15.6 7.0 15.0 6.9 C13.5 6.8 12.1 7.8 11.4 7.8 C10.6 7.8 9.5 6.9 8.3 7.0 C6.7 7.0 5.3 7.9 4.5 9.3 C2.8 12.2 4.1 16.5 5.7 18.8 C6.5 20.0 7.4 21.3 8.7 21.2 C9.9 21.2 10.4 20.4 11.9 20.4 C13.3 20.4 13.8 21.2 15.1 21.2 C16.4 21.2 17.2 20.0 18.0 18.9 C18.9 17.5 19.3 16.2 19.3 16.1 C19.3 16.1 16.4 15.0 16.4 12.6 Z"/>
+                                    </svg>
+                                    <span>
+                                        <span class="store-badge-sub">Download on the</span>
+                                        <span class="store-badge-main">App Store</span>
+                                    </span>
+                                </span>
+                            </div>
+                        </div>
+                    </div>
                 </div>
+            </div>
+            <div class="modal-footer" style="justify-content: flex-end; gap: 8px; flex-wrap: wrap;">
+                <a href="#" id="spotQrDownloadPng" download class="btn btn-neutral btn-sm">Unduh QR (PNG)</a>
+                <a href="#" id="spotQrPrintSheet" target="_blank" class="btn btn-neutral btn-sm">Halaman Cetak</a>
+                <a href="#" id="spotQrDownloadPdf" download class="btn btn-primary btn-sm">Unduh PDF</a>
             </div>
         </div>
     </div>
@@ -1347,7 +2117,7 @@
                 opt.addEventListener('click', function () {
                     hiddenInput.value = opt.dataset.value || '';
                     closeAllDropdowns();
-                    const form = document.getElementById('spotFilterForm');
+                    const form = dd.closest('form');
                     if (form) form.submit();
                 });
             });
@@ -1831,13 +2601,14 @@
                 .replace(/"/g, '&quot;');
         }
 
+        let currentDetailSpotObj = null;
+
         function openDetailSpotModal(spot) {
+            currentDetailSpotObj = spot;
             document.getElementById('detailModalTitle').textContent = 'Detail Feeding Spot';
             document.getElementById('detailSpotName').textContent = spot.name || '-';
             document.getElementById('detailSpotCode').textContent = spot.code || '-';
-            document.getElementById('detailDownloadQrBtn').href = `/admin/feeding/spots/${spot.id}/qr-download?format=png`;
             document.getElementById('detailPrintQrBtn').href = `/admin/feeding/spots/${spot.id}/qr-download?format=pdf`;
-            document.getElementById('detailRegenQrForm').action = `/admin/feeding/spots/${spot.id}/qr`;
 
             const pill = document.getElementById('detailSpotStatusPill');
             if (spot.status === 'ACTIVE') {
@@ -1906,11 +2677,60 @@
             }
         }
 
+        function openQrFromDetailSpot() {
+            if (!currentDetailSpotObj) return;
+            const spot = currentDetailSpotObj;
+            closeDetailSpotModal();
+            openSpotQrModal(spot);
+        }
+
+        function openSpotQrModal(spot) {
+            if (!spot || !spot.id) return;
+            const svgTpl = document.getElementById('spot-qr-svg-' + spot.id);
+            const metaEl = document.getElementById('spot-qr-meta-' + spot.id);
+            const areaInfo = identifyCampusArea(parseFloat(spot.latitude), parseFloat(spot.longitude), spot.code);
+            const rawLoc = (metaEl && metaEl.dataset.location) || spot.location_name || areaInfo.name || '';
+            const cleanLoc = String(rawLoc).replace(/\s*[-·|]\s*Telkom University.*$/i, '').trim();
+            const rawNameStr = String(spot.name || '-').trim();
+            const spotNameStr = /^Spot Pakan(?!\s+Kucing\b)\s+/i.test(rawNameStr)
+                ? rawNameStr.replace(/^Spot Pakan\s+/i, 'Spot Pakan Kucing ')
+                : rawNameStr;
+            const showLoc = cleanLoc !== ''
+                && cleanLoc.toLowerCase() !== 'telkom university'
+                && cleanLoc.toLowerCase() !== 'area kampus'
+                && !spotNameStr.toLowerCase().includes(cleanLoc.toLowerCase());
+
+            document.getElementById('spotQrModalTitle').textContent = 'Poster QR — ' + (spot.name || spot.code);
+            document.getElementById('spotQrName').textContent = spotNameStr;
+            const locEl = document.getElementById('spotQrLocation');
+            locEl.textContent = showLoc ? cleanLoc : '';
+            locEl.style.display = showLoc ? 'block' : 'none';
+            document.getElementById('spotQrManualCode').textContent = spot.code || '-';
+            document.getElementById('spotQrSvgSlot').innerHTML = svgTpl
+                ? svgTpl.innerHTML
+                : `<img src="/admin/feeding/spots/${encodeURIComponent(spot.id)}/qr-download?format=png" alt="QR Spot" style="width:214px;height:214px;display:block;">`;
+
+            document.getElementById('spotQrDownloadPng').href = `/admin/feeding/spots/${spot.id}/qr-download?format=png`;
+            document.getElementById('spotQrPrintSheet').href = `/admin/feeding/spots/${spot.id}/qr-sheet`;
+            document.getElementById('spotQrDownloadPdf').href = `/admin/feeding/spots/${spot.id}/qr-download?format=pdf`;
+
+            document.getElementById('spotQrModal').classList.add('open');
+            document.body.style.overflow = 'hidden';
+        }
+
+        function closeSpotQrModal() {
+            document.getElementById('spotQrModal').classList.remove('open');
+            if (!document.querySelector('.modal-backdrop.open')) {
+                document.body.style.overflow = '';
+            }
+        }
+
         document.addEventListener('keydown', function (e) {
             if (e.key === 'Escape') {
                 closeAllDropdowns();
                 closeSpotModal();
                 closeDetailSpotModal();
+                closeSpotQrModal();
             }
         });
 
@@ -1919,6 +2739,7 @@
                 if (e.target === backdrop) {
                     closeSpotModal();
                     closeDetailSpotModal();
+                    closeSpotQrModal();
                 }
             });
         });

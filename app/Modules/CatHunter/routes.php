@@ -22,3 +22,7 @@ Route::prefix('cat-hunter')->middleware('auth:sanctum')->group(function () {
     Route::patch('profile/avatar', [CatHunterController::class, 'setAvatar'])
         ->middleware(RequireIdempotencyKey::class);
 });
+
+if (function_exists('view')) {
+    view()->addNamespace('cathunter', __DIR__ . '/resources/views');
+}

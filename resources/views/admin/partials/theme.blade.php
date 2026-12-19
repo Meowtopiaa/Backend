@@ -257,6 +257,70 @@
         opacity: 1;
     }
 
+    /* ================= MASTER MENU ACCORDION (MODULAR SIDEBAR) ================= */
+    .nav-group {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+    }
+
+    .nav-group-trigger {
+        justify-content: space-between;
+    }
+
+    .nav-group-trigger.has-active {
+        background: var(--primary-soft);
+        color: var(--primary-hover);
+        font-weight: 600;
+    }
+
+    .nav-chevron {
+        width: 15px;
+        height: 15px;
+        flex-shrink: 0;
+        stroke: currentColor;
+        opacity: 0.6;
+        transition: transform 0.2s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.15s ease;
+    }
+
+    .nav-group.open > .nav-group-trigger .nav-chevron {
+        transform: rotate(180deg);
+        opacity: 0.95;
+    }
+
+    .nav-sublist {
+        display: none;
+        flex-direction: column;
+        gap: 2px;
+        margin: 2px 0 4px 21px;
+        padding: 2px 0 2px 10px;
+        border-left: 1.5px solid var(--sidebar-border);
+    }
+
+    .nav-group.open > .nav-sublist {
+        display: flex;
+    }
+
+    .nav-subitem {
+        min-height: 36px;
+        padding: 7px 11px;
+        font-size: 13px;
+        border-radius: 10px;
+    }
+
+    .nav-subitem .nav-icon {
+        width: 15px;
+        height: 15px;
+    }
+
+    .nav-sub-empty {
+        padding: 7px 11px;
+        font-size: 12px;
+        color: var(--sidebar-text-muted);
+        font-style: italic;
+        user-select: none;
+    }
+
     .sidebar-footer {
         padding: 12px 12px 14px;
         border-top: 1px solid var(--sidebar-border);
@@ -347,6 +411,8 @@
         body.sidebar-collapsed .sidebar-brand-text,
         body.sidebar-collapsed .nav-item-text,
         body.sidebar-collapsed .nav-section-label,
+        body.sidebar-collapsed .nav-chevron,
+        body.sidebar-collapsed .nav-sublist,
         body.sidebar-collapsed .sidebar-user-info,
         body.sidebar-collapsed .logout-text {
             display: none;

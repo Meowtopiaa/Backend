@@ -31,6 +31,9 @@ Route::prefix('feeding')->group(function () {
     // Authenticated User Endpoints
     Route::middleware('auth:sanctum')->group(function () {
         Route::get('/activities/mine', [FeedingSpotController::class, 'myActivities']);
+        Route::get('/favorites', [FeedingSpotController::class, 'listFavorites']);
+        Route::post('/spots/{id}/favorite', [FeedingSpotController::class, 'addFavorite']);
+        Route::delete('/spots/{id}/favorite', [FeedingSpotController::class, 'removeFavorite']);
 
         // Idempotent Write Endpoints (†) (MEOW-8, MEOW-9, MEOW-11, AFS-12)
         Route::middleware(RequireIdempotencyKey::class)->group(function () {
@@ -57,8 +60,6 @@ Route::prefix('admin/feeding')->middleware('auth:sanctum')->group(function () {
         Route::get('/spots/{id}', [AdminFeedingSpotController::class, 'showSpot']);
         Route::post('/spots', [AdminFeedingSpotController::class, 'storeSpot']);
         Route::patch('/spots/{id}', [AdminFeedingSpotController::class, 'updateSpot']);
-        Route::post('/spots/{id}/qr', [AdminFeedingSpotController::class, 'regenerateQr']);
-        Route::post('/spots/{id}/qr/regenerate', [AdminFeedingSpotController::class, 'regenerateQr']);
         Route::get('/spots/{id}/qr-sheet', [AdminFeedingSpotController::class, 'printQrSheet'])->name('admin.feeding.spots.qr-sheet');
         Route::get('/spots/{id}/qr-download', [AdminFeedingSpotController::class, 'downloadSpotQr'])->name('admin.feeding.spots.qr-download');
         Route::get('/spots/{id}/cats', [AdminFeedingSpotController::class, 'getSpotCats']);

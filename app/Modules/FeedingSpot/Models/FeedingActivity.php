@@ -88,7 +88,21 @@ class FeedingActivity extends Model
 
     public function getRejectionReasonAttribute(): ?string
     {
-        return $this->reward_snapshot['rejection_reason'] ?? $this->latestReview?->reason;
+        if ($this->status !== 'REJECTED') {
+            return null;
+        }
+
+        if ($this->latestReview?->decision === 'REJECTED' && filled($this->latestReview->reason)) {
+            return $this->latestReview->reason;
+        }
+
+        $snapshotReason = $this->reward_snapshot['rejection_reason']
+            ?? $this->reward_snapshot['review_reason']
+            ?? null;
+
+        return is_string($snapshotReason) && trim($snapshotReason) !== ''
+            ? $snapshotReason
+            : null;
     }
 
     public function user(): BelongsTo

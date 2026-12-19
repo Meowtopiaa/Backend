@@ -1,13 +1,15 @@
 openapi: 3.0.3
 info:
   title: Meowtopia API — Adopt Feeding Spot (Acumalaka)
-  version: 1.0.0
+  version: 1.1.0
   description: |
     Kontrak REST API modul Adopt Feeding Spot (AFS) sesuai PRD Final v1.1 §6.3, §8.4, dan Lampiran A.
     - Tidak memakai GPS untuk verifikasi pemberian makan (OQ-01, Aturan Keras #8).
     - Semua ID memakai ULID (`char(26)`).
     - Endpoint tulis rawan duplikat (†) mewajibkan header `Idempotency-Key`.
     - Semua izin admin diperiksa melalui permission Spatie (`spot.manage`, `feeding.review`).
+    - Token QR spot bersifat statis dan tidak memiliki endpoint regenerasi.
+    - Pemindaian QR universal menggunakan `GET /scan/resolve?code=` (modul Core) yang mengenali `MTP1.C.<token>`, `MTP1.S.<token>`, serta kode manual kucing/spot secara case-insensitive.
 servers:
   - url: http://127.0.0.1:8000/api/v1
     description: Local Development Server
@@ -109,6 +111,15 @@ components:
         is_stale:
           type: boolean
         photo_url:
+          type: string
+          nullable: true
+        image_url:
+          type: string
+          nullable: true
+        location_number:
+          type: integer
+          nullable: true
+        location_name:
           type: string
           nullable: true
 
@@ -304,6 +315,18 @@ paths:
         '404':
           description: Spot tidak ditemukan atau INACTIVE
 
+  /feeding/spots/{id}/photo:
+    get:
+      tags: [Feeding Public]
+      summary: Stream berkas foto publik spot pakan
+      parameters:
+        - $ref: '#/components/parameters/SpotId'
+      responses:
+        '200':
+          description: Stream gambar spot pakan
+        '404':
+          description: Foto spot tidak ditemukan
+
   /feeding/heatmap:
     get:
       tags: [Feeding Public]
@@ -312,15 +335,59 @@ paths:
         '200':
           description: Data heatmap harian 24 jam dan ringkasan zona
 
+  /feeding/favorites:
+    get:
+      tags: [Feeding User]
+      security:
+        - bearerAuth: []
+      summary: Daftar ULID spot favorit aktif milik pengguna yang login
+      responses:
+        '200':
+          description: Array ULID spot favorit (tidak termasuk spot INACTIVE)
+        '401':
+          description: Belum terautentikasi
+
+  /feeding/spots/{id}/favorite:
+    post:
+      tags: [Feeding User]
+      security:
+        - bearerAuth: []
+      summary: Tambahkan spot aktif ke daftar favorit pengguna (idempoten)
+      parameters:
+        - $ref: '#/components/parameters/SpotId'
+      responses:
+        '200':
+          description: "Spot ditambahkan ke favorit (`{ spot_id, is_favorite: true }`)"
+        '404':
+          description: Spot tidak ditemukan atau INACTIVE
+    delete:
+      tags: [Feeding User]
+      security:
+        - bearerAuth: []
+      summary: Hapus spot dari daftar favorit pengguna (idempoten)
+      parameters:
+        - $ref: '#/components/parameters/SpotId'
+      responses:
+        '200':
+          description: "Spot dihapus dari favorit (`{ spot_id, is_favorite: false }`)"
+        '404':
+          description: Spot tidak ditemukan
+
   /feeding/activities/mine:
     get:
       tags: [Feeding User]
       security:
         - bearerAuth: []
-      summary: Riwayat aktivitas pemberian makan milik pengguna yang login
+      summary: Riwayat aktivitas pemberian makan milik pengguna yang login (maks 50 terbaru)
+      parameters:
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [DRAFT, UNDER_REVIEW, VERIFIED, REJECTED, EXPIRED]
       responses:
         '200':
-          description: Daftar riwayat aktivitas
+          description: Daftar riwayat aktivitas termasuk `potential_points`, `evidences`, dan ringkasan `spot` (`photo_url`, `image_url`, `location_number`, `location_name`)
 
   /feeding/activities:
     post:
@@ -381,7 +448,7 @@ paths:
           application/json:
             schema:
               type: object
-              required: [media_ids, food_type]
+              required: [media_ids]
               properties:
                 media_ids:
                   type: array
@@ -391,10 +458,15 @@ paths:
                     type: string
                 food_type:
                   type: string
+                  nullable: true
                   example: dry_food
                 food_amount:
                   type: string
                   nullable: true
+                cat_id:
+                  type: string
+                  nullable: true
+                  description: ULID kucing aktif (bukan soft-deleted)
                 cat_code:
                   type: string
                   nullable: true
@@ -508,6 +580,11 @@ paths:
                 status_reason:
                   type: string
                   nullable: true
+                cat_ids:
+                  type: array
+                  items:
+                    type: string
+                  description: Daftar ULID kucing aktif (bukan soft-deleted)
       responses:
         '201':
           description: Spot berhasil dibuat
@@ -567,6 +644,11 @@ paths:
                 status_reason:
                   type: string
                   nullable: true
+                cat_ids:
+                  type: array
+                  items:
+                    type: string
+                  description: Daftar ULID kucing aktif (bukan soft-deleted)
       responses:
         '200':
           description: Spot diperbarui
@@ -574,20 +656,6 @@ paths:
           description: Tidak memiliki permission spot.manage
         '422':
           description: Validasi gagal
-
-  /admin/feeding/spots/{id}/qr/regenerate:
-    post:
-      tags: [Feeding Admin Spots]
-      security:
-        - bearerAuth: []
-      summary: Ganti token QR spot, cabut token lama (QR_REVOKED), dan catat riwayat QR_REGENERATED
-      parameters:
-        - $ref: '#/components/parameters/SpotId'
-      responses:
-        '200':
-          description: Token QR baru berhasil dibuat
-        '403':
-          description: Tidak memiliki permission spot.manage
 
   /admin/feeding/spots/qr-sheet:
     get:
@@ -628,6 +696,64 @@ paths:
       responses:
         '200':
           description: Berkas gambar QR
+
+  /admin/feeding/spots/{id}/cats:
+    get:
+      tags: [Feeding Admin Spots]
+      security:
+        - bearerAuth: []
+      summary: Daftar kucing aktif yang terasosiasi dengan spot pakan
+      parameters:
+        - $ref: '#/components/parameters/SpotId'
+      responses:
+        '200':
+          description: Daftar kucing pada spot
+        '404':
+          description: Spot tidak ditemukan
+    post:
+      tags: [Feeding Admin Spots]
+      security:
+        - bearerAuth: []
+      summary: Asosiasikan kucing aktif (bukan soft-deleted) ke spot pakan
+      parameters:
+        - $ref: '#/components/parameters/SpotId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [cat_ids]
+              properties:
+                cat_ids:
+                  type: array
+                  minItems: 1
+                  items:
+                    type: string
+                    minLength: 26
+                    maxLength: 26
+      responses:
+        '200':
+          description: Kucing berhasil diasosiasikan
+        '422':
+          description: Validasi gagal (termasuk kucing yang sudah soft-deleted)
+
+  /admin/feeding/spots/{id}/cats/{catId}:
+    delete:
+      tags: [Feeding Admin Spots]
+      security:
+        - bearerAuth: []
+      summary: Lepas asosiasi kucing dari spot pakan
+      parameters:
+        - $ref: '#/components/parameters/SpotId'
+        - name: catId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Asosiasi kucing berhasil dilepas
 
   /admin/feeding/settings:
     get:
@@ -716,12 +842,39 @@ paths:
           in: query
           schema:
             type: boolean
-            default: true
+            default: false
+        - name: risk
+          in: query
+          description: Filter berdasarkan indikasi risiko anti-kecurangan
+          schema:
+            type: string
+            enum: [suspicious, normal]
+        - name: per_page
+          in: query
+          description: Jumlah item per halaman (opsional; jika dikirim respons berpaginasi)
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
       responses:
         '200':
           description: Daftar antrean review tanpa PII pengguna
         '403':
           description: Tidak memiliki permission feeding.review
+
+  /admin/feeding/reviews/{id}:
+    get:
+      tags: [Feeding Admin Review]
+      security:
+        - bearerAuth: []
+      summary: Detail bukti pemeriksaan satu aktivitas pemberian makan (signed URL 10 menit, tanpa PII)
+      parameters:
+        - $ref: '#/components/parameters/ActivityId'
+      responses:
+        '200':
+          description: Detail bukti dan hasil aturan verifikasi
+        '404':
+          description: Aktivitas tidak ditemukan
 
   /admin/feeding/activities/{id}/review:
     post:

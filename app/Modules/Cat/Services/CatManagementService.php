@@ -91,10 +91,11 @@ class CatManagementService
 
     /**
      * @param  array<string, mixed>  $data
+     * @param  array<int, array{file: UploadedFile, angle?: string}>  $extraPhotos
      */
-    public function createCat(array $data, User $actor, ?UploadedFile $photo = null): Cat
+    public function createCat(array $data, User $actor, ?UploadedFile $photo = null, array $extraPhotos = []): Cat
     {
-        return DB::transaction(function () use ($data, $actor, $photo) {
+        return DB::transaction(function () use ($data, $actor, $photo, $extraPhotos) {
             $uniqueCode = !empty($data['unique_code'])
                 ? strtoupper(trim((string) $data['unique_code']))
                 : $this->generateUniqueCode();
@@ -170,6 +171,18 @@ class CatManagementService
                 );
             }
 
+            foreach ($extraPhotos as $item) {
+                if (($item['file'] ?? null) instanceof UploadedFile) {
+                    $this->attachUploadedPhoto(
+                        $cat,
+                        $item['file'],
+                        $actor,
+                        $this->normalizePhotoAngle($item['angle'] ?? null),
+                        false
+                    );
+                }
+            }
+
             $this->recordAudit($actor, 'CAT_CREATED', $cat->id, 'Data kucing baru dan QR kalung otomatis dibuat.');
 
             return $cat->fresh(['territory', 'photos', 'activeQrToken', 'statusLogs']);
@@ -178,10 +191,11 @@ class CatManagementService
 
     /**
      * @param  array<string, mixed>  $data
+     * @param  array<int, array{file: UploadedFile, angle?: string}>  $extraPhotos
      */
-    public function updateCat(Cat $cat, array $data, User $actor, ?UploadedFile $photo = null): Cat
+    public function updateCat(Cat $cat, array $data, User $actor, ?UploadedFile $photo = null, array $extraPhotos = []): Cat
     {
-        return DB::transaction(function () use ($cat, $data, $actor, $photo) {
+        return DB::transaction(function () use ($cat, $data, $actor, $photo, $extraPhotos) {
             $updatable = [];
 
             if (array_key_exists('unique_code', $data) && $data['unique_code'] !== null) {
@@ -270,6 +284,18 @@ class CatManagementService
                 $this->attachUploadedPhoto($cat, $photo, $actor, $data['photo_angle'] ?? 'front', true);
             }
 
+            foreach ($extraPhotos as $item) {
+                if (($item['file'] ?? null) instanceof UploadedFile) {
+                    $this->attachUploadedPhoto(
+                        $cat,
+                        $item['file'],
+                        $actor,
+                        $this->normalizePhotoAngle($item['angle'] ?? null),
+                        false
+                    );
+                }
+            }
+
             $this->recordAudit($actor, 'CAT_UPDATED', $cat->id, 'Profil kucing diperbarui oleh admin.');
 
             return $cat->fresh(['territory', 'photos', 'activeQrToken', 'statusLogs']);
@@ -283,22 +309,142 @@ class CatManagementService
         string $angle = 'front',
         bool $makePrimary = false
     ): CatPhoto {
+        $angle = $this->normalizePhotoAngle($angle);
         $stored = $this->mediaService->store($file, 'cat_photo', $actor);
-        $nextOrder = (int) CatPhoto::where('cat_id', $cat->id)->max('sort_order') + 1;
+        $shouldBePrimary = $makePrimary || $cat->primary_photo_media_id === null;
+
+        if ($shouldBePrimary) {
+            CatPhoto::where('cat_id', $cat->id)
+                ->where('sort_order', '<=', 0)
+                ->update(['sort_order' => 1]);
+            $sortOrder = 0;
+        } else {
+            $maxOrder = (int) CatPhoto::where('cat_id', $cat->id)->max('sort_order');
+            $sortOrder = max(1, $maxOrder + 1);
+        }
 
         $catPhoto = CatPhoto::create([
             'cat_id' => $cat->id,
             'media_id' => $stored['id'],
             'angle' => $angle,
-            'sort_order' => $makePrimary ? 0 : $nextOrder,
+            'sort_order' => $sortOrder,
         ]);
 
-        if ($makePrimary || $cat->primary_photo_media_id === null) {
+        if ($shouldBePrimary) {
             $cat->primary_photo_media_id = $stored['id'];
             $cat->save();
         }
 
         return $catPhoto;
+    }
+
+    /**
+     * Unggah beberapa foto referensi sekaligus untuk satu kucing.
+     *
+     * @param  array<int, array{file: UploadedFile, angle?: string}>  $items
+     * @return array<int, CatPhoto>
+     */
+    public function attachMultiplePhotos(Cat $cat, array $items, User $actor): array
+    {
+        return DB::transaction(function () use ($cat, $items, $actor) {
+            $created = [];
+            foreach ($items as $item) {
+                if (($item['file'] ?? null) instanceof UploadedFile) {
+                    $created[] = $this->attachUploadedPhoto(
+                        $cat,
+                        $item['file'],
+                        $actor,
+                        $this->normalizePhotoAngle($item['angle'] ?? null),
+                        false
+                    );
+                }
+            }
+
+            if ($created !== []) {
+                $this->recordAudit(
+                    $actor,
+                    'CAT_PHOTOS_UPLOADED',
+                    $cat->id,
+                    count($created) . ' foto referensi kucing ditambahkan.'
+                );
+            }
+
+            return $created;
+        });
+    }
+
+    /**
+     * Tetapkan salah satu foto pada galeri kucing sebagai foto utama (profil).
+     */
+    public function setPrimaryPhoto(Cat $cat, string $catPhotoId, User $actor): Cat
+    {
+        return DB::transaction(function () use ($cat, $catPhotoId, $actor) {
+            $target = CatPhoto::where('cat_id', $cat->id)->where('id', $catPhotoId)->firstOrFail();
+
+            $others = CatPhoto::where('cat_id', $cat->id)
+                ->where('id', '!=', $target->id)
+                ->orderBy('sort_order')
+                ->orderBy('created_at')
+                ->get();
+
+            $order = 1;
+            foreach ($others as $other) {
+                if ($other->sort_order !== $order) {
+                    $other->sort_order = $order;
+                    $other->save();
+                }
+                $order++;
+            }
+
+            $target->sort_order = 0;
+            $target->save();
+
+            $cat->primary_photo_media_id = $target->media_id;
+            $cat->save();
+
+            $this->recordAudit($actor, 'CAT_PHOTO_PRIMARY_UPDATED', $cat->id, 'Foto utama profil kucing diperbarui.');
+
+            return $cat->fresh(['territory', 'photos', 'activeQrToken', 'statusLogs']);
+        });
+    }
+
+    /**
+     * Hapus foto dari galeri kucing; jika foto utama dihapus, otomatis promosikan foto tersisa pertama.
+     */
+    public function deletePhoto(Cat $cat, string $catPhotoId, User $actor): Cat
+    {
+        return DB::transaction(function () use ($cat, $catPhotoId, $actor) {
+            $target = CatPhoto::where('cat_id', $cat->id)->where('id', $catPhotoId)->firstOrFail();
+            $wasPrimary = $cat->primary_photo_media_id === $target->media_id;
+
+            $target->delete();
+
+            if ($wasPrimary) {
+                $replacement = CatPhoto::where('cat_id', $cat->id)
+                    ->orderBy('sort_order')
+                    ->orderBy('created_at')
+                    ->first();
+
+                if ($replacement) {
+                    $replacement->sort_order = 0;
+                    $replacement->save();
+                    $cat->primary_photo_media_id = $replacement->media_id;
+                } else {
+                    $cat->primary_photo_media_id = null;
+                }
+                $cat->save();
+            }
+
+            $this->recordAudit($actor, 'CAT_PHOTO_DELETED', $cat->id, 'Satu foto referensi kucing dihapus dari galeri.');
+
+            return $cat->fresh(['territory', 'photos', 'activeQrToken', 'statusLogs']);
+        });
+    }
+
+    private function normalizePhotoAngle(?string $angle): string
+    {
+        $clean = strtolower(trim((string) $angle));
+        return in_array($clean, ['front', 'left', 'right', 'tail', 'face'], true) ? $clean : 'front';
     }
 
     public function softDeleteCat(Cat $cat, User $actor, ?string $reason = null): void
@@ -325,43 +471,9 @@ class CatManagementService
     }
 
     /**
-     * Cabut seluruh token ACTIVE milik kucing (status = REVOKED) dan terbitkan
-     * 1 token aktif baru `MTP1.C.<token>` secara transaksional.
-     * Raw token tidak pernah ditulis ke `audit_logs`.
+     * Pastikan kucing memiliki 1 token QR permanen (FIX).
+     * Token QR tidak diregenerasi setelah terbit agar cetakan akrilik kalung selalu valid.
      */
-    public function regenerateQrToken(Cat $cat, User $actor, ?string $reason = null): CatQrToken
-    {
-        return DB::transaction(function () use ($cat, $actor, $reason) {
-            $revokeReason = $this->nullableTrim($reason) ?? 'Regenerasi QR kalung kucing oleh admin';
-
-            CatQrToken::where('cat_id', $cat->id)
-                ->where('status', 'ACTIVE')
-                ->update([
-                    'status' => 'REVOKED',
-                    'revoked_at' => now(),
-                    'revoked_reason' => $revokeReason,
-                    'updated_at' => now(),
-                ]);
-
-            $newToken = CatQrToken::create([
-                'cat_id' => $cat->id,
-                'token' => $this->qrCodeService->generateToken(),
-                'status' => 'ACTIVE',
-                'issued_by' => $actor->id,
-                'issued_at' => now(),
-            ]);
-
-            $this->recordAudit(
-                $actor,
-                'CAT_QR_REGENERATED',
-                $cat->id,
-                'Token QR kalung lama dicabut (REVOKED) dan token baru diterbitkan. Alasan: ' . $revokeReason
-            );
-
-            return $newToken;
-        });
-    }
-
     public function ensureActiveQrToken(Cat $cat, ?User $actor = null): CatQrToken
     {
         $existing = $cat->activeQrToken()->first();

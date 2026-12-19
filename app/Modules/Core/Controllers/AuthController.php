@@ -387,9 +387,6 @@ class AuthController extends Controller
         return ApiResponse::success(null, 'Berhasil logout.');
     }
 
-    /**
-     * Current authenticated user profile (GET /api/v1/me).
-     */
     public function me(Request $request)
     {
         $user = $request->user();
@@ -397,6 +394,42 @@ class AuthController extends Controller
             return ApiResponse::error('Unauthenticated', 401, 'FORBIDDEN');
         }
 
+        return $this->meResponse($user, 'Profil berhasil diambil.');
+    }
+
+    /**
+     * Only mutable personal fields are accepted; email, user_type, roles, and
+     * identity_number stay immutable from this endpoint.
+     */
+    public function updateMe(Request $request)
+    {
+        $user = $request->user();
+        if (!$user) {
+            return ApiResponse::error('Unauthenticated', 401, 'FORBIDDEN');
+        }
+
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'max:255'],
+            'phone' => ['nullable', 'string', 'max:20'],
+        ]);
+
+        $name = trim($validated['name']);
+        if ($name === '') {
+            return ApiResponse::error('Nama tidak boleh kosong.', 422, 'VALIDATION_ERROR', [
+                'name' => ['Nama tidak boleh kosong.'],
+            ]);
+        }
+
+        $phone = isset($validated['phone']) ? trim((string) $validated['phone']) : null;
+        $user->name = $name;
+        $user->phone = ($phone === null || $phone === '') ? null : $phone;
+        $user->save();
+
+        return $this->meResponse($user->fresh(), 'Profil berhasil diperbarui.');
+    }
+
+    private function meResponse(User $user, string $message)
+    {
         $balance = DB::table('point_balances')->where('user_id', $user->id)->value('total_points') ?? 0;
 
         return ApiResponse::success([
@@ -410,7 +443,7 @@ class AuthController extends Controller
             'points_balance' => (int) $balance,
             'roles' => $user->getRoleNames(),
             'permissions' => $user->getAllPermissions()->pluck('name'),
-        ], 'Profil berhasil diambil.');
+        ], $message);
     }
 
     private function userTypeForEmail(string $email): string

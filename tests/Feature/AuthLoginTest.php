@@ -72,4 +72,40 @@ class AuthLoginTest extends TestCase
         $this->withToken($login->json('data.token'))->getJson('/api/v1/me')
             ->assertOk()->assertJsonPath('data.email', 'test-meowtopia@gmail.com');
     }
+
+    public function test_user_can_update_mutable_profile_fields_only(): void
+    {
+        $user = User::factory()->create([
+            'name' => 'Nama Awal',
+            'email' => 'asli@student.telkomuniversity.ac.id',
+            'identity_number' => '1301210001',
+            'phone' => null,
+        ]);
+        $user->user_type = 'MAHASISWA';
+        $user->save();
+
+        // Unauthenticated
+        $this->patchJson('/api/v1/me', ['name' => 'Tamu'])->assertUnauthorized();
+
+        // Validation failure (blank name)
+        $this->actingAs($user, 'sanctum')
+            ->patchJson('/api/v1/me', ['name' => '   '])
+            ->assertUnprocessable();
+
+        // Success & immutable fields ignored
+        $this->actingAs($user, 'sanctum')
+            ->patchJson('/api/v1/me', [
+                'name' => 'Nama Baru',
+                'phone' => '08123456789',
+                'email' => 'hacked@example.com',
+                'user_type' => 'ADMIN',
+                'identity_number' => '9999999999',
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.name', 'Nama Baru')
+            ->assertJsonPath('data.phone', '08123456789')
+            ->assertJsonPath('data.email', 'asli@student.telkomuniversity.ac.id')
+            ->assertJsonPath('data.user_type', 'MAHASISWA')
+            ->assertJsonPath('data.identity_number', '1301210001');
+    }
 }

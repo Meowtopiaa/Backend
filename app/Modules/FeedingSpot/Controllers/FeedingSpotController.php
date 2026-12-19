@@ -14,12 +14,14 @@ use App\Modules\FeedingSpot\Models\FeedingSetting;
 use App\Modules\FeedingSpot\Models\FeedingSpot;
 use App\Modules\FeedingSpot\Services\FeedingRewardService;
 use App\Modules\FeedingSpot\Services\FeedingRuleEngine;
+use App\Modules\FeedingSpot\Services\FeedingSpotManagementService;
 use App\Support\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 
 class FeedingSpotController extends Controller
 {
@@ -93,6 +95,81 @@ class FeedingSpotController extends Controller
         })->values();
 
         return ApiResponse::success($data, 'Daftar spot pemberian pakan berhasil diambil.');
+    }
+
+    /**
+     * GET /api/v1/feeding/favorites
+     * Mengembalikan daftar ID spot favorit aktif milik pengguna yang sedang login.
+     */
+    public function listFavorites(Request $request): JsonResponse
+    {
+        $spotIds = DB::table('feeding_spot_favorites')
+            ->join('feeding_spots', 'feeding_spots.id', '=', 'feeding_spot_favorites.spot_id')
+            ->where('feeding_spot_favorites.user_id', $request->user()->id)
+            ->where('feeding_spots.status', '!=', 'INACTIVE')
+            ->orderByDesc('feeding_spot_favorites.created_at')
+            ->pluck('feeding_spot_favorites.spot_id')
+            ->values();
+
+        return ApiResponse::success($spotIds, 'Daftar spot favorit berhasil diambil.');
+    }
+
+    /**
+     * POST /api/v1/feeding/spots/{id}/favorite
+     * Menambahkan spot aktif ke daftar favorit pengguna (idempoten).
+     */
+    public function addFavorite(Request $request, string $id): JsonResponse
+    {
+        $spot = FeedingSpot::query()
+            ->where(function ($q) use ($id) {
+                $q->where('id', $id)->orWhere('code', $id);
+            })
+            ->first();
+
+        if (!$spot || $spot->status === 'INACTIVE') {
+            return ApiResponse::error('Titik feeding spot tidak ditemukan atau sudah tidak aktif.', 404, 'SPOT_NOT_FOUND');
+        }
+
+        $now = now();
+        DB::table('feeding_spot_favorites')->insertOrIgnore([
+            'id' => (string) Str::ulid(),
+            'user_id' => $request->user()->id,
+            'spot_id' => $spot->id,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+
+        return ApiResponse::success(
+            ['spot_id' => $spot->id, 'is_favorite' => true],
+            'Spot ditambahkan ke favorit.'
+        );
+    }
+
+    /**
+     * DELETE /api/v1/feeding/spots/{id}/favorite
+     * Menghapus spot dari daftar favorit pengguna (idempoten).
+     */
+    public function removeFavorite(Request $request, string $id): JsonResponse
+    {
+        $spot = FeedingSpot::query()
+            ->where(function ($q) use ($id) {
+                $q->where('id', $id)->orWhere('code', $id);
+            })
+            ->first();
+
+        if (!$spot) {
+            return ApiResponse::error('Titik feeding spot tidak ditemukan.', 404, 'SPOT_NOT_FOUND');
+        }
+
+        DB::table('feeding_spot_favorites')
+            ->where('user_id', $request->user()->id)
+            ->where('spot_id', $spot->id)
+            ->delete();
+
+        return ApiResponse::success(
+            ['spot_id' => $spot->id, 'is_favorite' => false],
+            'Spot dihapus dari favorit.'
+        );
     }
 
     /**
@@ -283,18 +360,31 @@ class FeedingSpotController extends Controller
         $intentDeadline = $now->copy()->addMinutes($intentMinutes);
         $finalizeDeadline = $now->copy()->addMinutes($finalizeMinutes);
 
-        $activity = FeedingActivity::create([
-            'user_id' => $user->id,
-            'spot_id' => $spot->id,
-            'location_lat' => $spot->latitude,
-            'location_lng' => $spot->longitude,
-            'status' => 'DRAFT',
-            'reward_status' => 'PENDING',
-            'potential_points' => 10,
-            'scanned_at' => $now,
-            'intent_deadline_at' => $intentDeadline,
-            'finalize_deadline_at' => $finalizeDeadline,
-        ]);
+        [$activity, $initialSnapshot] = DB::transaction(function () use ($user, $spot, $now, $intentDeadline, $finalizeDeadline) {
+            $activity = FeedingActivity::create([
+                'user_id' => $user->id,
+                'spot_id' => $spot->id,
+                'location_lat' => $spot->latitude,
+                'location_lng' => $spot->longitude,
+                'status' => 'DRAFT',
+                'reward_status' => 'PENDING',
+                'potential_points' => 0,
+                'scanned_at' => $now,
+                'intent_deadline_at' => $intentDeadline,
+                'finalize_deadline_at' => $finalizeDeadline,
+            ]);
+
+            $snapshot = $this->rewardService->calculateRewardSnapshot($activity, $now);
+            $activity->update([
+                'potential_points' => (int) ($snapshot['dynamic_points'] ?? 0),
+                'reward_snapshot' => array_merge($snapshot, [
+                    'points_awarded' => 0,
+                    'reward_capped' => (bool) ($snapshot['reward_capped'] ?? false),
+                ]),
+            ]);
+
+            return [$activity->fresh(), $snapshot];
+        });
 
         $spot->loadMissing([
             'latestAggregate',
@@ -307,6 +397,9 @@ class FeedingSpotController extends Controller
             'spot_id' => $spot->id,
             'feeding_record_ref' => $activity->feeding_record_ref,
             'status' => $activity->status,
+            'reward_status' => $activity->reward_status,
+            'potential_points' => (int) $activity->potential_points,
+            'reward_capped' => (bool) ($initialSnapshot['reward_capped'] ?? false),
             'spot' => $this->formatSpotSummary($spot),
             'scanned_at' => $activity->scanned_at->toIso8601String(),
             'intent_deadline_at' => $intentDeadline->toIso8601String(),
@@ -362,6 +455,8 @@ class FeedingSpotController extends Controller
         return ApiResponse::success([
             'activity_id' => $activity->id,
             'status' => $activity->status,
+            'reward_status' => $activity->reward_status,
+            'potential_points' => (int) $activity->potential_points,
             'intent_confirmed_at' => $activity->intent_at->toIso8601String(),
             'finalize_deadline_at' => $finalizeDeadline->toIso8601String(),
         ], 'Niat pemberian pakan berhasil dikonfirmasi.');
@@ -385,14 +480,24 @@ class FeedingSpotController extends Controller
 
         // Idempotent replay jika sesi sudah difinalisasi
         if (in_array($activity->status, ['VERIFIED', 'UNDER_REVIEW', 'REJECTED'], true)) {
-            $pointsAwarded = (int) ($activity->reward_snapshot['points_awarded'] ?? $activity->potential_points ?? 0);
+            $pointsAwarded = (int) ($activity->reward_snapshot['points_awarded']
+                ?? ($activity->reward_status === 'CREDITED' ? ($activity->potential_points ?? 0) : 0));
             return ApiResponse::success([
+                'id' => $activity->id,
                 'activity_id' => $activity->id,
+                'feeding_record_ref' => $activity->feeding_record_ref,
+                'spot_id' => $activity->spot_id,
                 'status' => $activity->status,
                 'reward_status' => $activity->reward_status,
                 'points_awarded' => $pointsAwarded,
                 'credited_points' => $pointsAwarded,
+                'potential_points' => (int) ($activity->potential_points ?? 0),
                 'reward_capped' => (bool) ($activity->reward_snapshot['reward_capped'] ?? false),
+                'food_type' => $activity->food_type,
+                'food_amount' => $activity->food_amount,
+                'notes' => $activity->notes,
+                'cat_id' => $activity->cat_id,
+                'submitted_at' => $activity->finalized_at?->toIso8601String(),
                 'is_replay' => true,
             ], 'Sesi pemberian pakan telah difinalisasi sebelumnya.');
         }
@@ -416,7 +521,7 @@ class FeedingSpotController extends Controller
             'media_ids.*' => ['required', 'string', 'size:26', 'exists:media_files,id'],
             'food_type' => ['nullable', 'string', 'max:64'],
             'food_amount' => ['nullable', 'string', 'max:64'],
-            'cat_id' => ['nullable', 'string', 'size:26', 'exists:cats,id'],
+            'cat_id' => ['nullable', 'string', 'size:26', Rule::exists('cats', 'id')->whereNull('deleted_at')],
             'cat_code' => ['nullable', 'string', 'max:64'],
             'notes' => ['nullable', 'string', 'max:500'],
         ]);
@@ -510,7 +615,7 @@ class FeedingSpotController extends Controller
 
             $notes = $validated['notes'] ?? null;
             $formulaSnapshot = $this->rewardService->calculateRewardSnapshot($activity, $activity->finalized_at);
-            $potentialPoints = (int) ($formulaSnapshot['dynamic_points'] ?? 10);
+            $potentialPoints = (int) ($formulaSnapshot['dynamic_points'] ?? 0);
 
             // Wajib validasi manusia (tanpa auto-ACC): hasil valid selalu UNDER_REVIEW (PENDING) atau REJECTED bila gagal keras
             $rewardStatus = $evaluation['status'] === 'UNDER_REVIEW' ? 'PENDING' : 'NOT_ELIGIBLE';
@@ -644,7 +749,7 @@ class FeedingSpotController extends Controller
         $query = FeedingActivity::query()
             ->where('user_id', $user->id)
             ->with([
-                'spot:id,code,name,latitude,longitude,status',
+                'spot:id,code,name,latitude,longitude,status,photo_media_id,photo_path',
                 'cat:id,unique_code,name',
                 'evidences',
                 'latestReview',
@@ -663,6 +768,15 @@ class FeedingSpotController extends Controller
             : collect();
 
         $data = $activities->map(function (FeedingActivity $a) use ($mediaMap) {
+            $spotLoc = $a->spot
+                ? FeedingSpotManagementService::resolveCampusLocation(
+                    (float) $a->spot->latitude,
+                    (float) $a->spot->longitude,
+                    $a->spot->code,
+                    $a->spot->name
+                )
+                : null;
+
             return [
                 'id' => $a->id,
                 'feeding_record_ref' => $a->feeding_record_ref,
@@ -671,9 +785,13 @@ class FeedingSpotController extends Controller
                     'id' => $a->spot->id,
                     'code' => $a->spot->code,
                     'name' => $a->spot->name,
+                    'location_number' => $spotLoc['number'],
+                    'location_name' => $spotLoc['name'],
                     'latitude' => (float) $a->spot->latitude,
                     'longitude' => (float) $a->spot->longitude,
                     'status' => $a->spot->status,
+                    'photo_url' => $a->spot->image_url,
+                    'image_url' => $a->spot->image_url,
                 ] : null,
                 'status' => $a->status,
                 'reward_status' => $a->reward_status,
@@ -683,6 +801,7 @@ class FeedingSpotController extends Controller
                 'food_type' => $a->food_type,
                 'food_amount' => $a->food_amount,
                 'notes' => $a->notes,
+                'cat_id' => $a->cat_id,
                 'cat' => $a->cat ? [
                     'id' => $a->cat->id,
                     'unique_code' => $a->cat->unique_code,
@@ -819,10 +938,19 @@ class FeedingSpotController extends Controller
             $zoneBuckets[$zoneKey]['pending_count'] += $pending24h;
             $zoneBuckets[$zoneKey]['coverage_sum'] += $coverage;
 
+            $campusLoc = FeedingSpotManagementService::resolveCampusLocation(
+                (float) $spot->latitude,
+                (float) $spot->longitude,
+                $spot->code,
+                $spot->name
+            );
+
             return [
                 'spot_id' => $spot->id,
                 'code' => $spot->code,
                 'name' => $spot->name,
+                'location_number' => $campusLoc['number'],
+                'location_name' => $campusLoc['name'],
                 'latitude' => (float) $spot->latitude,
                 'longitude' => (float) $spot->longitude,
                 'territory_id' => $spot->territory_id,
@@ -911,7 +1039,7 @@ class FeedingSpotController extends Controller
         $verifiedCount = (int) ($agg?->verified_count ?? 0);
         $targetDaily = max(1.0, FeedingSetting::getFloat('target_daily_feedings', FeedingSetting::getFloat('target_feedings_daily', 3.0)));
         $needScore = round(max(0.0, min(100.0, (1.0 - min(1.0, $verifiedCount / $targetDaily)) * 100.0)), 1);
-        $campusLoc = \App\Modules\FeedingSpot\Services\FeedingSpotManagementService::resolveCampusLocation(
+        $campusLoc = FeedingSpotManagementService::resolveCampusLocation(
             (float) $spot->latitude,
             (float) $spot->longitude,
             $spot->code,
