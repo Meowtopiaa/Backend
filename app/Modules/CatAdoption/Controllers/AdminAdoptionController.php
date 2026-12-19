@@ -4,14 +4,17 @@ namespace App\Modules\CatAdoption\Controllers;
 
 use App\Http\Controllers\Controller;
 use App\Modules\Cat\Models\Cat;
+use App\Modules\CatAdoption\Models\Adoption;
 use App\Modules\CatAdoption\Models\AdoptionApplication;
+use App\Modules\CatAdoption\Models\AdoptionIssue;
+use App\Modules\CatAdoption\Models\AdoptionReturn;
 use App\Modules\Core\Services\CatStatusService;
 use App\Support\ApiResponse;
 use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
-use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
+use Symfony\component\HttpKernel\Exception\ConflictHttpException;
 
 /**
  * Aksi adoption_admin (PRD 8.6). Izin lewat permission Spatie.
@@ -165,5 +168,154 @@ class AdminAdoptionController extends Controller
             'reviewed_by' => $application->reviewed_by,
             'reviewed_at' => $application->reviewed_at?->toIso8601String(),
         ];
+    }
+
+    /**
+     * ADP-11: Admin setujui atau tolak pengajuan pengembalian.
+     */
+    public function decideReturn(Request $request, string $returnId)
+    {
+        if (!$request->user()->can('adoption.review')) {
+            return ApiResponse::error('Kamu tidak memiliki izin.', 403, 'FORBIDDEN');
+        }
+
+        $validator = validator($request->all(), [
+            'decision' => ['required', 'in:APPROVE,REJECT'],
+            'reason' => ['nullable', 'string', 'max:1000'],
+        ]);
+        if ($validator->fails()) {
+            return ApiResponse::error('Data tidak valid.', 422, 'VALIDATION_ERROR', $validator->errors());
+        }
+
+        $return = AdoptionReturn::with('adoption')->findOrFail($returnId);
+
+        if ($return->status !== AdoptionReturn::STATUS_PENDING) {
+            return ApiResponse::error('Pengajuan sudah diputuskan.', 409, 'CONFLICT');
+        }
+
+        $decision = $request->input('decision');
+
+        DB::transaction(function () use ($return, $decision, $request) {
+            if ($decision === 'APPROVE') {
+                $return->update(['status' => AdoptionReturn::STATUS_APPROVED]);
+                $return->adoption->update(['status' => Adoption::STATUS_RETURN_APPROVED]);
+            } else {
+                $return->update(['status' => AdoptionReturn::STATUS_REJECTED]);
+                $return->adoption->update(['status' => Adoption::STATUS_ACTIVE]);
+            }
+        });
+
+        return ApiResponse::success([
+            'return_id' => $return->id,
+            'status' => $return->status,
+        ], $decision === 'APPROVE' ? 'Pengembalian disetujui. Adopter dapat mengunggah bukti.' : 'Pengembalian ditolak.');
+    }
+
+    /**
+     * ADP-12: Admin verifikasi bukti pengembalian fisik.
+     */
+    public function verifyReturn(Request $request, string $returnId, CatStatusService $statuses)
+    {
+        if (!$request->user()->can('adoption.verify_return')) {
+            return ApiResponse::error('Kamu tidak memiliki izin.', 403, 'FORBIDDEN');
+        }
+
+        $return = AdoptionReturn::with(['adoption.cat'])->findOrFail($returnId);
+
+        if ($return->status !== AdoptionReturn::STATUS_VERIFIED) {
+            return ApiResponse::error('Belum ada bukti pengembalian.', 409, 'NO_PROOF');
+        }
+
+        if ($return->adoption->status === Adoption::STATUS_CLOSED_RETURNED) {
+            return ApiResponse::error('Pengembalian sudah diverifikasi sebelumnya.', 409, 'ALREADY_VERIFIED');
+        }
+
+        DB::transaction(function () use ($return, $request, $statuses) {
+            $adoption = $return->adoption;
+            $cat = $adoption->cat;
+
+            // Update return
+            $return->update([
+                'verified_by' => $request->user()->id,
+                'verified_at' => now(),
+            ]);
+
+            // Close adoption
+            $adoption->update([
+                'status' => Adoption::STATUS_CLOSED_RETURNED,
+                'closed_at' => now(),
+                'rehome_cooldown_until' => now()->addDays(Adoption::REHOME_COOLDOWN_DAYS),
+            ]);
+
+            // Update cat status: ADOPTED -> RETURN_PENDING -> RETURNED_REVIEW
+            if ($cat->adoption_status === 'ADOPTED') {
+                $statuses->change($cat, 'adoption_status', 'RETURN_PENDING', $request->user(), 'CatAdoption', 'Pengembalian diverifikasi - transisi', Adoption::class, $adoption->id);
+            }
+            $statuses->change($cat, 'adoption_status', 'RETURNED_REVIEW', $request->user(), 'CatAdoption', 'Pengembalian diverifikasi', Adoption::class, $adoption->id);
+            $statuses->change($cat, 'presence_status', 'ON_CAMPUS', $request->user(), 'CatAdoption', 'Pengembalian diverifikasi', Adoption::class, $adoption->id);
+        });
+
+        return ApiResponse::success([
+            'return_id' => $return->id,
+            'adoption_id' => $return->adoption->id,
+            'adoption_status' => $return->adoption->status,
+        ], 'Pengembalian berhasil diverifikasi. Kucing kembali ke kampus dengan status RETURNED_REVIEW.');
+    }
+
+    /**
+     * ADP-15: Daftar kendala adopsi untuk admin.
+     */
+    public function issues(Request $request)
+    {
+        if (!$request->user()->can('adoption.review')) {
+            return ApiResponse::error('Kamu tidak memiliki izin.', 403, 'FORBIDDEN');
+        }
+
+        $issues = AdoptionIssue::with(['adoption.cat:id,name', 'adoption.adopter:id,name,email'])
+            ->where('status', AdoptionIssue::STATUS_OPEN)
+            ->orderBy('created_at', 'desc')
+            ->paginate(20);
+
+        $issues->getCollection()->transform(fn (AdoptionIssue $issue) => [
+            'id' => $issue->id,
+            'type' => $issue->type,
+            'description' => $issue->description,
+            'media_id' => $issue->media_id,
+            'cat' => $issue->adoption->cat?->only(['id', 'name']),
+            'adopter' => $issue->adoption->adopter?->only(['id', 'name', 'email']),
+            'created_at' => $issue->created_at->toIso8601String(),
+        ]);
+
+        return ApiResponse::paginated($issues, 'Daftar kendala adopsi.');
+    }
+
+    /**
+     * ADP-13: Admin handle issue (tandai handled atau buat tiket insiden).
+     */
+    public function handleIssue(Request $request, string $issueId)
+    {
+        if (!$request->user()->can('adoption.review')) {
+            return ApiResponse::error('Kamu tidak memiliki izin.', 403, 'FORBIDDEN');
+        }
+
+        $validator = validator($request->all(), [
+            'incident_report_id' => ['nullable', 'string', 'size:26'],
+        ]);
+        if ($validator->fails()) {
+            return ApiResponse::error('Data tidak valid.', 422, 'VALIDATION_ERROR', $validator->errors());
+        }
+
+        $issue = AdoptionIssue::findOrFail($issueId);
+
+        $issue->update([
+            'handled_by' => $request->user()->id,
+            'incident_report_id' => $request->input('incident_report_id'),
+            'status' => 'HANDLED',
+        ]);
+
+        return ApiResponse::success([
+            'issue_id' => $issue->id,
+            'status' => $issue->status,
+        ], 'Kendala ditandai ditangani.');
     }
 }

@@ -46,12 +46,17 @@ class AdoptionController extends Controller
 
     /**
      * Kucing Saya: hanya adopsi dari pengambilan yang berhasil, bukan aplikasi APPROVED (FIX-06).
+     * Include follow-up schedule dan return status.
      */
     public function mine(Request $request)
     {
         $adoptions = Adoption::open()
             ->where('adopter_id', $request->user()->id)
-            ->with('cat:id,name,primary_photo_media_id')
+            ->with([
+                'cat:id,name,primary_photo_media_id',
+                'followups' => fn ($q) => $q->orderBy('period_no'),
+                'returns' => fn ($q) => $q->latest(),
+            ])
             ->get()
             ->map(fn (Adoption $adoption) => [
                 'id' => $adoption->id,
@@ -59,6 +64,19 @@ class AdoptionController extends Controller
                 'picked_up_at' => $adoption->picked_up_at?->toIso8601String(),
                 'trial_ends_at' => $adoption->trial_ends_at?->toIso8601String(),
                 'cat' => $adoption->cat?->only(['id', 'name', 'primary_photo_media_id']),
+                'followups' => $adoption->followups->map(fn ($f) => [
+                    'id' => $f->id,
+                    'period_no' => $f->period_no,
+                    'due_at' => $f->due_at->toIso8601String(),
+                    'status' => $f->status,
+                    'submitted_at' => $f->submitted_at?->toIso8601String(),
+                ]),
+                'return' => $adoption->returns->first() ? [
+                    'id' => $adoption->returns->first()->id,
+                    'type' => $adoption->returns->first()->type,
+                    'status' => $adoption->returns->first()->status,
+                    'created_at' => $adoption->returns->first()->created_at->toIso8601String(),
+                ] : null,
             ]);
 
         return ApiResponse::success($adoptions, 'Kucing Saya.');

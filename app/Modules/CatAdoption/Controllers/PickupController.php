@@ -7,7 +7,9 @@ use App\Models\User;
 use App\Modules\Cat\Models\Cat;
 use App\Modules\CatAdoption\Models\Adoption;
 use App\Modules\CatAdoption\Models\AdoptionApplication;
+use App\Modules\CatAdoption\Models\AdoptionFollowup;
 use App\Modules\CatAdoption\Models\AdoptionPickupLock;
+use App\Modules\Core\Services\CatStatusService;
 use App\Modules\Core\Services\ScanResolver;
 use App\Support\ApiResponse;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -102,6 +104,112 @@ class PickupController extends Controller
             'adopter_id' => $user->id,
             'expires_at' => now()->addHours(AdoptionPickupLock::DEFAULT_HOLD_HOURS),
         ]);
+    }
+
+    /**
+     * ADP-06: Complete pickup with collar photo and confirmation.
+     */
+    public function confirm(Request $request)
+    {
+        $validator = validator($request->all(), [
+            'pickup_lock_id' => ['required', 'string', 'size:26'],
+            'pickup_media_id' => ['nullable', 'string', 'size:26'],
+            'pickup_location' => ['nullable', 'string', 'max:500'],
+            'confirmed_responsibility' => ['required', 'boolean', 'accepted'],
+        ]);
+        if ($validator->fails()) {
+            return ApiResponse::error('Data tidak valid.', 422, 'VALIDATION_ERROR', $validator->errors());
+        }
+
+        $user = $request->user();
+        $lock = AdoptionPickupLock::where('id', $request->input('pickup_lock_id'))
+            ->where('adopter_id', $user->id)
+            ->where('status', AdoptionPickupLock::STATUS_HELD)
+            ->first();
+
+        if (!$lock || $lock->expires_at < now()) {
+            return ApiResponse::error('Penahanan tidak valid atau kedaluwarsa.', 409, 'LOCK_INVALID');
+        }
+
+        try {
+            $adoption = DB::transaction(function () use ($lock, $user, $request) {
+                $lock->lockForUpdate();
+                $cat = Cat::lockForUpdate()->findOrFail($lock->cat_id);
+                $app = AdoptionApplication::where('applicant_id', $user->id)->validApproval()->firstOrFail();
+
+                // Final check
+                if (Adoption::open()->where('adopter_id', $user->id)->exists()) {
+                    $this->fail(409, 'ALREADY_ADOPTING', 'Kamu sudah memiliki adopsi aktif.');
+                }
+                if ($cat->adoption_status !== 'READY' || $cat->presence_status !== 'ON_CAMPUS') {
+                    $this->fail(409, 'CAT_NOT_AVAILABLE', 'Kucing tidak lagi tersedia.');
+                }
+
+                // Create adoption
+                $adoption = Adoption::create([
+                    'application_id' => $app->id,
+                    'cat_id' => $cat->id,
+                    'adopter_id' => $user->id,
+                    'status' => Adoption::STATUS_ACTIVE,
+                    'picked_up_at' => now(),
+                    'pickup_media_id' => $request->input('pickup_media_id'),
+                    'pickup_location' => $request->input('pickup_location'),
+                    'trial_ends_at' => now()->addMonths(3),
+                ]);
+
+                // Update cat status
+                app(CatStatusService::class)->change($cat, 'adoption_status', 'ADOPTED', $user, 'CatAdoption', 'Pengambilan adopsi', Adoption::class, $adoption->id);
+                app(CatStatusService::class)->change($cat, 'presence_status', 'ADOPTED', $user, 'CatAdoption', 'Pengambilan adopsi', Adoption::class, $adoption->id);
+
+                // Generate follow-up periods
+                $this->generateFollowupPeriods($adoption);
+
+                // Mark lock as used
+                $lock->update(['status' => AdoptionPickupLock::STATUS_USED]);
+
+                return $adoption;
+            });
+        } catch (HttpResponseException $e) {
+            throw $e;
+        } catch (\Exception $e) {
+            return ApiResponse::error('Gagal menyelesaikan pengambilan: ' . $e->getMessage(), 500, 'SERVER_ERROR');
+        }
+
+        return ApiResponse::created([
+            'adoption_id' => $adoption->id,
+            'status' => $adoption->status,
+            'picked_up_at' => $adoption->picked_up_at->toIso8601String(),
+            'trial_ends_at' => $adoption->trial_ends_at->toIso8601String(),
+        ], 'Adopsi berhasil. Selamat merawat kucingmu!');
+    }
+
+    private function generateFollowupPeriods(Adoption $adoption): void
+    {
+        $pickupDate = $adoption->picked_up_at;
+        $trialEnd = $adoption->trial_ends_at;
+
+        // First: 14 days after pickup
+        $periods = [
+            ['period_no' => 1, 'due_at' => $pickupDate->copy()->addDays(14)],
+        ];
+
+        // Then every 14 days until trial_ends_at
+        $nextDue = $pickupDate->copy()->addDays(28);
+        $periodNo = 2;
+        while ($nextDue->lte($trialEnd)) {
+            $periods[] = ['period_no' => $periodNo, 'due_at' => $nextDue->copy()];
+            $nextDue->addDays(14);
+            $periodNo++;
+        }
+
+        foreach ($periods as $p) {
+            AdoptionFollowup::create([
+                'adoption_id' => $adoption->id,
+                'period_no' => $p['period_no'],
+                'due_at' => $p['due_at'],
+                'status' => AdoptionFollowup::STATUS_PENDING,
+            ]);
+        }
     }
 
     private function fail(int $status, string $code, string $message): never
