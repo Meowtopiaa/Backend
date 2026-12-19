@@ -27,3 +27,6 @@ php artisan serve
 ```bash
 php artisan test
 ```
+
+## Deploy
+Lihat `docs/deployment.md` (Docker, CI/CD GitHub Actions, setup VPS).

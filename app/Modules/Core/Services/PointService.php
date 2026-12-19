@@ -19,9 +19,10 @@ class PointService
         string $sourceModule,
         string $sourceType,
         ?string $sourceRefId,
-        string $idempotencyKey
+        string $idempotencyKey,
+        ?int $pointsOverride = null
     ): array {
-        return DB::transaction(function () use ($user, $ruleKey, $sourceModule, $sourceType, $sourceRefId, $idempotencyKey) {
+        return DB::transaction(function () use ($user, $ruleKey, $sourceModule, $sourceType, $sourceRefId, $idempotencyKey, $pointsOverride) {
             // 1. Check idempotency: if key exists, return existing transaction
             $existing = DB::table('point_transactions')
                 ->where('idempotency_key', $idempotencyKey)
@@ -66,7 +67,7 @@ class PointService
                 ->count();
 
             $rewardCapped = false;
-            $pointsToAward = (int) $rule->points;
+            $pointsToAward = $pointsOverride !== null ? max(0, $pointsOverride) : (int) $rule->points;
 
             if ($ruleCountToday >= $rule->daily_cap_count || $totalPointsToday >= 150) {
                 $rewardCapped = true;

@@ -1,0 +1,100 @@
+# Compose untuk server (production & development).
+# Dipakai dari direktori deploy masing-masing environment, mis.:
+#   docker compose --env-file .env -f docker-compose.server.yml up -d --build
+# Nilai di bawah dibaca dari file .env di direktori itu (lihat .env.server.example).
+# docker-compose.yml (DB & Redis lokal) tetap dipakai untuk development di laptop.
+
+name: ${COMPOSE_PROJECT_NAME:-meowtopia}
+
+x-app: &app
+  build:
+    context: .
+    args:
+      APP_VERSION: ${APP_VERSION:-dev}
+  image: ${COMPOSE_PROJECT_NAME:-meowtopia}-backend:latest
+  env_file: .env
+  volumes:
+    - storage:/var/www/html/storage/app
+  restart: unless-stopped
+  networks: [internal]
+
+x-app-env: &app-env
+  DB_HOST: db
+  DB_PORT: "5432"
+  REDIS_HOST: redis
+  REDIS_PORT: "6379"
+
+services:
+  app:
+    <<: *app
+    container_name: ${CONTAINER_PREFIX:-meowtopia}-app
+    environment:
+      <<: *app-env
+      CONTAINER_ROLE: app
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    # Nginx host proxy ke 127.0.0.1:APP_HOST_PORT (atau langsung ke IP container port 80).
+    ports:
+      - "127.0.0.1:${APP_HOST_PORT:-8080}:80"
+
+  scheduler:
+    <<: *app
+    container_name: ${CONTAINER_PREFIX:-meowtopia}-scheduler
+    environment:
+      <<: *app-env
+      CONTAINER_ROLE: scheduler
+    depends_on:
+      app:
+        condition: service_healthy
+
+  queue:
+    <<: *app
+    container_name: ${CONTAINER_PREFIX:-meowtopia}-queue
+    environment:
+      <<: *app-env
+      CONTAINER_ROLE: queue
+    depends_on:
+      app:
+        condition: service_healthy
+
+  db:
+    image: postgis/postgis:16-3.4
+    container_name: ${CONTAINER_PREFIX:-meowtopia}-db
+    environment:
+      POSTGRES_DB: ${DB_DATABASE}
+      POSTGRES_USER: ${DB_USERNAME}
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+    volumes:
+      - dbdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+    networks: [internal]
+
+  redis:
+    image: redis:7-alpine
+    container_name: ${CONTAINER_PREFIX:-meowtopia}-redis
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+    networks: [internal]
+
+volumes:
+  storage:
+  dbdata:
+  redisdata:
+
+networks:
+  internal:

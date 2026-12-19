@@ -651,7 +651,7 @@ class FeedingSpotManagementService
         $perPage = max(1, min(100, $perPage));
 
         $query = FeedingSpot::query()
-            ->with(['latestAggregate', 'cats:id,unique_code,name,presence_status,health_status'])
+            ->with(['latestAggregate', 'cats:id,unique_code,name,color_pattern,primary_photo_media_id,presence_status,health_status'])
             ->withCount('cats')
             ->orderBy('code');
 
@@ -751,12 +751,14 @@ class FeedingSpotManagementService
         );
 
         $detail['cats'] = $spot->cats()
-            ->select(['cats.id', 'cats.unique_code', 'cats.name', 'cats.presence_status', 'cats.health_status'])
+            ->select(['cats.id', 'cats.unique_code', 'cats.name', 'cats.color_pattern', 'cats.primary_photo_media_id', 'cats.presence_status', 'cats.health_status'])
             ->get()
             ->map(fn ($c) => [
                 'id' => $c->id,
                 'unique_code' => $c->unique_code,
                 'name' => $c->name,
+                'color_pattern' => $c->color_pattern,
+                'photo_url' => !empty($c->primary_photo_media_id) ? url("/api/v1/cats/{$c->id}/photos/{$c->primary_photo_media_id}") : null,
                 'presence_status' => $c->presence_status,
                 'health_status' => $c->health_status,
             ])
@@ -1098,8 +1100,8 @@ class FeedingSpotManagementService
                 actor: $actor,
                 action: 'SPOT_QR_REGENERATED',
                 spotId: $spot->id,
-                oldValues: ['qr_token' => $oldToken],
-                newValues: ['qr_token' => $newToken]
+                oldValues: ['qr_regenerated' => false],
+                newValues: ['qr_regenerated' => true, 'spot_code' => $spot->code]
             );
 
             return $spot;
@@ -1161,7 +1163,8 @@ class FeedingSpotManagementService
         $agg = $spot->latestAggregate;
         $lastFedIso = $fallbackLastFedAt ? Carbon::parse($fallbackLastFedAt)->toIso8601String() : null;
         $verifiedCount = (int) ($agg?->verified_count ?? 0);
-        $needScore = round(max(0.0, min(100.0, (1.0 - min(1.0, $verifiedCount / 28.0)) * 100.0)), 1);
+        $targetDaily = max(1.0, \App\Modules\FeedingSpot\Models\FeedingSetting::getFloat('target_daily_feedings', 3.0));
+        $needScore = round(max(0.0, min(100.0, (1.0 - min(1.0, $verifiedCount / $targetDaily)) * 100.0)), 1);
 
         $campusLoc = self::resolveCampusLocation(
             (float) $spot->latitude,
@@ -1194,6 +1197,8 @@ class FeedingSpotManagementService
                     'id' => $c->id,
                     'unique_code' => $c->unique_code,
                     'name' => $c->name,
+                    'color_pattern' => $c->color_pattern ?? null,
+                    'photo_url' => !empty($c->primary_photo_media_id) ? url("/api/v1/cats/{$c->id}/photos/{$c->primary_photo_media_id}") : null,
                     'presence_status' => $c->presence_status,
                     'health_status' => $c->health_status,
                 ])->values()->all()
@@ -1201,14 +1206,16 @@ class FeedingSpotManagementService
             'last_fed_at' => $lastFedIso,
             'has_pending_review' => $hasPendingReview,
             'aggregate' => [
-                'window_days' => 14,
+                'window_hours' => 24,
+                'window_days' => 1,
+                'reset_schedule' => '00:00 WIB',
                 'total_feedings' => $verifiedCount,
                 'verified_count' => $verifiedCount,
                 'pending_count' => (int) ($agg?->pending_count ?? 0),
                 'need_score' => $needScore,
                 'last_fed_at' => $lastFedIso,
                 'computed_at' => $agg?->computed_at ? Carbon::parse($agg->computed_at)->toIso8601String() : null,
-                'is_stale' => $agg ? Carbon::parse($agg->computed_at)->lt(now()->subHours(1)) : true,
+                'is_stale' => $agg ? Carbon::parse($agg->computed_at)->lt(now()->subHours(24)) : true,
             ],
             'created_at' => $spot->created_at?->toIso8601String(),
             'updated_at' => $spot->updated_at?->toIso8601String(),
@@ -1274,6 +1281,68 @@ class FeedingSpotManagementService
             'status_reason' => $spot->status_reason,
             'photo_media_id' => $spot->photo_media_id,
             'photo_path' => $spot->photo_path,
+        ];
+    }
+
+    /**
+     * Query read-only riwayat perubahan lokasi spot dengan filter (MEOW-29 & MEOW-30).
+     *
+     * @param  array<string, mixed>  $filters
+     */
+    public function getSpotHistoryQuery(array $filters = []): \Illuminate\Database\Eloquent\Builder
+    {
+        $query = FeedingSpotHistory::query()
+            ->with([
+                'spot:id,code,name',
+                'actor:id,name',
+            ])
+            ->orderByDesc('created_at')
+            ->orderByDesc('id');
+
+        if (!empty($filters['spot_id'])) {
+            $query->where('spot_id', trim((string) $filters['spot_id']));
+        }
+
+        if (!empty($filters['action'])) {
+            $query->where('action', strtoupper(trim((string) $filters['action'])));
+        }
+
+        if (!empty($filters['actor_id'])) {
+            $query->where('actor_id', trim((string) $filters['actor_id']));
+        }
+
+        if (!empty($filters['date_from'])) {
+            $query->whereDate('created_at', '>=', (string) $filters['date_from']);
+        }
+
+        if (!empty($filters['date_to'])) {
+            $query->whereDate('created_at', '<=', (string) $filters['date_to']);
+        }
+
+        return $query;
+    }
+
+    /**
+     * Format satu baris riwayat perubahan lokasi spot (MEOW-30).
+     *
+     * @return array<string, mixed>
+     */
+    public function formatSpotHistoryItem(FeedingSpotHistory $history): array
+    {
+        return [
+            'id' => $history->id,
+            'spot_id' => $history->spot_id,
+            'spot' => $history->spot ? [
+                'id' => $history->spot->id,
+                'code' => $history->spot->code,
+                'name' => $history->spot->name,
+            ] : null,
+            'actor_id' => $history->actor_id,
+            'actor_name' => $history->actor?->name ?? 'Sistem / Admin',
+            'action' => $history->action,
+            'changes' => $history->changes,
+            'reason' => $history->reason,
+            'created_at' => $history->created_at?->toIso8601String(),
         ];
     }
 

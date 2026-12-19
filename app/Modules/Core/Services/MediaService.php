@@ -76,7 +76,19 @@ class MediaService
         }
 
         // Temporary signed URL for 10 minutes
-        return $disk->temporaryUrl($media->path, now()->addMinutes(10));
+        try {
+            return $disk->temporaryUrl($media->path, now()->addMinutes(10));
+        } catch (\RuntimeException) {
+            if ($media->purpose === 'feeding_proof' && \Illuminate\Support\Facades\Route::has('admin.feeding.evidence.file')) {
+                return \Illuminate\Support\Facades\URL::temporarySignedRoute(
+                    'admin.feeding.evidence.file',
+                    now()->addMinutes(10),
+                    ['mediaId' => $media->id]
+                );
+            }
+
+            return $disk->url($media->path);
+        }
     }
 }
 

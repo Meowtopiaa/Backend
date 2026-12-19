@@ -22,6 +22,7 @@ class FeedingEvidence extends Model
         'media_id',
         'captured_at',
         'sort_order',
+        'phash',
     ];
 
     protected $casts = [

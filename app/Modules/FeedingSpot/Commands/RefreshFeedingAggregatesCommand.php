@@ -10,7 +10,7 @@ use Illuminate\Console\Command;
 class RefreshFeedingAggregatesCommand extends Command
 {
     protected $signature = 'feeding:refresh-aggregates {--spot= : ID atau kode spot tertentu}';
-    protected $description = 'Segarkan statistik agregat 14 hari terakhir untuk feeding spot aktif (MEOW-24).';
+    protected $description = 'Segarkan statistik agregat harian 24 jam (reset 00:00 WIB) untuk feeding spot aktif (MEOW-24).';
 
     public function handle(): int
     {
@@ -23,7 +23,8 @@ class RefreshFeedingAggregatesCommand extends Command
         }
 
         $spots = $spotQuery->get();
-        $windowStart = now()->subDays(14)->startOfDay();
+        // Rentang harian 24 jam (mulai 00:00 WIB hari ini, diperbarui terjadwal setiap 00:00 WIB)
+        $windowStart = now()->timezone('Asia/Jakarta')->startOfDay()->utc();
         $windowEnd = now();
         $refreshedCount = 0;
 

@@ -38,6 +38,9 @@ class FeedingActivity extends Model
         'potential_points',
         'reward_snapshot',
         'flags',
+        'appeal_status',
+        'appeal_reason',
+        'appealed_at',
     ];
 
     protected $casts = [
@@ -51,6 +54,7 @@ class FeedingActivity extends Model
         'intent_deadline_at' => 'datetime',
         'finalize_deadline_at' => 'datetime',
         'finalized_at' => 'datetime',
+        'appealed_at' => 'datetime',
     ];
 
     protected static function booted(): void
@@ -84,7 +88,21 @@ class FeedingActivity extends Model
 
     public function getRejectionReasonAttribute(): ?string
     {
-        return $this->reward_snapshot['rejection_reason'] ?? $this->latestReview?->reason;
+        if ($this->status !== 'REJECTED') {
+            return null;
+        }
+
+        if ($this->latestReview?->decision === 'REJECTED' && filled($this->latestReview->reason)) {
+            return $this->latestReview->reason;
+        }
+
+        $snapshotReason = $this->reward_snapshot['rejection_reason']
+            ?? $this->reward_snapshot['review_reason']
+            ?? null;
+
+        return is_string($snapshotReason) && trim($snapshotReason) !== ''
+            ? $snapshotReason
+            : null;
     }
 
     public function user(): BelongsTo

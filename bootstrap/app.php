@@ -13,6 +13,9 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware) {
         $middleware->statefulApi();
+        // Aplikasi berjalan di belakang Nginx host (reverse proxy); percayai header X-Forwarded-*
+        // supaya URL https, IP klien, dan rate limit benar.
+        $middleware->trustProxies(at: '*');
     })
     ->withExceptions(function (Exceptions $exceptions) {
         //

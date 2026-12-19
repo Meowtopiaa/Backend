@@ -25,6 +25,7 @@ Route::prefix('auth')->group(function () {
 Route::middleware('auth:sanctum')->group(function () {
     // Current User Profile
     Route::get('me', [AuthController::class, 'me']);
+    Route::patch('me', [AuthController::class, 'updateMe']);
 
     // Central Scan Resolver
     Route::get('scan/resolve', [CoreController::class, 'resolveScan']);

@@ -1,11 +1,35 @@
-name: CI Backend
+name: CI/CD Backend
+
+# Alur:
+# - PR ke development/main      -> test + uji build Docker (tidak deploy)
+# - Merge PR ke development     -> test lalu deploy ke container development
+# - Push tag v* (release, dari main) -> test lalu deploy ke container production
+# - workflow_dispatch           -> deploy ulang development, atau production dengan tag tertentu
+
 on:
+  push:
+    branches: [development]
+    tags: ['v*']
   pull_request:
     branches: [development, main]
+  workflow_dispatch:
+    inputs:
+      production_tag:
+        description: 'Tag production yang akan di-deploy (mis. v1.0.0). Kosongkan untuk deploy ulang development.'
+        required: false
+        type: string
+
+env:
+  DEV_APP_DIR: ${{ vars.DEV_APP_DIR || '/var/www/meowtopia_development' }}
+  PROD_APP_DIR: ${{ vars.PROD_APP_DIR || '/var/www/meowtopia_production' }}
 
 jobs:
-  backend:
+  test:
+    name: Test
     runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      TZ: Asia/Jakarta
     services:
       postgres:
         image: postgis/postgis:16-3.4
@@ -18,11 +42,154 @@ jobs:
         options: --health-cmd pg_isready --health-interval 5s --health-retries 10
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.production_tag || github.ref }}
       - uses: shivammathur/setup-php@v2
         with:
           php-version: '8.3'
-          extensions: pdo_pgsql
+          extensions: pdo_pgsql, gd, exif, intl, zip, bcmath
+          coverage: none
+      - name: Cache Composer
+        uses: actions/cache@v4
+        with:
+          path: ~/.composer/cache/files
+          key: composer-${{ hashFiles('composer.lock') }}
       - run: composer install --no-interaction --prefer-dist
       - run: cp .env.ci .env && php artisan key:generate
       - run: php artisan migrate --force
       - run: php artisan test
+
+  docker-build:
+    name: Docker build check
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: false
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  deploy-development:
+    name: Deploy development
+    needs: test
+    if: >-
+      (github.event_name == 'push' && github.ref == 'refs/heads/development') ||
+      (github.event_name == 'workflow_dispatch' &&
+        (github.event.inputs.production_tag == '' || github.event.inputs.production_tag == null))
+    runs-on: [self-hosted, Linux]
+    timeout-minutes: 30
+    environment: development
+    concurrency:
+      group: deploy-development
+      cancel-in-progress: false
+    steps:
+      - name: Pull dan recreate development
+        run: |
+          set -euo pipefail
+          cd "$DEV_APP_DIR"
+          test -f .env || { echo "Tidak ada $DEV_APP_DIR/.env"; exit 1; }
+
+          git fetch origin development
+          git checkout development
+          git merge --ff-only FETCH_HEAD
+
+          VERSION="dev-$(git rev-parse --short HEAD)"
+          if grep -q '^APP_VERSION=' .env; then
+            sed -i "s/^APP_VERSION=.*/APP_VERSION=${VERSION}/" .env
+          else
+            printf '\nAPP_VERSION=%s\n' "$VERSION" >> .env
+          fi
+
+          docker compose --env-file .env -f docker-compose.server.yml up -d --build --remove-orphans
+          docker image prune -f >/dev/null
+
+      - name: Tunggu health development
+        run: |
+          set -euo pipefail
+          cd "$DEV_APP_DIR"
+          PORT="$(grep -E '^APP_HOST_PORT=' .env | head -n1 | cut -d= -f2- | tr -d ' "')"
+          PREFIX="$(grep -E '^CONTAINER_PREFIX=' .env | head -n1 | cut -d= -f2- | tr -d ' "')"
+          for _ in $(seq 1 36); do
+            if curl -fsS "http://127.0.0.1:${PORT}/up" >/dev/null; then
+              echo "Development sehat di port ${PORT}"
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "Health check development gagal di port ${PORT}"
+          docker compose --env-file .env -f docker-compose.server.yml ps
+          docker logs --tail 100 "${PREFIX}-app" || true
+          exit 1
+
+  deploy-production:
+    name: Deploy production
+    needs: test
+    if: >-
+      (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')) ||
+      (github.event_name == 'workflow_dispatch' &&
+        github.event.inputs.production_tag != '' &&
+        github.event.inputs.production_tag != null)
+    runs-on: [self-hosted, Linux]
+    timeout-minutes: 40
+    environment: production
+    concurrency:
+      group: deploy-production
+      cancel-in-progress: false
+    steps:
+      - name: Backup DB, checkout tag, recreate production
+        env:
+          DEPLOY_TAG: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.production_tag || github.ref_name }}
+        run: |
+          set -euo pipefail
+          TAG="$DEPLOY_TAG"
+          case "$TAG" in
+            v[A-Za-z0-9._-]*) ;;
+            *) echo "Menolak deploy tag '$TAG' (harus diawali v)"; exit 1 ;;
+          esac
+
+          cd "$PROD_APP_DIR"
+          test -f .env || { echo "Tidak ada $PROD_APP_DIR/.env"; exit 1; }
+
+          git fetch origin main "refs/tags/${TAG}:refs/tags/${TAG}" --force
+          if ! git merge-base --is-ancestor "refs/tags/${TAG}" FETCH_HEAD; then
+            echo "Tag ${TAG} bukan berasal dari branch main. Deploy dibatalkan."
+            exit 1
+          fi
+
+          # Jalankan skrip backup dari versi tag (bukan salinan lama di disk).
+          git show "${TAG}:scripts/backup-db.sh" > /tmp/meowtopia-backup-db.sh
+          bash /tmp/meowtopia-backup-db.sh
+
+          git checkout --force "refs/tags/${TAG}"
+
+          if grep -q '^APP_VERSION=' .env; then
+            sed -i "s/^APP_VERSION=.*/APP_VERSION=${TAG}/" .env
+          else
+            printf '\nAPP_VERSION=%s\n' "$TAG" >> .env
+          fi
+
+          docker compose --env-file .env -f docker-compose.server.yml up -d --build --remove-orphans
+          docker image prune -f >/dev/null
+
+      - name: Tunggu health production
+        run: |
+          set -euo pipefail
+          cd "$PROD_APP_DIR"
+          PORT="$(grep -E '^APP_HOST_PORT=' .env | head -n1 | cut -d= -f2- | tr -d ' "')"
+          PREFIX="$(grep -E '^CONTAINER_PREFIX=' .env | head -n1 | cut -d= -f2- | tr -d ' "')"
+          for _ in $(seq 1 36); do
+            if curl -fsS "http://127.0.0.1:${PORT}/up" >/dev/null; then
+              echo "Production sehat di port ${PORT}"
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "Health check production gagal di port ${PORT}"
+          docker compose --env-file .env -f docker-compose.server.yml ps
+          docker logs --tail 100 "${PREFIX}-app" || true
+          exit 1
