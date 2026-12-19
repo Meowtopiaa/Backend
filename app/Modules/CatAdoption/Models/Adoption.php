@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 /**
  * Transaksi adopsi (PRD 5.3). Hanya transaksi pengambilan yang berhasil membuat ACTIVE.
@@ -86,6 +87,12 @@ class Adoption extends Model
     public function returns(): HasMany
     {
         return $this->hasMany(AdoptionReturn::class, 'adoption_id');
+    }
+
+    /** Pengajuan pengembalian terakhir. ULID terurut waktu, jadi id terbesar adalah yang terbaru. */
+    public function latestReturn(): HasOne
+    {
+        return $this->hasOne(AdoptionReturn::class, 'adoption_id')->latestOfMany();
     }
 
     public function issues(): HasMany

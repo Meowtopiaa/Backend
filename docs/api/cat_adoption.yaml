@@ -570,9 +570,12 @@ paths:
       operationId: getMyAdoption
       summary: Lihat Kucing Saya dan jadwal follow-up
       description: Pengguna (semua user_type) dengan email terverifikasi. Lihat Kucing Saya dan jadwal follow-up (ADP-08).
-        Hanya adopsi ACTIVE milik sendiri; adopsi yang sedang proses pengembalian atau sudah ditutup tidak tampil,
-        dan kelayakan APPROVED dilihat terpisah lewat /adoption/applications/mine. Daftar kosong berarti tidak ada
-        adopsi aktif, sebagai usulan respons. followup_schedule terurut period_no.
+        Adopsi milik sendiri yang belum ditutup. Adopsi yang sedang proses pengembalian tetap tampil sampai admin
+        memverifikasi (ADP-12); adopsi CLOSED_RETURNED tidak tampil. Kelayakan APPROVED dilihat terpisah lewat
+        /adoption/applications/mine. Daftar kosong berarti tidak ada adopsi berjalan. followup_schedule terurut
+        period_no. latest_return berisi pengajuan pengembalian terakhir (tanpa bukti dan lokasi), null bila belum ada.
+        meta.return_enabled menunjukkan apakah pengembalian dibuka pengelola. meta.rehome_cooldown_until berisi akhir
+        masa tunggu 30 hari setelah pengembalian diverifikasi, null bila tidak sedang menunggu.
       tags:
       - Adopsi
       responses:
@@ -604,6 +607,9 @@ paths:
                           type: string
                           enum:
                           - ACTIVE
+                          - RETURN_REQUESTED
+                          - RETURN_APPROVED
+                          - RETURN_EVIDENCE_PENDING
                         picked_up_at:
                           type: string
                           format: date-time
@@ -627,12 +633,52 @@ paths:
                           type: array
                           items:
                             $ref: '#/components/schemas/FollowupSchedule'
+                        latest_return:
+                          type: object
+                          nullable: true
+                          properties:
+                            id:
+                              type: string
+                              pattern: ^[0-7][0-9A-HJKMNP-TV-Z]{25}$
+                            type:
+                              type: string
+                              enum:
+                              - REGULAR
+                              - EMERGENCY
+                            status:
+                              type: string
+                              enum:
+                              - PENDING
+                              - APPROVED
+                              - CHANGES_REQUESTED
+                              - REJECTED
+                              - VERIFIED
+                            reason:
+                              type: string
+                            decision_note:
+                              type: string
+                              nullable: true
+                            decided_at:
+                              type: string
+                              format: date-time
+                              nullable: true
+                            evidence_submitted_at:
+                              type: string
+                              format: date-time
+                              nullable: true
                       required:
                       - id
                       - cat_id
                       - status
                   meta:
                     type: object
+                    properties:
+                      return_enabled:
+                        type: boolean
+                      rehome_cooldown_until:
+                        type: string
+                        format: date-time
+                        nullable: true
                     additionalProperties: true
                 required:
                 - success

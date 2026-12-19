@@ -7,6 +7,7 @@ use App\Modules\Cat\Models\Cat;
 use App\Modules\CatAdoption\Models\Adoption;
 use App\Modules\CatAdoption\Models\AdoptionApplication;
 use App\Modules\CatAdoption\Models\AdoptionFollowup;
+use App\Modules\CatAdoption\Models\AdoptionReturn;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
 use Laravel\Sanctum\Sanctum;
@@ -59,17 +60,84 @@ class MyAdoptionApiTest extends TestCase
             ->assertJsonMissingPath('data.0.cat.unique_code');
     }
 
-    public function test_adoption_in_return_process_is_hidden(): void
+    public function test_adoption_in_return_process_stays_visible_until_verified(): void
     {
         $me = User::factory()->create();
         $app = AdoptionApplication::create(['applicant_id' => $me->id, 'status' => AdoptionApplication::STATUS_APPROVED]);
         $adoption = Adoption::create(['application_id' => $app->id, 'cat_id' => $this->makeCat('Oyen')->id, 'adopter_id' => $me->id]);
         Sanctum::actingAs($me);
 
+        // ADP-12: adopsi tetap berjalan selama pengembalian diproses, agar adopter bisa mengirim bukti.
         foreach ([Adoption::STATUS_RETURN_REQUESTED, Adoption::STATUS_RETURN_APPROVED, Adoption::STATUS_RETURN_EVIDENCE_PENDING] as $status) {
             $adoption->update(['status' => $status]);
-            $this->getJson('/api/v1/adoption/mine')->assertOk()->assertJsonCount(0, 'data');
+            $this->getJson('/api/v1/adoption/mine')
+                ->assertOk()
+                ->assertJsonCount(1, 'data')
+                ->assertJsonPath('data.0.status', $status);
         }
+
+        $adoption->update(['status' => Adoption::STATUS_CLOSED_RETURNED, 'closed_at' => now()]);
+        $this->getJson('/api/v1/adoption/mine')->assertOk()->assertJsonCount(0, 'data');
+    }
+
+    public function test_mine_includes_latest_return_without_private_fields(): void
+    {
+        $me = User::factory()->create();
+        $app = AdoptionApplication::create(['applicant_id' => $me->id, 'status' => AdoptionApplication::STATUS_APPROVED]);
+        $adoption = Adoption::create(['application_id' => $app->id, 'cat_id' => $this->makeCat('Oyen')->id, 'adopter_id' => $me->id]);
+        $adoption->returns()->create(['type' => AdoptionReturn::TYPE_EMERGENCY, 'reason' => 'Lama', 'status' => AdoptionReturn::STATUS_REJECTED]);
+        $latest = $adoption->returns()->create([
+            'type' => AdoptionReturn::TYPE_EMERGENCY,
+            'reason' => 'Pindah kos.',
+            'status' => AdoptionReturn::STATUS_CHANGES_REQUESTED,
+            'decision_note' => 'Jelaskan kapan pindahnya.',
+            'return_location' => json_encode(['lat' => -6.2, 'lng' => 106.8]),
+        ]);
+        Sanctum::actingAs($me);
+
+        $this->getJson('/api/v1/adoption/mine')
+            ->assertOk()
+            ->assertJsonPath('data.0.latest_return.id', $latest->id)
+            ->assertJsonPath('data.0.latest_return.status', AdoptionReturn::STATUS_CHANGES_REQUESTED)
+            ->assertJsonPath('data.0.latest_return.decision_note', 'Jelaskan kapan pindahnya.')
+            ->assertJsonMissingPath('data.0.latest_return.return_location')
+            ->assertJsonMissingPath('data.0.latest_return.proof_media_id');
+    }
+
+    public function test_mine_without_return_has_null_latest_return_and_flag(): void
+    {
+        config(['adoption.return_enabled' => true]);
+        $me = User::factory()->create();
+        $app = AdoptionApplication::create(['applicant_id' => $me->id, 'status' => AdoptionApplication::STATUS_APPROVED]);
+        Adoption::create(['application_id' => $app->id, 'cat_id' => $this->makeCat('Oyen')->id, 'adopter_id' => $me->id]);
+        Sanctum::actingAs($me);
+
+        $this->getJson('/api/v1/adoption/mine')
+            ->assertOk()
+            ->assertJsonPath('data.0.latest_return', null)
+            ->assertJsonPath('meta.return_enabled', true)
+            ->assertJsonPath('meta.rehome_cooldown_until', null);
+    }
+
+    public function test_mine_shows_rehome_cooldown_after_verified_return(): void
+    {
+        $me = User::factory()->create();
+        $app = AdoptionApplication::create(['applicant_id' => $me->id, 'status' => AdoptionApplication::STATUS_APPROVED]);
+        $until = now()->addDays(Adoption::REHOME_COOLDOWN_DAYS)->startOfSecond();
+        Adoption::create([
+            'application_id' => $app->id,
+            'cat_id' => $this->makeCat('Oyen')->id,
+            'adopter_id' => $me->id,
+            'status' => Adoption::STATUS_CLOSED_RETURNED,
+            'closed_at' => now(),
+            'rehome_cooldown_until' => $until,
+        ]);
+        Sanctum::actingAs($me);
+
+        $this->getJson('/api/v1/adoption/mine')
+            ->assertOk()
+            ->assertJsonCount(0, 'data')
+            ->assertJsonPath('meta.rehome_cooldown_until', $until->toIso8601String());
     }
 
     public function test_mine_includes_followup_schedule_in_period_order(): void

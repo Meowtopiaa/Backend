@@ -2,6 +2,7 @@
 
 use Illuminate\Support\Facades\Route;
 use App\Modules\Cat\Controllers\AdminCatWebController;
+use App\Modules\CatAdoption\Controllers\AdminAdoptionWebController;
 use App\Modules\CatHunter\Controllers\AdminCatHunterWebController;
 use App\Modules\FeedingSpot\Controllers\AdminFeedingSpotController;
 
@@ -24,6 +25,9 @@ Route::get('/admin', function () {
     }
     if ($user && $user->can('game.config')) {
         return redirect('/admin/cat-hunter');
+    }
+    if ($user && $user->canAny(AdminAdoptionWebController::PERMISSIONS)) {
+        return redirect('/admin/adoption');
     }
 
     return redirect('/admin/login');
@@ -69,4 +73,19 @@ Route::middleware('auth')->prefix('admin/feeding')->group(function () {
 Route::middleware(['auth', 'can:game.config'])->prefix('admin/cat-hunter')->group(function () {
     Route::get('/', [AdminCatHunterWebController::class, 'index'])->name('admin.cat-hunter.index');
     Route::post('/cats/{id}/reset-name', [AdminCatHunterWebController::class, 'resetCatName'])->name('admin.cat-hunter.reset-name');
+});
+
+// Panel admin adopsi (E-Nigma). Izin per bagian dicek di controller; keputusan
+// diteruskan ke AdminAdoptionController agar aturannya sama dengan API admin.
+Route::middleware('auth')->prefix('admin/adoption')->group(function () {
+    Route::get('/', [AdminAdoptionWebController::class, 'index'])->name('admin.adoption.index');
+    Route::get('/applications/{id}', [AdminAdoptionWebController::class, 'showApplication'])->name('admin.adoption.applications.show');
+    Route::post('/applications/{id}/decision', [AdminAdoptionWebController::class, 'decideApplication'])->name('admin.adoption.applications.decide');
+    Route::get('/returns/{id}', [AdminAdoptionWebController::class, 'showReturn'])->name('admin.adoption.returns.show');
+    Route::post('/returns/{id}/decision', [AdminAdoptionWebController::class, 'decideReturn'])->name('admin.adoption.returns.decide');
+    Route::post('/returns/{id}/verify', [AdminAdoptionWebController::class, 'verifyReturn'])->name('admin.adoption.returns.verify');
+    Route::get('/issues/{id}', [AdminAdoptionWebController::class, 'showIssue'])->name('admin.adoption.issues.show');
+    Route::post('/issues/{id}/handle', [AdminAdoptionWebController::class, 'handleIssue'])->name('admin.adoption.issues.handle');
+    Route::post('/cats/{catId}/set-ready', [AdminAdoptionWebController::class, 'setReady'])->name('admin.adoption.cats.set-ready');
+    Route::get('/media/{mediaId}', [AdminAdoptionWebController::class, 'media'])->name('admin.adoption.media');
 });

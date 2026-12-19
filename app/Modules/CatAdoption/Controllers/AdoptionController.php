@@ -8,6 +8,7 @@ use App\Modules\CatAdoption\Models\Adoption;
 use App\Modules\CatAdoption\Models\AdoptionPickupLock;
 use App\Support\ApiResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Validator;
 
 class AdoptionController extends Controller
@@ -45,13 +46,16 @@ class AdoptionController extends Controller
     }
 
     /**
-     * Kucing Saya (ADP-08): hanya adopsi ACTIVE dari pengambilan yang berhasil, bukan aplikasi APPROVED (FIX-06).
+     * Kucing Saya (ADP-08): adopsi dari pengambilan yang berhasil, bukan aplikasi APPROVED (FIX-06).
+     * Adopsi yang sedang proses pengembalian tetap tampil sampai admin memverifikasi (ADP-12),
+     * agar adopter bisa melihat keputusan dan mengirim bukti. latest_return membawa pengajuan terakhir.
      */
     public function mine(Request $request)
     {
-        $adoptions = Adoption::active()
+        $adoptions = Adoption::open()
             ->where('adopter_id', $request->user()->id)
-            ->with(['cat:id,name,primary_photo_media_id', 'followups'])
+            ->with(['cat:id,name,primary_photo_media_id', 'followups', 'latestReturn'])
+            ->orderBy('picked_up_at')
             ->get()
             ->map(fn (Adoption $adoption) => [
                 'id' => $adoption->id,
@@ -61,8 +65,18 @@ class AdoptionController extends Controller
                 'trial_ends_at' => $adoption->trial_ends_at?->toIso8601String(),
                 'cat' => $adoption->cat?->only(['id', 'name', 'primary_photo_media_id']),
                 'followup_schedule' => $adoption->followups->map->toSchedule(),
+                'latest_return' => $adoption->latestReturn?->toAdopterSummary(),
             ]);
 
-        return ApiResponse::success($adoptions, 'Kucing Saya.');
+        // shortcut: belum ada config/adoption.php (milik Core), sama dengan ReturnController::ensureEnabled.
+        // ADP-12: masa tunggu 30 hari setelah pengembalian diverifikasi.
+        $cooldownUntil = Adoption::where('adopter_id', $request->user()->id)
+            ->where('rehome_cooldown_until', '>', now())
+            ->max('rehome_cooldown_until');
+
+        return ApiResponse::success($adoptions, 'Kucing Saya.', 200, [
+            'return_enabled' => (bool) config('adoption.return_enabled', false),
+            'rehome_cooldown_until' => $cooldownUntil ? Carbon::parse($cooldownUntil)->toIso8601String() : null,
+        ]);
     }
 }

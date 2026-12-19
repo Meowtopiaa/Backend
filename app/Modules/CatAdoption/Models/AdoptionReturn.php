@@ -69,6 +69,23 @@ class AdoptionReturn extends Model
         ];
     }
 
+    /**
+     * Ringkasan untuk adopter di Kucing Saya. Tanpa media bukti, lokasi, dan aktor admin;
+     * decision_note ditampilkan agar adopter tahu alasan keputusan atau perbaikan yang diminta.
+     */
+    public function toAdopterSummary(): array
+    {
+        return [
+            'id' => $this->id,
+            'type' => $this->type,
+            'status' => $this->status,
+            'reason' => $this->reason,
+            'decision_note' => $this->decision_note,
+            'decided_at' => $this->decided_at?->toIso8601String(),
+            'evidence_submitted_at' => $this->evidence_submitted_at?->toIso8601String(),
+        ];
+    }
+
     public function adoption(): BelongsTo
     {
         return $this->belongsTo(Adoption::class, 'adoption_id');
