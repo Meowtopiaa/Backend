@@ -3,6 +3,7 @@
 use Illuminate\Support\Facades\Route;
 use App\Modules\Cat\Controllers\AdminCatWebController;
 use App\Modules\CatHunter\Controllers\AdminCatHunterWebController;
+use App\Modules\CatSocial\Controllers\AdminSocialWebController;
 use App\Modules\FeedingSpot\Controllers\AdminFeedingSpotController;
 use App\Modules\FeedingSpot\Controllers\FeedingSpotController;
 
@@ -72,4 +73,17 @@ Route::middleware('auth')->prefix('admin/feeding')->group(function () {
 Route::middleware(['auth', 'can:game.config'])->prefix('admin/cat-hunter')->group(function () {
     Route::get('/', [AdminCatHunterWebController::class, 'index'])->name('admin.cat-hunter.index');
     Route::post('/cats/{id}/reset-name', [AdminCatHunterWebController::class, 'resetCatName'])->name('admin.cat-hunter.reset-name');
+});
+
+Route::middleware(['auth', 'can:cat.curate'])->prefix('admin/social')->group(function () {
+    Route::get('/', [AdminSocialWebController::class, 'index'])->name('admin.social.index');
+    Route::post('/posts', [AdminSocialWebController::class, 'storePromotedPost'])->name('admin.social.posts.store');
+    Route::post('/posts/{postId}/toggle-promote', [AdminSocialWebController::class, 'togglePromote'])->name('admin.social.posts.toggle-promote');
+    Route::post('/posts/{postId}/delete', [AdminSocialWebController::class, 'deletePost'])->name('admin.social.posts.delete');
+    Route::post('/posts/{postId}/restore', [AdminSocialWebController::class, 'restorePost'])->name('admin.social.posts.restore');
+    Route::post('/post-comments/{commentId}/delete', [AdminSocialWebController::class, 'deletePostComment'])->name('admin.social.post-comments.delete');
+    Route::post('/post-comments/{commentId}/restore', [AdminSocialWebController::class, 'restorePostComment'])->name('admin.social.post-comments.restore');
+    Route::post('/cat-comments/{commentId}/delete', [AdminSocialWebController::class, 'deleteCatComment'])->name('admin.social.cat-comments.delete');
+    Route::post('/cat-comments/{commentId}/restore', [AdminSocialWebController::class, 'restoreCatComment'])->name('admin.social.cat-comments.restore');
+    Route::post('/users/{userId}/toggle-status', [AdminSocialWebController::class, 'toggleUserStatus'])->name('admin.social.users.toggle-status');
 });

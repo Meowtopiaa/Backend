@@ -43,3 +43,7 @@ Route::prefix('admin/social')->middleware('auth:sanctum')->group(function () {
         ->middleware(RequireIdempotencyKey::class);
     Route::post('posts/{postId}/toggle-promote', [AdminSocialController::class, 'togglePromote']);
 });
+
+if (function_exists('view')) {
+    view()->addNamespace('catsocial', __DIR__ . '/resources/views');
+}
