@@ -684,7 +684,7 @@
                         <span class="mono-code">{{ $activity->feeding_record_ref }}</span>
                     </div>
                     <div class="review-title-row">
-                        <h1 class="review-page-title">Pemeriksaan Bukti &mdash; {{ $activity->spot?->name ?? $activity->feeding_record_ref }}</h1>
+                        <h1 class="review-page-title">Pemeriksaan Bukti: {{ $activity->spot?->name ?? $activity->feeding_record_ref }}</h1>
                         @if($activity->status === 'UNDER_REVIEW')
                             <span class="status-label status-temp">Menunggu Review</span>
                         @elseif($activity->status === 'VERIFIED')
@@ -805,7 +805,7 @@
                                 </div>
                                 <div class="meta-clean-item">
                                     <span class="meta-clean-label">Jenis &amp; Takaran Pakan</span>
-                                    <span class="meta-clean-val">{{ $foodNice }}@if($activity->food_amount) &mdash; {{ $activity->food_amount }}@endif</span>
+                                    <span class="meta-clean-val">{{ $foodNice }}@if($activity->food_amount) &middot; {{ $activity->food_amount }}@endif</span>
                                 </div>
                                 @if($activity->cat)
                                     <div class="meta-clean-item">
@@ -903,9 +903,8 @@
                                 <div class="reward-preview-box">
                                     <div>
                                         <div class="meta-clean-label">Status Akhir</div>
-                                        <div style="font-weight: 700; font-size: 15px; margin-top: 2px;">{{ $activity->status === 'VERIFIED' ? 'Disetujui' : ($activity->status === 'REJECTED' ? 'Ditolak' : $activity->status) }}</div>
-                                        <div style="font-size: 12px; color: var(--text-muted); margin-top: 2px;">
-                                            Poin: {{ $rewardStatusLabels[$activity->reward_status ?? ''] ?? ($activity->reward_status ?? '-') }}
+                                        <div style="font-size: 13px; color: var(--text-primary); font-weight: 600; margin-top: 4px;">
+                                            {{ $rewardStatusLabels[$activity->reward_status ?? ''] ?? ($activity->reward_status ?? '-') }}
                                             @if($activity->status === 'VERIFIED')
                                                 &middot; +{{ $finalAwardedPts }} poin
                                             @endif
@@ -915,12 +914,9 @@
                                         @endif
                                     </div>
                                     <span class="badge {{ $activity->status === 'VERIFIED' ? 'badge-success' : 'badge-danger' }}">
-                                        {{ $activity->status === 'VERIFIED' ? 'Terverifikasi' : 'Ditolak' }}
+                                        {{ $activity->status === 'VERIFIED' ? 'Disetujui' : 'Ditolak' }}
                                     </span>
                                 </div>
-                                <p style="font-size: 12.5px; color: var(--text-secondary); line-height: 1.55;">
-                                    Pengajuan ini sudah diputuskan dan bersifat read-only.
-                                </p>
                             @else
                                 <form method="POST" action="{{ $reviewActionUrl ?? '/api/v1/admin/feeding/activities/' . $activity->id . '/review' }}" id="reviewDecisionForm" onsubmit="return handleDecisionSubmit(event);">
                                     @csrf
@@ -1022,7 +1018,7 @@
 
                             @if($activity->reviews && $activity->reviews->count() > 0)
                                 <div class="divider"></div>
-                                <div class="detail-section-title" style="border-bottom: none; padding-bottom: 0; margin-bottom: 10px;">Riwayat Keputusan Sebelumnya</div>
+                                <div class="detail-section-title" style="border-bottom: none; padding-bottom: 0; margin-bottom: 10px;">{{ $readOnlyMode ? 'Riwayat Keputusan' : 'Riwayat Keputusan Sebelumnya' }}</div>
                                 @foreach($activity->reviews->sortByDesc('created_at') as $rev)
                                     <div class="history-entry">
                                         <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px;">

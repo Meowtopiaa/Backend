@@ -1219,9 +1219,9 @@
                 $hasReviewHistoryFilters = collect($rFilters)->contains(fn ($v) => trim((string) $v) !== '');
                 $resetSpotHistoryQuery = array_filter([
                     'tab' => 'audit',
+                    'review_volunteer' => $rFilters['volunteer_search'] ?? '',
                     'review_decision' => $rFilters['decision'] ?? '',
                     'review_spot_id' => $rFilters['spot_id'] ?? '',
-                    'review_reviewer_id' => $rFilters['reviewer_id'] ?? '',
                     'review_date_from' => $rFilters['date_from'] ?? '',
                     'review_date_to' => $rFilters['date_to'] ?? '',
                 ], fn ($v) => $v !== '');
@@ -1460,6 +1460,10 @@
                         @endforeach
                         <div class="audit-filter-grid">
                             <div class="audit-field">
+                                <label for="review_volunteer">Cari relawan</label>
+                                <input id="review_volunteer" type="search" name="review_volunteer" class="input-control" placeholder="Nama relawan..." value="{{ $rFilters['volunteer_search'] ?? '' }}">
+                            </div>
+                            <div class="audit-field">
                                 <label for="review_decision">Keputusan</label>
                                 <select id="review_decision" name="review_decision" class="select-control">
                                     <option value="">Semua Keputusan</option>
@@ -1477,15 +1481,6 @@
                                 </select>
                             </div>
                             <div class="audit-field">
-                                <label for="review_reviewer_id">Reviewer</label>
-                                <select id="review_reviewer_id" name="review_reviewer_id" class="select-control">
-                                    <option value="">Semua Reviewer</option>
-                                    @foreach(($filterReviewers ?? []) as $fr)
-                                        <option value="{{ $fr->id }}" {{ ($rFilters['reviewer_id'] ?? '') === $fr->id ? 'selected' : '' }}>{{ $fr->name }}</option>
-                                    @endforeach
-                                </select>
-                            </div>
-                            <div class="audit-field">
                                 <label for="review_date_from">Dari tanggal</label>
                                 <input id="review_date_from" type="date" name="review_date_from" class="input-control" value="{{ $rFilters['date_from'] ?? '' }}">
                             </div>
@@ -1494,7 +1489,13 @@
                                 <input id="review_date_to" type="date" name="review_date_to" class="input-control" value="{{ $rFilters['date_to'] ?? '' }}">
                             </div>
                             <div class="audit-filter-actions">
-                                <button type="submit" class="btn btn-primary">Terapkan</button>
+                                <button type="submit" class="btn btn-primary">
+                                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                        <circle cx="11" cy="11" r="8"/>
+                                        <path d="m21 21-4.3-4.3"/>
+                                    </svg>
+                                    Cari
+                                </button>
                                 @if($hasReviewHistoryFilters)
                                     <a href="/admin/feeding?{{ http_build_query($resetReviewHistoryQuery) }}" class="btn btn-neutral">Reset</a>
                                 @endif
@@ -1973,6 +1974,7 @@
         const TELKOM_POLYGON = @json($telkomBoundary);
         const CAMPUS_CENTER = [-6.9731000, 107.6300000];
         const EXISTING_SPOT_CODES = @json($existingSpotCodes ?? []);
+        const EXISTING_MAP_SPOTS = @json($mapSpots ?? []);
 
         function computeNextSequentialSpotCode(prefix) {
             const cleanPrefix = String(prefix || 'SPOT-TELU').trim().toUpperCase().replace(/-$/, '');
@@ -2242,12 +2244,54 @@
         // ================= LEAFLET PICKER MAP =================
         let pickerMap = null;
         let pickerMarker = null;
+        let existingSpotsLayer = null;
         let isCreateMode = true;
         let isNameAutoSuggested = true;
 
         function markNameAsManual() {
             const val = document.getElementById('inputName').value.trim();
             isNameAutoSuggested = (val === '');
+        }
+
+        function renderExistingSpotMarkers(excludeSpotId = null) {
+            if (!pickerMap || !existingSpotsLayer) return;
+            existingSpotsLayer.clearLayers();
+
+            EXISTING_MAP_SPOTS.forEach((spot) => {
+                if (excludeSpotId && String(spot.id) === String(excludeSpotId)) {
+                    return;
+                }
+                const lat = Number(spot.latitude);
+                const lng = Number(spot.longitude);
+                if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
+
+                const status = String(spot.status || 'ACTIVE').toUpperCase();
+                let fillColor = '#16A34A';
+                let borderColor = '#14532D';
+                let statusLabel = 'Aktif';
+                if (status === 'TEMPORARILY_UNAVAILABLE' || status === 'MAINTENANCE') {
+                    fillColor = '#D97706';
+                    borderColor = '#78350F';
+                    statusLabel = 'Sementara tutup';
+                } else if (status === 'INACTIVE') {
+                    fillColor = '#9CA3AF';
+                    borderColor = '#4B5563';
+                    statusLabel = 'Nonaktif';
+                }
+
+                const marker = L.circleMarker([lat, lng], {
+                    radius: status === 'INACTIVE' ? 6 : 7,
+                    color: borderColor,
+                    weight: 2,
+                    fillColor: fillColor,
+                    fillOpacity: 0.9
+                }).addTo(existingSpotsLayer);
+
+                marker.bindTooltip(`${spot.name} (${spot.code}) · ${statusLabel}`, {
+                    direction: 'top',
+                    offset: [0, -7]
+                });
+            });
         }
 
         function ensurePickerMapInitialized() {
@@ -2288,19 +2332,7 @@
                 interactive: false
             }).addTo(pickerMap);
 
-            TELKOM_CAMPUS_AREAS.forEach((loc) => {
-                const pin = L.circleMarker([loc.lat, loc.lng], {
-                    radius: 6,
-                    color: '#C2410C',
-                    weight: 1.5,
-                    fillColor: '#F97316',
-                    fillOpacity: 0.85
-                }).addTo(pickerMap);
-                pin.bindTooltip(`${loc.number}. ${loc.name}`, { direction: 'top', offset: [0, -6] });
-                pin.on('click', function () {
-                    selectMapCoordinates(loc.lat, loc.lng, true, true);
-                });
-            });
+            existingSpotsLayer = L.layerGroup().addTo(pickerMap);
 
             pickerMarker = L.marker(CAMPUS_CENTER, { draggable: true }).addTo(pickerMap);
 
@@ -2541,13 +2573,14 @@
             document.getElementById('spotModal').classList.add('open');
             document.body.style.overflow = 'hidden';
             ensurePickerMapInitialized();
+            renderExistingSpotMarkers(null);
             resetMapToCampusCenter();
         }
 
         function openEditSpotModal(spot) {
             isCreateMode = false;
             isNameAutoSuggested = false;
-            document.getElementById('spotModalTitle').textContent = `Edit Spot — ${spot.code}`;
+            document.getElementById('spotModalTitle').textContent = `Edit Spot: ${spot.code}`;
             document.getElementById('spotForm').action = `/admin/feeding/spots/${spot.id}/update`;
             document.getElementById('spotSubmitBtnText').textContent = 'Simpan Perubahan';
             document.getElementById('spotSubmitBtn').disabled = false;
@@ -2577,6 +2610,7 @@
             document.getElementById('spotModal').classList.add('open');
             document.body.style.overflow = 'hidden';
             ensurePickerMapInitialized();
+            renderExistingSpotMarkers(spot.id);
 
             const lat = parseFloat(spot.latitude) || CAMPUS_CENTER[0];
             const lng = parseFloat(spot.longitude) || CAMPUS_CENTER[1];

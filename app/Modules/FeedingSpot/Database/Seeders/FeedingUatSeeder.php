@@ -23,9 +23,10 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
 /**
- * Seeder idempoten khusus kebutuhan UAT Adopt Feeding Spot (UAT-FS-01..12 & UAT-ADM-01..05).
- * Aman dijalankan berulang tanpa menghapus data yang sudah ada.
- * Foto spot sengaja dibiarkan kosong (menyusul setelah pemotretan lapangan).
+ * Seeder idempoten snapshot database UAT Adopt Feeding Spot (UAT-FS-01..12 & UAT-ADM-01..05).
+ * Mencakup seluruh 6 spot beserta foto spot asli, 8 kucing kampus beserta foto asli,
+ * akun uji, favorit, antrean review, riwayat verifikasi, dan kuota harian.
+ * Aman dijalankan pada database kosong (otomatis memanggil DatabaseSeeder) maupun berulang.
  */
 class FeedingUatSeeder extends Seeder
 {
@@ -79,6 +80,7 @@ class FeedingUatSeeder extends Seeder
             'GKU' => 'Gedung Tokong Nanas (Gd. Kuliah Umum-GKU)',
             'ASRAMA_PA' => 'Asrama Putra',
             'ASRAMA_PI' => 'Asrama Putri',
+            'CACUK' => 'Cacuk',
         ] as $code => $name) {
             $id = DB::table('territories')->where('code', $code)->value('id') ?? (string) Str::ulid();
             DB::table('territories')->updateOrInsert(
@@ -88,7 +90,7 @@ class FeedingUatSeeder extends Seeder
             $territories[$code] = $id;
         }
 
-        // 2. Feeding Spots mencakup 3 warna heatmap (hijau/kuning/merah) & 3 status (ACTIVE/TEMPORARILY_UNAVAILABLE/INACTIVE)
+        // 2. Feeding Spots (6 spot lengkap dengan foto dokumentasi asli, 3 warna heatmap & 3 status)
         $spotDefs = [
             [
                 'code' => 'SPOT-TULT-01',
@@ -99,16 +101,18 @@ class FeedingUatSeeder extends Seeder
                 'territory_id' => $territories['TULT'],
                 'status' => 'ACTIVE',
                 'status_reason' => null,
+                'photo_asset' => 'spot-tult-01.jpg',
             ],
             [
                 'code' => 'SPOT-SPORT-01',
                 'name' => 'Spot Pakan Sport Center',
                 'description' => 'Titik makan di area teduh dekat kursi kantin Sport Center.',
-                'latitude' => -6.9712500,
-                'longitude' => 107.6283500,
-                'territory_id' => $territories['ASRAMA_PA'],
+                'latitude' => -6.9716260,
+                'longitude' => 107.6288241,
+                'territory_id' => $territories['GKU'],
                 'status' => 'ACTIVE',
                 'status_reason' => null,
+                'photo_asset' => 'spot-sport-01.jpg',
             ],
             [
                 'code' => 'SPOT-ASPA-01',
@@ -119,6 +123,7 @@ class FeedingUatSeeder extends Seeder
                 'territory_id' => $territories['ASRAMA_PA'],
                 'status' => 'ACTIVE',
                 'status_reason' => null,
+                'photo_asset' => 'spot-aspa-01.jpg',
             ],
             [
                 'code' => 'SPOT-ASRP-01',
@@ -129,6 +134,7 @@ class FeedingUatSeeder extends Seeder
                 'territory_id' => $territories['ASRAMA_PI'],
                 'status' => 'ACTIVE',
                 'status_reason' => null,
+                'photo_asset' => 'spot-asrp-01.jpg',
             ],
             [
                 'code' => 'SPOT-GKU-01',
@@ -139,21 +145,26 @@ class FeedingUatSeeder extends Seeder
                 'territory_id' => $territories['GKU'],
                 'status' => 'TEMPORARILY_UNAVAILABLE',
                 'status_reason' => 'Wadah pakan sedang dibersihkan dan dicat ulang.',
+                'photo_asset' => 'spot-gku-01.jpg',
             ],
             [
                 'code' => 'SPOT-REKT-01',
                 'name' => 'Spot Pakan Gedung Bangkit',
-                'description' => 'Titik makan taman Gedung Bangkit (Gd. Rektorat) — nonaktif untuk uji UAT.',
+                'description' => 'Titik makan taman Gedung Bangkit (Gd. Rektorat), nonaktif untuk uji UAT.',
                 'latitude' => -6.9734500,
                 'longitude' => 107.6301500,
                 'territory_id' => $territories['GKU'],
                 'status' => 'INACTIVE',
                 'status_reason' => 'Dinonaktifkan sementara untuk pengujian UAT-FS-01.',
+                'photo_asset' => 'spot-rekt-01.jpg',
             ],
         ];
 
         $spots = [];
         foreach ($spotDefs as $def) {
+            $photoAsset = $def['photo_asset'] ?? null;
+            unset($def['photo_asset']);
+
             $spot = FeedingSpot::where('code', $def['code'])->first();
             if (!$spot) {
                 $spot = FeedingSpot::create(array_merge($def, [
@@ -169,6 +180,25 @@ class FeedingUatSeeder extends Seeder
                     'status' => $def['status'],
                     'status_reason' => $def['status_reason'],
                 ])->save();
+            }
+
+            if ($photoAsset) {
+                $spotAssetPath = __DIR__ . '/assets/spots/' . $photoAsset;
+                $disk = config('filesystems.default', 'local');
+                $hasValidExistingPhoto = !empty($spot->photo_path) && Storage::disk($disk)->exists($spot->photo_path);
+                if (is_file($spotAssetPath) && !$hasValidExistingPhoto) {
+                    $storagePath = 'media/spot_photo/uat-' . $photoAsset;
+                    $spotMediaId = $this->ensureMediaFromFile(
+                        $spotAssetPath,
+                        $storagePath,
+                        'spot_photo',
+                        'public',
+                        $spotAdmin->id
+                    );
+                    $spot->photo_media_id = $spotMediaId;
+                    $spot->photo_path = $storagePath;
+                    $spot->save();
+                }
             }
 
             if (Schema::hasTable('feeding_spot_qr_tokens')) {
@@ -193,12 +223,14 @@ class FeedingUatSeeder extends Seeder
             $spots[$def['code']] = $spot;
         }
 
-        // 3. Kucing dengan 3 foto asli kampus Telkom University (hasil konversi HEIC -> JPG)
+        // 3. Kucing kampus dengan foto asli (snapshot 8 kucing aktif saat ini)
         $catDefs = [
             [
                 'unique_code' => 'CAT001',
                 'name' => 'Oyen',
                 'color_pattern' => 'Tabby Cokelat-Oranye',
+                'primary_color' => null,
+                'fur_pattern' => null,
                 'gender' => 'MALE',
                 'age_group' => 'ADULT',
                 'is_sterilized' => true,
@@ -209,9 +241,26 @@ class FeedingUatSeeder extends Seeder
                 'spot_code' => 'SPOT-TULT-01',
             ],
             [
+                'unique_code' => 'CAT004',
+                'name' => 'Kuro',
+                'color_pattern' => 'Hitam',
+                'primary_color' => null,
+                'fur_pattern' => null,
+                'gender' => 'MALE',
+                'age_group' => 'ADULT',
+                'is_sterilized' => true,
+                'adoption_status' => 'UNREVIEWED',
+                'territory_id' => $territories['ASRAMA_PA'],
+                'description' => 'Kucing hitam bermata kuning yang tenang dan sering terlihat di sekitar Asrama Putra.',
+                'asset' => 'kucing-hitam-asrama-putra.jpg',
+                'spot_code' => 'SPOT-ASPA-01',
+            ],
+            [
                 'unique_code' => 'CAT005',
                 'name' => 'Simba',
                 'color_pattern' => 'Orange Tabby',
+                'primary_color' => null,
+                'fur_pattern' => null,
                 'gender' => 'MALE',
                 'age_group' => 'ADULT',
                 'is_sterilized' => false,
@@ -222,17 +271,79 @@ class FeedingUatSeeder extends Seeder
                 'spot_code' => 'SPOT-SPORT-01',
             ],
             [
-                'unique_code' => 'CAT004',
-                'name' => 'Kuro',
-                'color_pattern' => 'Hitam',
+                'unique_code' => 'CAT021',
+                'name' => 'Himtam',
+                'color_pattern' => 'Hitam Polos',
+                'primary_color' => 'Hitam',
+                'fur_pattern' => 'Polos',
                 'gender' => 'MALE',
                 'age_group' => 'ADULT',
-                'is_sterilized' => true,
+                'is_sterilized' => null,
                 'adoption_status' => 'UNREVIEWED',
-                'territory_id' => $territories['ASRAMA_PA'],
-                'description' => 'Kucing hitam bermata kuning yang tenang dan sering terlihat di sekitar Asrama Putra.',
-                'asset' => 'kucing-hitam-asrama-putra.jpg',
-                'spot_code' => 'SPOT-ASPA-01',
+                'territory_id' => $territories['CACUK'],
+                'description' => null,
+                'asset' => 'himtam.jpg',
+                'spot_code' => null,
+            ],
+            [
+                'unique_code' => 'CAT022',
+                'name' => 'Sukinah',
+                'color_pattern' => 'Oren Calico',
+                'primary_color' => 'Oren',
+                'fur_pattern' => 'Calico',
+                'gender' => 'FEMALE',
+                'age_group' => 'ADULT',
+                'is_sterilized' => null,
+                'adoption_status' => 'UNREVIEWED',
+                'territory_id' => $territories['CACUK'],
+                'description' => null,
+                'asset' => 'sukinah.jpg',
+                'spot_code' => null,
+            ],
+            [
+                'unique_code' => 'CAT023',
+                'name' => 'Kenzo',
+                'color_pattern' => 'Hitam',
+                'primary_color' => 'Hitam',
+                'fur_pattern' => null,
+                'gender' => 'UNKNOWN',
+                'age_group' => 'ADULT',
+                'is_sterilized' => null,
+                'adoption_status' => 'UNREVIEWED',
+                'territory_id' => $territories['TULT'],
+                'description' => null,
+                'asset' => 'kenzo.jpg',
+                'spot_code' => null,
+            ],
+            [
+                'unique_code' => 'CAT024',
+                'name' => 'Bogel',
+                'color_pattern' => null,
+                'primary_color' => null,
+                'fur_pattern' => null,
+                'gender' => 'MALE',
+                'age_group' => 'KITTEN',
+                'is_sterilized' => null,
+                'adoption_status' => 'UNREVIEWED',
+                'territory_id' => $territories['TULT'],
+                'description' => null,
+                'asset' => 'bogel.jpg',
+                'spot_code' => null,
+            ],
+            [
+                'unique_code' => 'CAT025',
+                'name' => 'Siti',
+                'color_pattern' => null,
+                'primary_color' => null,
+                'fur_pattern' => null,
+                'gender' => 'FEMALE',
+                'age_group' => 'ADULT',
+                'is_sterilized' => null,
+                'adoption_status' => 'UNREVIEWED',
+                'territory_id' => $territories['TULT'],
+                'description' => null,
+                'asset' => 'siti.jpg',
+                'spot_code' => null,
             ],
         ];
 
@@ -244,6 +355,8 @@ class FeedingUatSeeder extends Seeder
                     'unique_code' => $cDef['unique_code'],
                     'name' => $cDef['name'],
                     'color_pattern' => $cDef['color_pattern'],
+                    'primary_color' => $cDef['primary_color'],
+                    'fur_pattern' => $cDef['fur_pattern'],
                     'gender' => $cDef['gender'],
                     'age_group' => $cDef['age_group'],
                     'is_sterilized' => $cDef['is_sterilized'],
@@ -261,6 +374,8 @@ class FeedingUatSeeder extends Seeder
                 $cat->fill([
                     'name' => $cDef['name'],
                     'color_pattern' => $cDef['color_pattern'],
+                    'primary_color' => $cDef['primary_color'],
+                    'fur_pattern' => $cDef['fur_pattern'],
                     'gender' => $cDef['gender'],
                     'age_group' => $cDef['age_group'],
                     'is_sterilized' => $cDef['is_sterilized'],
@@ -302,7 +417,9 @@ class FeedingUatSeeder extends Seeder
                 }
             }
 
-            $spots[$cDef['spot_code']]->cats()->sync([$cat->id]);
+            if (!empty($cDef['spot_code']) && isset($spots[$cDef['spot_code']])) {
+                $spots[$cDef['spot_code']]->cats()->sync([$cat->id]);
+            }
             $cats[$cDef['unique_code']] = $cat;
         }
 
