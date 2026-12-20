@@ -2523,21 +2523,29 @@ class FeedingSpotTest extends TestCase
 
         // 4. Uji halaman web Tab Riwayat & Detail Review bersifat read-only (tanpa tombol ubah/hapus)
         $auditWebResp = $this->actingAs($reviewOnlyAdmin, 'web')
-            ->get("/admin/feeding?tab=audit&review_decision=REJECTED&review_spot_id={$spot->id}");
+            ->get("/admin/feeding?tab=audit&review_decision=REJECTED&review_spot_id={$spot->id}&review_volunteer=" . urlencode($this->student->name));
         $auditWebResp->assertStatus(200)
             ->assertSee('REF-M30-HIST')
             ->assertSee('Foto Duplikat')
             ->assertSee('Tidak Dapat Poin')
             ->assertSee('Lihat Detail')
+            ->assertSee('name="review_volunteer"', false)
+            ->assertDontSee('name="review_reviewer_id"', false)
             ->assertDontSee('PHOTO_REUSED')
             ->assertDontSee('Riwayat Lokasi Spot (Read-only)')
             ->assertDontSee('089911223344');
+
+        $noMatchResp = $this->actingAs($reviewOnlyAdmin, 'web')
+            ->get('/admin/feeding?tab=audit&review_volunteer=NamaYangTidakAdaXYZ');
+        $noMatchResp->assertStatus(200)
+            ->assertDontSee('REF-M30-HIST');
 
         $readOnlyDetailResp = $this->actingAs($reviewOnlyAdmin, 'web')
             ->get("/admin/feeding/reviews/{$activity->id}?from=audit");
         $readOnlyDetailResp->assertStatus(200)
             ->assertSee('Ringkasan Keputusan (Read-only)')
             ->assertSee('Kembali ke Riwayat')
+            ->assertDontSee('Pengajuan ini sudah diputuskan dan bersifat read-only.')
             ->assertDontSee('id="reviewDecisionForm"', false);
     }
 
@@ -3392,5 +3400,102 @@ class FeedingSpotTest extends TestCase
         $row = collect($response->json('data'))->firstWhere('id', $verified->id);
         $this->assertNotNull($row);
         $this->assertNull($row['rejection_reason']);
+    }
+
+    public function test_public_spot_share_page_renders_open_graph_metadata_and_blocks_inactive_spots(): void
+    {
+        $cat = \App\Modules\Cat\Models\Cat::create([
+            'id' => (string) Str::ulid(),
+            'unique_code' => 'CAT-SHARE-01',
+            'name' => 'Oyen Share',
+            'gender' => 'MALE',
+            'age_group' => 'ADULT',
+            'presence_status' => 'ON_CAMPUS',
+            'health_status' => 'HEALTHY',
+            'adoption_status' => 'UNREVIEWED',
+            'verification_status' => 'VERIFIED',
+        ]);
+        $this->activeSpot->cats()->attach($cat->id);
+
+        $response = $this->get('/spots/' . strtolower($this->activeSpot->code));
+
+        $response->assertStatus(200)
+            ->assertSee('property="og:title"', false)
+            ->assertSee('property="og:description"', false)
+            ->assertSee('property="og:image"', false)
+            ->assertSee('name="twitter:card" content="summary_large_image"', false)
+            ->assertSee($this->activeSpot->name)
+            ->assertSee('Oyen Share')
+            ->assertSee('google.com/maps/search', false)
+            ->assertDontSee($this->activeSpot->qr_token);
+
+        $inactiveSpot = FeedingSpot::create([
+            'id' => (string) Str::ulid(),
+            'code' => 'SPOT-INACTIVE-SHARE',
+            'name' => 'Spot Nonaktif Share',
+            'latitude' => -6.9731000,
+            'longitude' => 107.6305000,
+            'qr_token' => 'TOKEN_INACTIVE_SHARE_999',
+            'status' => 'INACTIVE',
+        ]);
+
+        $this->get('/spots/' . $inactiveSpot->code)->assertStatus(404);
+    }
+
+    public function test_my_activities_excludes_unsubmitted_draft_and_expired_by_default(): void
+    {
+        $draft = FeedingActivity::create([
+            'id' => (string) Str::ulid(),
+            'feeding_record_ref' => 'REF-DRAFT-HIDDEN',
+            'user_id' => $this->student->id,
+            'spot_id' => $this->activeSpot->id,
+            'location_lat' => (float) $this->activeSpot->latitude,
+            'location_lng' => (float) $this->activeSpot->longitude,
+            'status' => 'DRAFT',
+            'reward_status' => 'PENDING',
+            'scanned_at' => now()->subMinutes(2),
+            'finalized_at' => null,
+        ]);
+
+        $expired = FeedingActivity::create([
+            'id' => (string) Str::ulid(),
+            'feeding_record_ref' => 'REF-EXP-HIDDEN',
+            'user_id' => $this->student->id,
+            'spot_id' => $this->activeSpot->id,
+            'location_lat' => (float) $this->activeSpot->latitude,
+            'location_lng' => (float) $this->activeSpot->longitude,
+            'status' => 'EXPIRED',
+            'reward_status' => 'NOT_ELIGIBLE',
+            'scanned_at' => now()->subHours(2),
+            'finalized_at' => null,
+        ]);
+
+        $submitted = FeedingActivity::create([
+            'id' => (string) Str::ulid(),
+            'feeding_record_ref' => 'REF-UNDER-REVIEW-SHOWN',
+            'user_id' => $this->student->id,
+            'spot_id' => $this->activeSpot->id,
+            'location_lat' => (float) $this->activeSpot->latitude,
+            'location_lng' => (float) $this->activeSpot->longitude,
+            'status' => 'UNDER_REVIEW',
+            'reward_status' => 'PENDING',
+            'scanned_at' => now()->subMinutes(10),
+            'finalized_at' => now()->subMinutes(8),
+        ]);
+
+        $response = $this->actingAs($this->student, 'sanctum')
+            ->getJson('/api/v1/feeding/activities/mine')
+            ->assertStatus(200);
+
+        $ids = collect($response->json('data'))->pluck('id')->all();
+        $this->assertContains($submitted->id, $ids);
+        $this->assertNotContains($draft->id, $ids);
+        $this->assertNotContains($expired->id, $ids);
+
+        // Explicit filter still works when requested
+        $draftFilterResp = $this->actingAs($this->student, 'sanctum')
+            ->getJson('/api/v1/feeding/activities/mine?status=DRAFT')
+            ->assertStatus(200);
+        $this->assertContains($draft->id, collect($draftFilterResp->json('data'))->pluck('id')->all());
     }
 }

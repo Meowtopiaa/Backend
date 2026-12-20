@@ -4,6 +4,7 @@ use Illuminate\Support\Facades\Route;
 use App\Modules\Cat\Controllers\AdminCatWebController;
 use App\Modules\CatHunter\Controllers\AdminCatHunterWebController;
 use App\Modules\FeedingSpot\Controllers\AdminFeedingSpotController;
+use App\Modules\FeedingSpot\Controllers\FeedingSpotController;
 
 Route::get('/', function () {
     return response()->json([
@@ -11,6 +12,8 @@ Route::get('/', function () {
         'api_docs' => '/api/v1',
     ]);
 });
+
+Route::get('/spots/{id}', [FeedingSpotController::class, 'publicSharePage'])->name('feeding.spots.share');
 
 Route::get('/admin/login', [AdminFeedingSpotController::class, 'adminLogin'])->name('login');
 Route::post('/admin/login', [AdminFeedingSpotController::class, 'adminAuthenticate'])->name('admin.login.submit');

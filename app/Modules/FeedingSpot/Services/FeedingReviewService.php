@@ -459,6 +459,11 @@ class FeedingReviewService
             $query->whereHas('activity', fn (Builder $q) => $q->where('spot_id', $spotId));
         }
 
+        if (!empty($filters['volunteer_search'])) {
+            $term = '%' . mb_strtolower(trim((string) $filters['volunteer_search'])) . '%';
+            $query->whereHas('activity.user', fn (Builder $q) => $q->whereRaw('LOWER(name) LIKE ?', [$term]));
+        }
+
         if (!empty($filters['date_from'])) {
             $query->whereDate('created_at', '>=', (string) $filters['date_from']);
         }

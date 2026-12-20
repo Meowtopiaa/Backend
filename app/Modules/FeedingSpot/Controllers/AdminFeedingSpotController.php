@@ -426,6 +426,7 @@ class AdminFeedingSpotController extends Controller
             'decision' => ['nullable', 'string', Rule::in(['VERIFIED', 'REJECTED'])],
             'spot_id' => ['nullable', 'string', 'size:26'],
             'reviewer_id' => ['nullable', 'string', 'size:26'],
+            'volunteer_search' => ['nullable', 'string', 'max:100'],
             'date_from' => ['nullable', 'date'],
             'date_to' => ['nullable', 'date', 'after_or_equal:date_from'],
             'per_page' => ['nullable', 'integer', 'min:1', 'max:100'],
@@ -824,9 +825,9 @@ class AdminFeedingSpotController extends Controller
             'date_to' => (string) $request->query('history_date_to', ''),
         ];
         $reviewHistoryFilters = [
+            'volunteer_search' => trim((string) $request->query('review_volunteer', '')),
             'decision' => (string) $request->query('review_decision', ''),
             'spot_id' => (string) $request->query('review_spot_id', ''),
-            'reviewer_id' => (string) $request->query('review_reviewer_id', ''),
             'date_from' => (string) $request->query('review_date_from', ''),
             'date_to' => (string) $request->query('review_date_to', ''),
         ];
@@ -847,13 +848,6 @@ class AdminFeedingSpotController extends Controller
 
         $filterSpots = ($canManageSpots || $canReview)
             ? FeedingSpot::query()->select(['id', 'code', 'name'])->orderBy('name')->get()
-            : collect();
-        $filterReviewers = $canReview
-            ? User::query()
-                ->whereIn('id', FeedingReview::query()->whereNotNull('reviewer_id')->distinct()->pluck('reviewer_id'))
-                ->select(['id', 'name'])
-                ->orderBy('name')
-                ->get()
             : collect();
         $settings = $canManageSpots ? FeedingSetting::allEditable() : [];
 
@@ -911,6 +905,23 @@ class AdminFeedingSpotController extends Controller
             }
         }
 
+        $mapSpots = $canManageSpots
+            ? FeedingSpot::query()
+                ->select(['id', 'code', 'name', 'latitude', 'longitude', 'status'])
+                ->orderBy('name')
+                ->get()
+                ->map(fn (FeedingSpot $s) => [
+                    'id' => $s->id,
+                    'code' => $s->code,
+                    'name' => $s->name,
+                    'latitude' => (float) $s->latitude,
+                    'longitude' => (float) $s->longitude,
+                    'status' => $s->status,
+                ])
+                ->values()
+                ->all()
+            : [];
+
         return view('feeding-spot::filament.admin-panel', [
             'pendingActivities' => collect($reviewsPaginator->items()),
             'reviewsPaginator' => $reviewsPaginator,
@@ -922,6 +933,7 @@ class AdminFeedingSpotController extends Controller
             'reviewHistoryPaginator' => $reviewHistoryPaginator,
             'reviewHistoryCount' => $reviewHistoryCount,
             'spots' => $pageSpotItems,
+            'mapSpots' => $mapSpots,
             'spotQrPreviewMap' => $spotQrPreviewMap,
             'spotsPaginator' => $spotsPaginator,
             'statusCounts' => $statusCounts,
@@ -932,7 +944,6 @@ class AdminFeedingSpotController extends Controller
             'spotHistoryFilters' => $spotHistoryFilters,
             'reviewHistoryFilters' => $reviewHistoryFilters,
             'filterSpots' => $filterSpots,
-            'filterReviewers' => $filterReviewers,
             'territoryNames' => ($canManageSpots && $activeTab === 'audit')
                 ? DB::table('territories')->pluck('name', 'id')->all()
                 : [],

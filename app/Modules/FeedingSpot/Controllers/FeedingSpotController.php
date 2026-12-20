@@ -236,6 +236,179 @@ class FeedingSpotController extends Controller
     }
 
     /**
+     * GET /spots/{id}
+     * Halaman publik ringkas untuk tautan berbagi spot dengan metadata Open Graph.
+     */
+    public function publicSharePage(string $id)
+    {
+        $trimmed = trim($id);
+        $upper = Str::upper($trimmed);
+
+        $spot = FeedingSpot::query()
+            ->with([
+                'cats' => fn ($q) => $q
+                    ->select([
+                        'cats.id',
+                        'cats.unique_code',
+                        'cats.name',
+                        'cats.gender',
+                        'cats.age_group',
+                        'cats.primary_photo_media_id',
+                    ])
+                    ->whereNull('cats.deleted_at')
+                    ->orderBy('cats.name'),
+            ])
+            ->where(function ($q) use ($trimmed, $upper) {
+                $q->where('id', $trimmed)
+                    ->orWhereRaw('UPPER(code) = ?', [$upper]);
+            })
+            ->first();
+
+        if (!$spot || $spot->status === 'INACTIVE') {
+            abort(404);
+        }
+
+        $latestVerified = FeedingActivity::query()
+            ->where('spot_id', $spot->id)
+            ->where('status', 'VERIFIED')
+            ->orderByDesc('finalized_at')
+            ->first(['finalized_at', 'updated_at']);
+
+        $lastFedRaw = $latestVerified?->finalized_at ?? $latestVerified?->updated_at;
+        $lastFedAt = $lastFedRaw ? Carbon::parse($lastFedRaw)->timezone('Asia/Jakarta') : null;
+
+        $isClosed = in_array($spot->status, ['TEMPORARILY_UNAVAILABLE', 'MAINTENANCE'], true);
+        $hoursSince = $lastFedAt ? $lastFedAt->diffInMinutes(now('Asia/Jakarta')) / 60.0 : null;
+
+        if ($isClosed) {
+            $statusKey = 'closed';
+            $statusLabel = 'Tutup sementara';
+            $ogTitle = "{$spot->name} sedang tutup sementara · Meowtopia";
+        } elseif ($hoursSince === null || $hoursSince > 6.0) {
+            $statusKey = 'empty';
+            $statusLabel = 'Makanan kosong';
+            $ogTitle = "{$spot->name} butuh diisi pakan · Meowtopia";
+        } elseif ($hoursSince > 3.0) {
+            $statusKey = 'low';
+            $statusLabel = 'Mungkin sedikit';
+            $ogTitle = "{$spot->name}: pakan mungkin mulai menipis · Meowtopia";
+        } else {
+            $statusKey = 'fresh';
+            $statusLabel = 'Baru diisi';
+            $ogTitle = "{$spot->name} baru saja diisi · Meowtopia";
+        }
+
+        $lastFedLabel = $this->formatRelativeLastFed($lastFedAt);
+        $campusLoc = FeedingSpotManagementService::resolveCampusLocation(
+            (float) $spot->latitude,
+            (float) $spot->longitude,
+            $spot->code,
+            $spot->name
+        );
+        $locationName = $campusLoc['name'] ?: 'Telkom University';
+
+        $genderLabels = [
+            'MALE' => 'Jantan',
+            'FEMALE' => 'Betina',
+            'UNKNOWN' => null,
+        ];
+        $ageLabels = [
+            'KITTEN' => 'Anak kucing',
+            'JUVENILE' => 'Remaja',
+            'ADULT' => 'Dewasa',
+            'SENIOR' => 'Senior',
+            'UNKNOWN' => null,
+        ];
+
+        $cats = $spot->cats->map(function ($cat) use ($genderLabels, $ageLabels) {
+            $metaParts = array_values(array_filter([
+                $genderLabels[strtoupper((string) ($cat->gender ?? ''))] ?? null,
+                $ageLabels[strtoupper((string) ($cat->age_group ?? ''))] ?? null,
+            ]));
+
+            return [
+                'name' => $cat->name,
+                'meta' => implode(' · ', $metaParts),
+                'photo_url' => !empty($cat->primary_photo_media_id)
+                    ? url("/api/v1/cats/{$cat->id}/photos/{$cat->primary_photo_media_id}")
+                    : null,
+            ];
+        })->values()->all();
+
+        $firstCatPhoto = collect($cats)->pluck('photo_url')->filter()->first();
+        $heroImageUrl = $spot->image_url ?: $firstCatPhoto;
+        $ogImageUrl = $heroImageUrl ?: url('/api/v1/feeding/assets/logo.jpg');
+        $logoUrl = url('/api/v1/feeding/assets/logo.jpg');
+
+        $catNames = collect($cats)->pluck('name')->filter()->take(3)->values()->all();
+        $catHint = '';
+        if (count($catNames) === 1) {
+            $catHint = "Ada {$catNames[0]} yang sering mampir di sini. ";
+        } elseif (count($catNames) > 1) {
+            $lastCat = array_pop($catNames);
+            $catHint = 'Ada ' . implode(', ', $catNames) . " dan {$lastCat} di sekitar sini. ";
+        }
+
+        if ($isClosed) {
+            $reason = trim((string) ($spot->status_reason ?? ''));
+            $ogDescription = $reason !== ''
+                ? "Spot di {$locationName} sedang tutup sementara: {$reason}."
+                : "Spot di {$locationName} sedang perawatan sementara. Cek lokasi dan informasi terbaru di Meowtopia.";
+        } else {
+            $ogDescription = "Lokasi: {$locationName}. {$catHint}Status saat ini: {$statusLabel} ({$lastFedLabel}). Cek arah lokasi di Meowtopia.";
+        }
+
+        $mapsUrl = sprintf(
+            'https://www.google.com/maps/search/?api=1&query=%s,%s',
+            rawurlencode((string) $spot->latitude),
+            rawurlencode((string) $spot->longitude)
+        );
+        $shareUrl = url('/spots/' . rawurlencode($spot->code));
+
+        return response()->view('feeding-spot::public-spot-share', [
+            'spot' => $spot,
+            'locationName' => $locationName,
+            'statusKey' => $statusKey,
+            'statusLabel' => $statusLabel,
+            'lastFedLabel' => $lastFedLabel,
+            'isClosed' => $isClosed,
+            'cats' => $cats,
+            'heroImageUrl' => $heroImageUrl,
+            'ogImageUrl' => $ogImageUrl,
+            'logoUrl' => $logoUrl,
+            'ogTitle' => $ogTitle,
+            'ogDescription' => $ogDescription,
+            'shareUrl' => $shareUrl,
+            'mapsUrl' => $mapsUrl,
+        ]);
+    }
+
+    private function formatRelativeLastFed(?Carbon $lastFedAt): string
+    {
+        if (!$lastFedAt) {
+            return 'Belum ada catatan';
+        }
+
+        $minutes = max(0, (int) $lastFedAt->diffInMinutes(now('Asia/Jakarta')));
+        if ($minutes < 1) {
+            return 'Baru saja';
+        }
+        if ($minutes < 60) {
+            return "{$minutes} menit lalu";
+        }
+        $hours = intdiv($minutes, 60);
+        if ($hours < 24) {
+            return "{$hours} jam lalu";
+        }
+        $days = intdiv($hours, 24);
+        if ($days <= 7) {
+            return "{$days} hari lalu";
+        }
+
+        return $lastFedAt->format('d M Y, H:i') . ' WIB';
+    }
+
+    /**
      * GET /api/v1/feeding/spots/{id}/photo
      * Tampilkan foto dokumentasi visual feeding spot (MEOW-21).
      */
@@ -758,6 +931,9 @@ class FeedingSpotController extends Controller
 
         if ($request->filled('status')) {
             $query->where('status', $request->string('status')->upper()->toString());
+        } else {
+            // Sesi DRAFT (baru scan QR belum kirim bukti) dan EXPIRED bukan riwayat pengajuan terkirim.
+            $query->whereNotIn('status', ['DRAFT', 'EXPIRED']);
         }
 
         $activities = $query->limit(50)->get();
