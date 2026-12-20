@@ -4,10 +4,6 @@
     $navCanSpots = $navUser && $navUser->can('spot.manage');
     $navCanReviews = $navUser && $navUser->can('feeding.review');
     $navCanGame = $navUser && $navUser->can('game.config');
-    $navCanAdoptionReview = $navUser && $navUser->can('adoption.review');
-    $navCanAdoptionApprove = $navUser && $navUser->can('adoption.approve');
-    $navCanAdoptionReturn = $navUser && $navUser->can('adoption.verify_return');
-    $navCanAdoptionReady = $navUser && $navUser->can('adoption.set_ready');
     $activeKey = $activeNav ?? '';
 
     $navUserName = $navUser?->name ?? 'Administrator';
@@ -60,51 +56,12 @@
         ];
     }
 
-    $adoptionItems = [];
-    if ($navCanAdoptionReview || $navCanAdoptionApprove) {
-        $adoptionItems[] = [
-            'key' => 'adoption-applications',
-            'label' => 'Pengajuan Kelayakan',
-            'href' => '/admin/adoption?tab=applications',
-            'icon' => '<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="m9 15 2 2 4-4"/>',
-        ];
-    }
-    if ($navCanAdoptionReturn) {
-        $adoptionItems[] = [
-            'key' => 'adoption-returns',
-            'label' => 'Pengembalian',
-            'href' => '/admin/adoption?tab=returns',
-            'icon' => '<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>',
-        ];
-    }
-    if ($navCanAdoptionReview) {
-        $adoptionItems[] = [
-            'key' => 'adoption-issues',
-            'label' => 'Kendala Adopsi',
-            'href' => '/admin/adoption?tab=issues',
-            'icon' => '<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/>',
-        ];
-        $adoptionItems[] = [
-            'key' => 'adoption-followups',
-            'label' => 'Laporan Kondisi',
-            'href' => '/admin/adoption?tab=followups',
-            'icon' => '<rect width="18" height="18" x="3" y="4" rx="2"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h18"/>',
-        ];
-    }
-    if ($navCanAdoptionReady) {
-        $adoptionItems[] = [
-            'key' => 'adoption-cats',
-            'label' => 'Kesiapan Kucing',
-            'href' => '/admin/adoption?tab=cats',
-            'icon' => '<path d="M20 6 9 17l-5-5"/>',
-        ];
-    }
-
+    // Slot Master Menu untuk modul-modul lain (isi array 'items' saat halaman modul siap)
     $moduleMenus[] = [
         'id' => 'adoption',
         'label' => 'Adoption',
         'icon' => '<path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/>',
-        'items' => $adoptionItems,
+        'items' => [],
     ];
 
     $moduleMenus[] = [

@@ -84,8 +84,6 @@ class AdminFeedingSpotController extends Controller
             || $user->can('cat.edit')
             || $user->can('cat.curate')
             || $user->can('cat.qr.regenerate')
-            // Panel admin adopsi (E-Nigma) memakai login yang sama.
-            || $user->canAny(\App\Modules\CatAdoption\Controllers\AdminAdoptionWebController::PERMISSIONS)
         );
     }
 
