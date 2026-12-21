@@ -3,6 +3,7 @@
 use Illuminate\Support\Facades\Route;
 use App\Modules\Cat\Controllers\AdminCatWebController;
 use App\Modules\CatHunter\Controllers\AdminCatHunterWebController;
+use App\Modules\CatSocial\Controllers\AdminSocialWebController;
 use App\Modules\FeedingSpot\Controllers\AdminFeedingSpotController;
 use App\Modules\FeedingSpot\Controllers\FeedingSpotController;
 use App\Modules\IncidentReport\Controllers\AdminIncidentWebController;
@@ -94,4 +95,17 @@ Route::middleware(['auth', 'can:incident.dispatch'])->prefix('admin/incidents')-
     Route::post('/{id}/assign', [AdminIncidentWebController::class, 'assign'])->name('admin.incidents.assign');
     Route::post('/{id}/status', [AdminIncidentWebController::class, 'status'])->name('admin.incidents.status');
     Route::post('/{id}/close', [AdminIncidentWebController::class, 'close'])->name('admin.incidents.close');
+});
+
+Route::middleware(['auth', 'can:cat.curate'])->prefix('admin/social')->group(function () {
+    Route::get('/', [AdminSocialWebController::class, 'index'])->name('admin.social.index');
+    Route::post('/posts', [AdminSocialWebController::class, 'storePromotedPost'])->name('admin.social.posts.store');
+    Route::post('/posts/{postId}/toggle-promote', [AdminSocialWebController::class, 'togglePromote'])->name('admin.social.posts.toggle-promote');
+    Route::post('/posts/{postId}/delete', [AdminSocialWebController::class, 'deletePost'])->name('admin.social.posts.delete');
+    Route::post('/posts/{postId}/restore', [AdminSocialWebController::class, 'restorePost'])->name('admin.social.posts.restore');
+    Route::post('/post-comments/{commentId}/delete', [AdminSocialWebController::class, 'deletePostComment'])->name('admin.social.post-comments.delete');
+    Route::post('/post-comments/{commentId}/restore', [AdminSocialWebController::class, 'restorePostComment'])->name('admin.social.post-comments.restore');
+    Route::post('/cat-comments/{commentId}/delete', [AdminSocialWebController::class, 'deleteCatComment'])->name('admin.social.cat-comments.delete');
+    Route::post('/cat-comments/{commentId}/restore', [AdminSocialWebController::class, 'restoreCatComment'])->name('admin.social.cat-comments.restore');
+    Route::post('/users/{userId}/toggle-status', [AdminSocialWebController::class, 'toggleUserStatus'])->name('admin.social.users.toggle-status');
 });

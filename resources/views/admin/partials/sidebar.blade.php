@@ -5,6 +5,7 @@
     $navCanReviews = $navUser && $navUser->can('feeding.review');
     $navCanGame = $navUser && $navUser->can('game.config');
     $navCanIncidents = $navUser && $navUser->can('incident.view') && $navUser->can('incident.dispatch');
+    $navCanSocial = $navUser && $navUser->can('cat.curate');
     $activeKey = $activeNav ?? '';
 
     $navUserName = $navUser?->name ?? 'Administrator';
@@ -134,12 +135,15 @@
         'items' => $catHunterItems,
     ];
 
-    $moduleMenus[] = [
-        'id' => 'social',
-        'label' => 'Social',
-        'icon' => '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>',
-        'items' => [],
-    ];
+    if ($navCanSocial) {
+        $moduleMenus[] = [
+            'id' => 'social',
+            'key' => 'social',
+            'label' => 'Social',
+            'href' => '/admin/social',
+            'icon' => '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>',
+        ];
+    }
 @endphp
 
 <script>
@@ -187,11 +191,31 @@
             <div class="nav-section-label">Modul</div>
 
             @foreach($moduleMenus as $group)
-                @php
-                    $groupKeys = array_column($group['items'], 'key');
-                    $groupHasActive = in_array($activeKey, $groupKeys, true);
-                @endphp
-                <div class="nav-group {{ $groupHasActive ? 'open' : '' }}" data-nav-group="{{ $group['id'] }}">
+                @if(!empty($group['href']))
+                    @php
+                        $directKey = $group['key'] ?? $group['id'];
+                        $isDirectActive = $activeKey === $directKey;
+                    @endphp
+                    <a
+                        href="{{ $group['href'] }}"
+                        class="nav-item {{ $isDirectActive ? 'active' : '' }}"
+                        @if($isDirectActive) aria-current="page" @endif
+                        data-tooltip="{{ $group['label'] }}"
+                        aria-label="{{ $group['label'] }}"
+                    >
+                        <span class="nav-item-label">
+                            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                {!! $group['icon'] !!}
+                            </svg>
+                            <span class="nav-item-text">{{ $group['label'] }}</span>
+                        </span>
+                    </a>
+                @else
+                    @php
+                        $groupKeys = array_column($group['items'] ?? [], 'key');
+                        $groupHasActive = in_array($activeKey, $groupKeys, true);
+                    @endphp
+                    <div class="nav-group {{ $groupHasActive ? 'open' : '' }}" data-nav-group="{{ $group['id'] }}">
                     <button
                         type="button"
                         class="nav-item nav-group-trigger {{ $groupHasActive ? 'has-active' : '' }}"
@@ -232,6 +256,7 @@
                         @endforelse
                     </div>
                 </div>
+                @endif
             @endforeach
         @endif
     </nav>
