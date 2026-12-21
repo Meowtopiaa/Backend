@@ -5,6 +5,7 @@ use App\Modules\Cat\Controllers\AdminCatWebController;
 use App\Modules\CatHunter\Controllers\AdminCatHunterWebController;
 use App\Modules\FeedingSpot\Controllers\AdminFeedingSpotController;
 use App\Modules\FeedingSpot\Controllers\FeedingSpotController;
+use App\Modules\IncidentReport\Controllers\AdminIncidentWebController;
 
 Route::get('/', function () {
     return response()->json([
@@ -27,6 +28,9 @@ Route::get('/admin', function () {
     }
     if ($user && $user->can('game.config')) {
         return redirect('/admin/cat-hunter');
+    }
+    if ($user && $user->can('incident.view') && $user->can('incident.dispatch')) {
+        return redirect('/admin/incidents');
     }
 
     return redirect('/admin/login');
@@ -72,4 +76,22 @@ Route::middleware('auth')->prefix('admin/feeding')->group(function () {
 Route::middleware(['auth', 'can:game.config'])->prefix('admin/cat-hunter')->group(function () {
     Route::get('/', [AdminCatHunterWebController::class, 'index'])->name('admin.cat-hunter.index');
     Route::post('/cats/{id}/reset-name', [AdminCatHunterWebController::class, 'resetCatName'])->name('admin.cat-hunter.reset-name');
+});
+
+// Master menu CatCare: panel admin modul insiden (Optimind). Akses diperiksa ulang di controller
+// (incident.view + incident.dispatch; tutup/tolak/duplikat butuh incident.close).
+Route::middleware(['auth', 'can:incident.dispatch'])->prefix('admin/incidents')->group(function () {
+    Route::get('/', [AdminIncidentWebController::class, 'index'])->name('admin.incidents.index');
+    Route::post('/caretakers', [AdminIncidentWebController::class, 'storeCaretaker'])->name('admin.incidents.caretakers.store');
+    Route::post('/caretakers/{userId}/update', [AdminIncidentWebController::class, 'updateCaretaker'])->name('admin.incidents.caretakers.update');
+    Route::post('/caretakers/{userId}/delete', [AdminIncidentWebController::class, 'deleteCaretaker'])->name('admin.incidents.caretakers.destroy');
+    Route::post('/vets', [AdminIncidentWebController::class, 'storeVet'])->name('admin.incidents.vets.store');
+    Route::post('/vets/{id}/update', [AdminIncidentWebController::class, 'updateVet'])->name('admin.incidents.vets.update');
+    Route::post('/vets/{id}/delete', [AdminIncidentWebController::class, 'deleteVet'])->name('admin.incidents.vets.destroy');
+    Route::get('/{id}', [AdminIncidentWebController::class, 'show'])->name('admin.incidents.show');
+    Route::post('/{id}/verify', [AdminIncidentWebController::class, 'verify'])->name('admin.incidents.verify');
+    Route::post('/{id}/urgency', [AdminIncidentWebController::class, 'urgency'])->name('admin.incidents.urgency');
+    Route::post('/{id}/assign', [AdminIncidentWebController::class, 'assign'])->name('admin.incidents.assign');
+    Route::post('/{id}/status', [AdminIncidentWebController::class, 'status'])->name('admin.incidents.status');
+    Route::post('/{id}/close', [AdminIncidentWebController::class, 'close'])->name('admin.incidents.close');
 });

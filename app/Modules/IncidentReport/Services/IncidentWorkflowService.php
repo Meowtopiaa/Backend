@@ -214,6 +214,30 @@ class IncidentWorkflowService
     }
 
     /**
+     * Koreksi urgensi oleh admin dengan alasan yang diaudit (OQ-10, aturan bisnis urgensi).
+     */
+    public function changeUrgency(User $admin, string $incidentId, string $urgency, string $reason): IncidentReport
+    {
+        return DB::transaction(function () use ($admin, $incidentId, $urgency, $reason) {
+            $incident = IncidentReport::whereKey($incidentId)->lockForUpdate()->first();
+            if (!$incident) {
+                throw IncidentDomainException::notFound();
+            }
+            if ($incident->isFinal()) {
+                throw IncidentDomainException::conflict('Tiket final tidak dapat diubah.');
+            }
+            if ($incident->urgency !== $urgency) {
+                $this->audit->log($admin, 'incident.urgency_changed', 'incident_report', $incident->id, 'SUCCESS',
+                    "{$incident->urgency} -> {$urgency}: {$reason}");
+                $incident->urgency = $urgency;
+                $incident->save();
+            }
+
+            return $incident;
+        });
+    }
+
+    /**
      * POST /admin/incidents/{id}/close (incident.close): RESOLVED -> CLOSED.
      */
     public function close(User $admin, string $incidentId, string $note, ?string $catHealthStatus = null): IncidentReport

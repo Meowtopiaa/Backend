@@ -12,6 +12,7 @@ use App\Modules\IncidentReport\Requests\VerifyIncidentRequest;
 use App\Modules\IncidentReport\Services\IncidentAccess;
 use App\Modules\IncidentReport\Services\IncidentAuditLogger;
 use App\Modules\IncidentReport\Services\IncidentDispatchService;
+use App\Modules\IncidentReport\Services\IncidentInsightService;
 use App\Modules\IncidentReport\Services\IncidentPresenter;
 use App\Modules\IncidentReport\Services\IncidentWorkflowService;
 use App\Support\ApiResponse;
@@ -98,19 +99,8 @@ class AdminIncidentController extends Controller
     /** PATCH /admin/incidents/{id}: koreksi urgensi dengan alasan (diaudit). */
     public function update(UpdateIncidentRequest $request, string $id)
     {
-        $incident = $this->find($id);
-        if ($incident->isFinal()) {
-            throw IncidentDomainException::conflict('Tiket final tidak dapat diubah.');
-        }
-
         $data = $request->validated();
-        if ($incident->urgency !== $data['urgency']) {
-            DB::transaction(function () use ($incident, $data, $request) {
-                $this->audit->log($request->user(), 'incident.urgency_changed', 'incident_report', $incident->id, 'SUCCESS', "{$incident->urgency} -> {$data['urgency']}: {$data['reason']}");
-                $incident->urgency = $data['urgency'];
-                $incident->save();
-            });
-        }
+        $this->workflow->changeUrgency($request->user(), $id, $data['urgency'], $data['reason']);
 
         return ApiResponse::success($this->detail($id), 'Urgensi tiket diperbarui.');
     }
@@ -172,43 +162,12 @@ class AdminIncidentController extends Controller
     {
         $days = max(1, min(365, (int) $request->query('days', 30)));
         $categories = $this->listFilter($request, 'category', IncidentReport::CATEGORIES);
-        $cell = 0.001;
+        $result = app(IncidentInsightService::class)->hotspots($days, $categories);
 
-        $rows = IncidentReport::query()
-            ->where('created_at', '>=', now()->subDays($days))
-            ->whereNotIn('status', [IncidentReport::STATUS_REJECTED, IncidentReport::STATUS_DUPLICATE])
-            ->when($categories !== [], fn ($q) => $q->whereIn('category', $categories))
-            ->get(['location_lat', 'location_lng', 'category', 'status']);
-
-        $cells = [];
-        foreach ($rows as $row) {
-            if ($row->location_lat === null || $row->location_lng === null) {
-                continue;
-            }
-            $gy = (int) floor($row->location_lat / $cell);
-            $gx = (int) floor($row->location_lng / $cell);
-            $key = "{$gy}:{$gx}";
-            $cells[$key] ??= [
-                'lat' => round(($gy + 0.5) * $cell, 6),
-                'lng' => round(($gx + 0.5) * $cell, 6),
-                'count' => 0,
-                'open_count' => 0,
-                'categories' => [],
-            ];
-            $cells[$key]['count']++;
-            if (!in_array($row->status, [IncidentReport::STATUS_RESOLVED, IncidentReport::STATUS_CLOSED], true)) {
-                $cells[$key]['open_count']++;
-            }
-            $cells[$key]['categories'][$row->category] = ($cells[$key]['categories'][$row->category] ?? 0) + 1;
-        }
-
-        $cells = array_values($cells);
-        usort($cells, fn ($a, $b) => $b['count'] <=> $a['count']);
-
-        return ApiResponse::success($cells, 'Peta hotspot insiden.', 200, [
+        return ApiResponse::success($result['cells'], 'Peta hotspot insiden.', 200, [
             'days' => $days,
-            'cell_size_deg' => $cell,
-            'total_incidents' => $rows->count(),
+            'cell_size_deg' => IncidentInsightService::HOTSPOT_CELL_DEG,
+            'total_incidents' => $result['total'],
         ]);
     }
 

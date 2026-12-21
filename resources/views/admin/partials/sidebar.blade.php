@@ -4,6 +4,7 @@
     $navCanSpots = $navUser && $navUser->can('spot.manage');
     $navCanReviews = $navUser && $navUser->can('feeding.review');
     $navCanGame = $navUser && $navUser->can('game.config');
+    $navCanIncidents = $navUser && $navUser->can('incident.view') && $navUser->can('incident.dispatch');
     $activeKey = $activeNav ?? '';
 
     $navUserName = $navUser?->name ?? 'Administrator';
@@ -64,11 +65,42 @@
         'items' => [],
     ];
 
+    // CatCare: penanganan insiden kucing (modul IncidentReport, tim Optimind).
+    $catCareItems = [];
+    if ($navCanIncidents) {
+        $catCareItems = [
+            [
+                'key' => 'incidents-queue',
+                'label' => 'Antrean Insiden',
+                'href' => '/admin/incidents?tab=queue',
+                'icon' => '<path d="M12 2 4 5v6c0 5 3.4 9.7 8 11 4.6-1.3 8-6 8-11V5l-8-3Z"/><path d="M12 8v4"/><path d="M12 16h.01"/>',
+            ],
+            [
+                'key' => 'incidents-caretakers',
+                'label' => 'Relawan',
+                'href' => '/admin/incidents?tab=caretakers',
+                'icon' => '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
+            ],
+            [
+                'key' => 'incidents-vets',
+                'label' => 'Dokter Hewan',
+                'href' => '/admin/incidents?tab=vets',
+                'icon' => '<path d="M22 12h-4l-3 9L9 3l-3 9H2"/>',
+            ],
+            [
+                'key' => 'incidents-hotspots',
+                'label' => 'Hotspot Insiden',
+                'href' => '/admin/incidents?tab=hotspots',
+                'icon' => '<path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/>',
+            ],
+        ];
+    }
+
     $moduleMenus[] = [
         'id' => 'catcare',
         'label' => 'CatCare',
         'icon' => '<path d="M11 2a2 2 0 0 0-2 2v5H4a2 2 0 0 0-2 2v2c0 1.1.9 2 2 2h5v5c0 1.1.9 2 2 2h2a2 2 0 0 0 2-2v-5h5a2 2 0 0 0 2-2v-2a2 2 0 0 0-2-2h-5V4a2 2 0 0 0-2-2h-2Z"/>',
-        'items' => [],
+        'items' => $catCareItems,
     ];
 
     $catHunterItems = [];

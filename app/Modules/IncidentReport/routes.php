@@ -74,6 +74,11 @@ Route::middleware(['auth:sanctum', EnsureEmailVerified::class])->group(function 
     });
 });
 
+// View panel admin web CatCare (pola yang sama dengan modul CatHunter dan FeedingSpot).
+if (function_exists('view')) {
+    view()->addNamespace('incident-report', __DIR__ . '/resources/views');
+}
+
 // Console command (pola yang sama dengan modul FeedingSpot).
 if (app()->runningInConsole()) {
     \Illuminate\Console\Application::starting(function ($artisan) {
