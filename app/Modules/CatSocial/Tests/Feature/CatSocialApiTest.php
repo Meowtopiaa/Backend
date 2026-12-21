@@ -4,10 +4,14 @@ namespace App\Modules\CatSocial\Tests\Feature;
 
 use App\Models\User;
 use App\Modules\Cat\Models\Cat;
+use App\Modules\CatSocial\Models\SocialCatComment;
 use App\Modules\CatSocial\Models\SocialPost;
+use App\Modules\CatSocial\Models\SocialPostComment;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Laravel\Sanctum\Sanctum;
 use Spatie\Permission\Models\Permission;
@@ -283,5 +287,221 @@ class CatSocialApiTest extends TestCase
             ->assertStatus(502)
             ->assertJsonPath('success', false)
             ->assertJsonPath('code', 'AI_UPSTREAM_ERROR');
+    }
+
+    public function test_admin_social_web_panel_rbac_store_and_toggle_promote(): void
+    {
+        $regularUser = User::factory()->create();
+        $curator = User::factory()->create();
+        $perm = Permission::firstOrCreate(['name' => 'cat.curate', 'guard_name' => 'web']);
+        $curator->givePermissionTo($perm);
+
+        // Unauthenticated redirects to login
+        $this->get('/admin/social')->assertRedirect('/admin/login');
+
+        // User without cat.curate gets 403
+        $this->actingAs($regularUser, 'web')
+            ->get('/admin/social')
+            ->assertForbidden();
+
+        // Curator can view admin social page
+        $this->actingAs($curator, 'web')
+            ->get('/admin/social')
+            ->assertOk()
+            ->assertSee('CatSocial')
+            ->assertSee('Buat Postingan / Pengumuman Komunitas');
+
+        // Validation error on empty content
+        $this->actingAs($curator, 'web')
+            ->from('/admin/social')
+            ->post('/admin/social/posts', ['content' => ''])
+            ->assertRedirect('/admin/social')
+            ->assertSessionHasErrors('content');
+
+        // Success creating promoted announcement
+        $this->actingAs($curator, 'web')
+            ->post('/admin/social/posts', [
+                'content' => 'Pengumuman jadwal vaksinasi kucing kampus.',
+                'spot_text' => 'TULT',
+                'is_promoted' => '1',
+            ])
+            ->assertRedirect('/admin/social?tab=posts')
+            ->assertSessionHas('notice');
+
+        $post = SocialPost::query()->where('content', 'Pengumuman jadwal vaksinasi kucing kampus.')->first();
+        $this->assertNotNull($post);
+        $this->assertTrue((bool) $post->is_promoted);
+
+        // Toggle promote off
+        $this->actingAs($curator, 'web')
+            ->post('/admin/social/posts/' . $post->id . '/toggle-promote')
+            ->assertRedirect('/admin/social?tab=posts');
+
+        $this->assertFalse((bool) $post->fresh()->is_promoted);
+
+        // Admin creates a full post with photo, location tag, and registered cat tag
+        Storage::fake(config('filesystems.default', 'local'));
+        $cat = $this->makeCat(['name' => 'Kuro']);
+        $this->actingAs($curator, 'web')
+            ->post('/admin/social/posts', [
+                'content' => 'Kuro lagi santai di depan TULT.',
+                'spot_text' => 'TULT Lobby',
+                'cat_tag' => $cat->id,
+                'is_promoted' => '0',
+                'media_file' => UploadedFile::fake()->createWithContent(
+                    'kuro.png',
+                    base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=')
+                ),
+            ])
+            ->assertRedirect('/admin/social?tab=posts')
+            ->assertSessionHas('notice');
+
+        $fullPost = SocialPost::query()->where('content', 'Kuro lagi santai di depan TULT.')->first();
+        $this->assertNotNull($fullPost);
+        $this->assertSame($cat->id, $fullPost->cat_id);
+        $this->assertSame('TULT Lobby', $fullPost->spot_text);
+        $this->assertNotNull($fullPost->media_id);
+        $this->assertFalse((bool) $fullPost->is_promoted);
+
+        // Admin moderates post (delete & restore)
+        $this->actingAs($curator, 'web')
+            ->post('/admin/social/posts/' . $fullPost->id . '/delete')
+            ->assertRedirect('/admin/social?tab=posts');
+        $this->assertSoftDeleted('social_posts', ['id' => $fullPost->id]);
+
+        $this->actingAs($curator, 'web')
+            ->post('/admin/social/posts/' . $fullPost->id . '/restore')
+            ->assertRedirect('/admin/social?tab=posts&status=trashed');
+        $this->assertNotSoftDeleted('social_posts', ['id' => $fullPost->id]);
+
+        // Admin moderates timeline comment/reply (delete & restore)
+        $postComment = SocialPostComment::create([
+            'post_id' => $fullPost->id,
+            'user_id' => $regularUser->id,
+            'content' => 'Komentar tidak pantas',
+        ]);
+        $this->actingAs($curator, 'web')
+            ->get('/admin/social?tab=post-comments')
+            ->assertOk()
+            ->assertSee('Komentar tidak pantas');
+
+        $this->actingAs($curator, 'web')
+            ->post('/admin/social/post-comments/' . $postComment->id . '/delete')
+            ->assertRedirect('/admin/social?tab=post-comments');
+        $this->assertSoftDeleted('social_post_comments', ['id' => $postComment->id]);
+
+        $this->actingAs($curator, 'web')
+            ->post('/admin/social/post-comments/' . $postComment->id . '/restore')
+            ->assertRedirect('/admin/social?tab=post-comments&status=trashed');
+        $this->assertNotSoftDeleted('social_post_comments', ['id' => $postComment->id]);
+
+        // Admin moderates catalog review/reply (delete & restore)
+        $catComment = SocialCatComment::create([
+            'cat_id' => $cat->id,
+            'user_id' => $regularUser->id,
+            'content' => 'Ulasan spam di katalog',
+        ]);
+        $this->actingAs($curator, 'web')
+            ->get('/admin/social?tab=cat-comments')
+            ->assertOk()
+            ->assertSee('Ulasan spam di katalog');
+
+        $this->actingAs($curator, 'web')
+            ->post('/admin/social/cat-comments/' . $catComment->id . '/delete')
+            ->assertRedirect('/admin/social?tab=cat-comments');
+        $this->assertSoftDeleted('social_cat_comments', ['id' => $catComment->id]);
+
+        $this->actingAs($curator, 'web')
+            ->post('/admin/social/cat-comments/' . $catComment->id . '/restore')
+            ->assertRedirect('/admin/social?tab=cat-comments&status=trashed');
+        $this->assertNotSoftDeleted('social_cat_comments', ['id' => $catComment->id]);
+
+        // Admin moderates user (deactivate & reactivate)
+        $regularUser->createToken('mobile');
+        $this->assertGreaterThan(0, $regularUser->tokens()->count());
+
+        $this->actingAs($curator, 'web')
+            ->get('/admin/social?tab=users')
+            ->assertOk()
+            ->assertSee($regularUser->email);
+
+        $this->actingAs($curator, 'web')
+            ->post('/admin/social/users/' . $regularUser->id . '/toggle-status')
+            ->assertRedirect('/admin/social?tab=users');
+        $this->assertFalse((bool) $regularUser->fresh()->is_active);
+        $this->assertSame(0, $regularUser->tokens()->count());
+
+        $this->actingAs($curator, 'web')
+            ->post('/admin/social/users/' . $regularUser->id . '/toggle-status')
+            ->assertRedirect('/admin/social?tab=users');
+        $this->assertTrue((bool) $regularUser->fresh()->is_active);
+    }
+
+    public function test_notifications_are_isolated_per_user_and_accurate(): void
+    {
+        $owner = User::factory()->create(['name' => 'Pemilik Post']);
+        $commenter = User::factory()->create(['name' => 'Pengomentar']);
+        $outsider = User::factory()->create(['name' => 'Orang Lain']);
+
+        Sanctum::actingAs($owner);
+        $postRes = $this->postJson('/api/v1/social/posts', [
+            'content' => 'Postingan pertama pemilik.',
+        ], ['Idempotency-Key' => (string) Str::uuid()])->assertStatus(201);
+        $postId = $postRes->json('data.id');
+
+        // Self-like should NOT create a notification
+        $this->postJson("/api/v1/social/posts/{$postId}/like")->assertOk();
+        $this->getJson('/api/v1/social/notifications')
+            ->assertOk()
+            ->assertJsonCount(0, 'data');
+
+        // Commenter comments on owner's post -> only owner gets notification
+        Sanctum::actingAs($commenter);
+        $commentRes = $this->postJson("/api/v1/social/posts/{$postId}/comments", [
+            'content' => 'Wah lucu banget!',
+        ], ['Idempotency-Key' => (string) Str::uuid()])->assertStatus(201);
+        $commentId = $commentRes->json('data.id');
+
+        // Outsider & commenter must NOT see owner's notification
+        Sanctum::actingAs($outsider);
+        $this->getJson('/api/v1/social/notifications')
+            ->assertOk()
+            ->assertJsonCount(0, 'data');
+
+        Sanctum::actingAs($commenter);
+        $this->getJson('/api/v1/social/notifications')
+            ->assertOk()
+            ->assertJsonCount(0, 'data');
+
+        // Owner sees the notification from commenter
+        Sanctum::actingAs($owner);
+        $ownerNotifs = $this->getJson('/api/v1/social/notifications')
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.type', 'social.post_comment')
+            ->assertJsonPath('data.0.data.actor_name', 'Pengomentar')
+            ->assertJsonPath('data.0.data.target_id', $postId)
+            ->assertJsonPath('data.0.is_read', false);
+
+        $notifId = $ownerNotifs->json('data.0.id');
+
+        // Outsider cannot mark owner's notification as read
+        Sanctum::actingAs($outsider);
+        $this->postJson("/api/v1/social/notifications/{$notifId}/read")
+            ->assertStatus(403);
+
+        // Owner replies to commenter's comment -> commenter gets reply notification
+        Sanctum::actingAs($owner);
+        $this->postJson("/api/v1/social/posts/{$postId}/comments", [
+            'content' => 'Makasih ya!',
+            'parent_id' => $commentId,
+        ], ['Idempotency-Key' => (string) Str::uuid()])->assertStatus(201);
+
+        Sanctum::actingAs($commenter);
+        $this->getJson('/api/v1/social/notifications')
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.type', 'social.post_comment_reply')
+            ->assertJsonPath('data.0.data.actor_name', 'Pemilik Post');
     }
 }

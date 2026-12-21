@@ -3,6 +3,7 @@
 namespace App\Modules\CatSocial\Controllers;
 
 use App\Http\Controllers\Controller;
+use App\Modules\Cat\Models\Cat;
 use App\Modules\CatSocial\Models\SocialPost;
 use App\Modules\CatSocial\Services\SocialPresenter;
 use App\Support\ApiResponse;
@@ -30,11 +31,18 @@ class AdminSocialController extends Controller
         $validator = Validator::make($request->all(), [
             'content' => ['required', 'string', 'min:1', 'max:2000'],
             'media_id' => ['nullable', 'string', 'size:26'],
+            'cat_id' => ['nullable', 'string', 'size:26'],
+            'is_unregistered_cat' => ['nullable', 'boolean'],
             'spot_text' => ['nullable', 'string', 'max:120'],
             'is_promoted' => ['nullable', 'boolean'],
         ]);
         if ($validator->fails()) {
             return ApiResponse::error('Data postingan admin tidak valid.', 422, 'VALIDATION_ERROR', $validator->errors());
+        }
+
+        $catId = $request->input('cat_id');
+        if ($catId && !Cat::query()->where('id', $catId)->exists()) {
+            return ApiResponse::error('Kucing yang di-tag tidak ditemukan.', 404, 'NOT_FOUND');
         }
 
         $mediaId = $request->input('media_id');
@@ -44,8 +52,8 @@ class AdminSocialController extends Controller
 
         $post = SocialPost::create([
             'user_id' => $user->id,
-            'cat_id' => null,
-            'is_unregistered_cat' => false,
+            'cat_id' => $catId ?: null,
+            'is_unregistered_cat' => !$catId && (bool) $request->boolean('is_unregistered_cat', false),
             'media_id' => $mediaId ?: null,
             'spot_text' => $request->filled('spot_text') ? trim((string) $request->input('spot_text')) : 'Telkom University',
             'content' => trim((string) $request->input('content')),
